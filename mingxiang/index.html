@@ -8,6 +8,11 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#8c2f1f">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="名相刷題">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>名相刷題</title>
 <style>
 /*
@@ -759,5 +764,6 @@ view = ['dict', 'stats'].includes(location.hash.slice(1)) ? location.hash.slice(
 render();
 }
 </script>
+<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>
 </html>
