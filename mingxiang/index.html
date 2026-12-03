@@ -108,6 +108,9 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .verse .gap{color:var(--accent);border-bottom:2px solid var(--accent)}
 .verse .hide{color:var(--surface-2)}
 .verse.one{grid-template-columns:1fr;max-width:300px;text-align:center}
+.verse.en{grid-template-columns:1fr;max-width:520px;font:500 18px/1.55 var(--serif);letter-spacing:0;text-align:center}
+.verse.en span{white-space:normal}
+.opt.ven{font:500 16px/1.5 var(--serif);text-align:center}
 .verse .ctx{color:var(--muted);font-size:17px;grid-column:1/-1}
 .vno{font-size:13px;color:var(--muted);margin-bottom:4px}
 .opt.v{font:600 20px/1.5 var(--serif);letter-spacing:.1em;text-align:center}
@@ -296,14 +299,17 @@ const verseLabel = c => { if (!isEn()) return c.vl || `唯識三十頌・第${c.
 function makeSongQ(card) { const q = songQ(card); q.vl = verseLabel(card); return q; }
 function songQ(card) {
   const songs = songsIn(card.d);
+  const en = isEn(); // 英文模式用英譯偈句出題（三十頌 Cook／自譯，中論如意精舍）
+  const LN = c => en ? c.en.split(' / ') : c.lines;
+  const mine = LN(card);
   const songNo = n => songs.find(c => c.no === n);
   const b = st(card.id).b;
   const whole = card.d === 'song'; // 三十頌是完整連續的頌，才出「背下一句」「第幾頌」；中論是選偈，改問出自哪一品
-  const kinds = b === 0 ? ['line'] : b === 1 ? ['line', 'term'] : whole ? ['line', 'term', 'next', 'next', 'num'] : ['line', 'term', 'term', 'pin'];
+  const kinds = (b === 0 ? ['line'] : b === 1 ? ['line', 'term'] : whole ? ['line', 'term', 'next', 'next', 'num'] : ['line', 'term', 'term', 'pin']).filter(x => !(en && x === 'term'));
   const k = kinds[Math.floor(Math.random() * kinds.length)];
-  const i = Math.floor(Math.random() * 4);
-  const near = songs.filter(c => c.no !== card.no && Math.abs(c.no - card.no) <= 4).flatMap(c => c.lines);
-  const otherLines = n => { const out = []; for (const l of shuffle(near).concat(shuffle(songs.flatMap(c => c.lines)))) { if (!card.lines.includes(l) && !out.includes(l)) out.push(l); if (out.length === n) break; } return out; };
+  const i = Math.floor(Math.random() * mine.length);
+  const near = songs.filter(c => c.no !== card.no && Math.abs(c.no - card.no) <= 4).flatMap(LN);
+  const otherLines = n => { const out = []; for (const l of shuffle(near).concat(shuffle(songs.flatMap(LN)))) { if (!mine.includes(l) && !out.includes(l)) out.push(l); if (out.length === n) break; } return out; };
   const allKw = [...new Set(songs.flatMap(c => c.kw))];
   const kwPool = (kw, line) => shuffle(allKw.filter(w => w.length === kw.length && w !== kw && !line.includes(w)));
   const usable = card.kw.filter(kw => kwPool(kw, card.lines.find(l => l.includes(kw))).length >= 3);
@@ -316,20 +322,20 @@ function songQ(card) {
   }
   if (k === 'pin') {
     const gs = shuffle([...new Set(songs.map(c => c.g))].filter(g => g !== card.g)).slice(0, 3);
-    if (gs.length === 3) return { kind: T('這一偈出自哪一品？', 'Which chapter is this verse from?'), verse: card.lines.map(t => ({ t })), answer: gx(card), opts: shuffle([card.g, ...gs]).map(g => T(g, gEn[g] || g)) };
+    if (gs.length === 3) return { kind: T('這一偈出自哪一品？', 'Which chapter is this verse from?'), verse: mine.map(t => ({ t })), en, answer: gx(card), opts: shuffle([card.g, ...gs]).map(g => T(g, gEn[g] || g)) };
   }
   if (k === 'num' && whole) {
     const nums = shuffle(songs.map(c => c.no).filter(n => n !== card.no && Math.abs(n - card.no) <= 5)).slice(0, 3);
     const lab = n => T(`第${n}頌`, `Verse ${n}`);
-    return { kind: T('這是第幾頌？', 'Which verse number is this?'), verse: card.lines.map(t => ({ t })), answer: lab(card.no), opts: shuffle([card.no, ...nums]).map(lab) };
+    return { kind: T('這是第幾頌？', 'Which verse number is this?'), verse: mine.map(t => ({ t })), en, answer: lab(card.no), opts: shuffle([card.no, ...nums]).map(lab) };
   }
   if (k === 'next') {
-    const prev = i === 0 ? (songNo(card.no - 1)?.lines[3] || '') : '';
-    const lines = card.lines.map((l, j) => j < i ? { t: l } : j === i ? { t: '＿＿＿＿＿', gap: true } : { t: '＿＿＿＿＿', hide: true });
-    return { kind: T('背出下一句', 'Recall the next line'), verse: lines, ctx: prev ? T(`上一頌末句：${prev}`, `Last line of previous verse: ${prev}`) : (i === 0 ? T('第一頌第一句', 'First line of verse 1') : ''), no: card.no, answer: card.lines[i], opts: shuffle([card.lines[i], ...otherLines(3)]), vopt: true };
+    const pv = songNo(card.no - 1); const prev = i === 0 && pv ? LN(pv)[LN(pv).length - 1] : '';
+    const lines = mine.map((l, j) => j < i ? { t: l } : j === i ? { t: '＿＿＿＿＿', gap: true } : { t: '＿＿＿＿＿', hide: true });
+    return { kind: T('背出下一句', 'Recall the next line'), verse: lines, ctx: prev ? T(`上一頌末句：${prev}`, `Last line of previous verse: ${prev}`) : (i === 0 ? T('第一頌第一句', 'First line of verse 1') : ''), no: card.no, answer: mine[i], opts: shuffle([mine[i], ...otherLines(3)]), vopt: true, en };
   }
-  const lines = card.lines.map((l, j) => j === i ? { t: '＿＿＿＿＿', gap: true } : { t: l });
-  return { kind: T('補上缺的一句', 'Fill in the missing line'), verse: lines, no: card.no, answer: card.lines[i], opts: shuffle([card.lines[i], ...otherLines(3)]), vopt: true };
+  const lines = mine.map((l, j) => j === i ? { t: '＿＿＿＿＿', gap: true } : { t: l });
+  return { kind: T('補上缺的一句', 'Fill in the missing line'), verse: lines, no: card.no, answer: mine[i], opts: shuffle([mine[i], ...otherLines(3)]), vopt: true, en };
 }
 function makeQ(card) {
   if (card.type === 'song') return makeSongQ(card);
@@ -421,14 +427,14 @@ function studyView() {
   let body;
   if (!sess.answered) {
     const head = `<div>${isNew ? `<span class="new">${card.type === 'song' ? T(card.d === 'song' ? '新頌' : '新偈', 'New verse') : T('新名相', 'New term')}</span>` : ''}${schoolTag(card)}</div><div class="qkind">${esc(q.kind)}</div>`;
-    const main = q.verse ? `${q.no ? `<div class="vno">${esc(q.vl)}</div>` : ''}<div class="verse${q.verse.some(v => v.t.length > 5) ? ' one' : ''}">${q.ctx ? `<span class="ctx">${esc(q.ctx)}</span>` : ''}${q.verse.map(v => `<span class="${v.gap ? 'gap' : v.hide ? 'hide' : ''}">${esc(v.t)}</span>`).join('')}</div>`
+    const main = q.verse ? `${q.no ? `<div class="vno">${esc(q.vl)}</div>` : ''}<div class="verse${q.en ? ' en' : q.verse.some(v => v.t.length > 5) ? ' one' : ''}">${q.ctx ? `<span class="ctx">${esc(q.ctx)}</span>` : ''}${q.verse.map(v => `<span class="${v.gap ? 'gap' : v.hide ? 'hide' : ''}">${esc(v.t)}</span>`).join('')}</div>`
       : `<div class="qterm ${q.size || ''}">${esc(q.prompt)}</div>${q.sub ? `<div class="qsub">${esc(q.sub)}</div>` : ''}`;
     body = `<section class="qcard">${head}${main}</section>
-      <div class="opts">${q.opts.map((o, i) => `<button class="opt ${q.vopt ? 'v' : ''}" data-i="${i}">${esc(o)}</button>`).join('')}</div>
+      <div class="opts">${q.opts.map((o, i) => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''}" data-i="${i}">${esc(o)}</button>`).join('')}</div>
       <button class="idk" id="idk">${card.type === 'song' ? T('想不起來，看答案', 'Can\'t recall — show answer') : T('不認識，看答案', 'Don\'t know — show answer')}</button>`;
   } else {
     const ok = choice === q.answer;
-    body = `<div class="opts">${q.opts.map(o => `<button class="opt ${q.vopt ? 'v' : ''} ${o === q.answer ? 'ok' : (o === choice ? 'bad' : '')}" disabled>${esc(o)}</button>`).join('')}</div>
+    body = `<div class="opts">${q.opts.map(o => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''} ${o === q.answer ? 'ok' : (o === choice ? 'bad' : '')}" disabled>${esc(o)}</button>`).join('')}</div>
       ${detail(card, ok ? 'ok' : 'bad')}
       <div class="next"><button class="big" id="next">${T('下一個', 'Next')}</button></div>`;
   }
