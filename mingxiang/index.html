@@ -627,11 +627,13 @@ function catsOf() {
   const rest = DATA.decks.map(d => d.id).filter(d => !known.has(d));
   return rest.length ? cats.concat([['other', '其他', 'Other', rest]]) : cats;
 }
-function dict() {
-  const q = dictQ.trim().toLowerCase();
+function dict(partial = false) {
+  // 搜尋不分大小寫、不計梵文附加符號（alaya 也找得到 ālaya）
+  const norm = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const q = norm(dictQ.trim());
   const cats = catsOf();
   const inScope = d => dictDeck === 'all' || dictDeck === d || (dictDeck.startsWith('cat:') && cats.find(c => 'cat:' + c[0] === dictDeck)?.[3].includes(d));
-  const hit = c => !q || [c.t, c.s, c.e, c.m, c.m_en, c.b_en, c.q, c.g, c.g_en, c.ask, c.ans, c.ask_en, c.ans_en, c.en, c.lines && c.lines.join('')].some(v => v && String(v).toLowerCase().includes(q));
+  const hit = c => !q || [c.t, c.s, c.e, c.m, c.m_en, c.b_en, c.q, c.g, c.g_en, c.ask, c.ans, c.ask_en, c.ans_en, c.en, c.lines && c.lines.join('')].some(v => v && norm(v).includes(q));
   const color = c => { const b = st(c.id).b; return b >= MASTER ? 'var(--ok)' : b > 0 ? 'var(--accent)' : ''; };
   // 英文列表省掉開頭的「According to …,」，展開後仍見全文
   const qShort = t => { const m = String(t || '').match(/^According to [^,?]{3,80}, (.+)$/); return m ? m[1][0].toUpperCase() + m[1].slice(1) : t; };
@@ -676,14 +678,24 @@ function dict() {
   const tkeys = scoped.flatMap(d => (d.tps || []).map(t => d.id + '|' + t[0]));
   const allOpen = scoped.every(d => single || q || dictOpen.has(d.id)) && tkeys.every(k => !topicShut.has(k));
   const chip = (id, n, cls = '') => `<button class="${cls}${dictDeck === id ? ' on' : ''}" data-f="${id}">${esc(n)}</button>`;
-  app.innerHTML = `<p class="eyebrow">${T('詞典', 'Dictionary')}</p><h1>${T('全部名相', 'All terms')}</h1>
-    <input class="search" id="q" type="search" placeholder="${T('搜尋名相、梵文、英文或原文', 'Search terms, Sanskrit, English or source text')}" value="${esc(dictQ)}" aria-label="${T('搜尋', 'Search')}">
-    <div class="cats"><div class="filters">${chip('all', T('全部', 'All'))}${cats.map(c => chip('cat:' + c[0], T(c[1], c[2]))).join('')}</div>
+  const body = `<div class="cats"><div class="filters">${chip('all', T('全部', 'All'))}${cats.map(c => chip('cat:' + c[0], T(c[1], c[2]))).join('')}</div>
     ${cats.map(c => dictDeck === 'cat:' + c[0] || c[3].includes(dictDeck) ? `<div class="filters sub">${c[3].map(id => chip(id, dname(DATA.decks.find(x => x.id === id)))).join('')}</div>` : '').join('')}</div>
     ${secs ? `<div class="dtools"><button id="tglAll" aria-pressed="${allOpen}">${allOpen ? T('⊖ 全部收起', '⊖ Collapse all') : T('⊕ 全部展開', '⊕ Expand all')}</button></div>` : ''}
     <div id="list">${secs || `<p class="empty">${T('找不到符合的名相', 'No matching terms')}</p>`}</div>`;
-  const inp = app.querySelector('#q');
-  inp.oninput = () => { dictQ = inp.value; const pos = inp.selectionStart; dict(); const n = app.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+  // 打字時只換下方結果、不重建搜尋框，注音／拼音選字才不會被打斷
+  const dbody = app.querySelector('#dbody');
+  if (partial && dbody) dbody.innerHTML = body;
+  else {
+    app.innerHTML = `<p class="eyebrow">${T('詞典', 'Dictionary')}</p><h1>${T('全部名相', 'All terms')}</h1>
+    <input class="search" id="q" type="search" placeholder="${T('搜尋名相、梵文、英文或原文', 'Search terms, Sanskrit, English or source text')}" value="${esc(dictQ)}" aria-label="${T('搜尋', 'Search')}">
+    <div id="dbody">${body}</div>`;
+    const inp = app.querySelector('#q');
+    let composing = false;
+    const run = () => { if (dictQ !== inp.value) { dictQ = inp.value; dict(true); } };
+    inp.addEventListener('compositionstart', () => { composing = true; });
+    inp.addEventListener('compositionend', () => { composing = false; run(); });
+    inp.addEventListener('input', e => { if (!composing && !e.isComposing) run(); });
+  }
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { dictDeck = b.dataset.f; dict(); });
   app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const id = b.dataset.d; dictOpen.has(id) ? dictOpen.delete(id) : dictOpen.add(id); dict(); });
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const k = b.dataset.t; topicShut.has(k) ? topicShut.delete(k) : topicShut.add(k); dict(); });
