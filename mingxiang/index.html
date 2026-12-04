@@ -1297,7 +1297,8 @@ async function lbFetch(opts) {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), LB_TIMEOUT);
   try {
     const url = opts ? LB_URL : `${LB_URL}?id=${encodeURIComponent(lbMe().id)}`;
-    const r = await fetch(url, Object.assign({ signal: ctl.signal, redirect: 'follow' }, opts));
+    // cache: no-store＋時間參數：排行榜每次都抓最新的，不讀瀏覽器快取（否則後端改版後仍拿到舊資料）
+    const r = await fetch(opts ? url : `${url}&_=${Date.now()}`, Object.assign({ signal: ctl.signal, redirect: 'follow', cache: 'no-store' }, opts));
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     if (j.ok === false) throw new Error(j.err || 'error');
@@ -1363,7 +1364,7 @@ function lbProfile(r, rank) {
   if (!r) return;
   const li = lbLevel(r.s), L = LB_LEVELS[li], next = LB_LEVELS[li + 1];
   const pct = next ? Math.round((r.s - L.min) / (next.min - L.min) * 100) : 100;
-  const joined = r.f ? new Date(r.f * 864e5).toLocaleDateString(T('zh-TW', 'en'), { year: 'numeric', month: 'numeric', day: 'numeric' }) : '';
+  const joined = r.f ? new Date(r.f * 864e5).toLocaleDateString(T('zh-TW', 'en'), { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' }) /* f 是 UTC 日數，照 UTC 顯示才不會差一天 */ : '';
   const tiles = [[rank, T('名次', 'Rank')], [r.s, T('分數', 'Points')]].concat(r.a ? [[r.a, T('答題數', 'Answers')]] : []).concat(joined ? [[joined, T('加入', 'Joined')]] : []);
   const dlg = document.createElement('dialog'); dlg.className = 'lbdlg';
   dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button>
