@@ -327,6 +327,8 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .mini{flex:none;width:34px}.mini .bk{border-radius:2px 4px 4px 2px}.mini .bk::before{width:4px}.mini .lbl,.mini .ser{display:none}
 @media (prefers-reduced-motion:reduce){.bk{transition:none}}
 /* 徽章 */
+.btabs{margin:6px 0 14px}.btabs button{font-variant-numeric:tabular-nums}
+.melink{display:inline-flex;align-items:center;gap:8px;border:0;background:none;font:inherit;cursor:pointer}.melink span{font-size:12.5px;font-weight:600;color:var(--accent)}
 .bwall{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:14px 8px;margin:4px 0 8px}
 .btile{margin:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
 .btile svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}.btile.lock svg{filter:none}
@@ -681,6 +683,7 @@ const ICON = {
   stats: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   board: '<svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>',
   lang: '<svg class="i" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2c0 4-2 8-5 10M5 9c1 3 4 6 8 7M13 21l4-9 4 9M14.5 18h5"/></svg>',
+  ranks: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4v-5H4zM10 20h4V10h-4zM16 20h4V4h-4z"/></svg>',
   redo: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
 };
@@ -791,11 +794,11 @@ function me() {
   const name = PROFILE.name ? PROFILE.name() : '';
   const tiles = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學名相', 'Terms learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('分數（答對次數）', 'Points (right answers)')]];
   const rows = [['books', ICON.books, T('我的書・書架與每天目標', 'My books · shelves and daily goal')], ['stats', ICON.stats, T('學習進度・備份與搬移', 'Progress · back up or move')]]
-    .concat(PROFILE.board ? [['board', ICON.board, T('排行榜・設定名字', 'Leaderboard · set your name')]] : [])
+    .concat(PROFILE.board ? [['board', ICON.board, T('排行榜・設定名字', 'Leaderboard · set your name')], ['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · where each comes from, what each vowed')]] : [])
     .concat([['lang', ICON.lang, T('English', '中文')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]]);
   app.innerHTML = `<section class="mehead">${avatarHtml(88)}
     <h1>${esc(name || T('修學者', 'Practitioner'))}</h1>
-    ${PROFILE.title ? `<p class="metitle">${esc(PROFILE.title())}</p>` : ''}
+    ${PROFILE.title ? (PROFILE.board ? `<button class="metitle melink" data-row="ranks">${esc(PROFILE.title())}<span>${T('升級表 ›', 'Ranks ›')}</span></button>` : `<p class="metitle">${esc(PROFILE.title())}</p>`) : ''}
     ${PROFILE.board && !name ? `<p class="metitle">${T('到排行榜可以設定名字', 'Set a name on the leaderboard')}</p>` : ''}</section>
   <div class="metiles">${tiles.map(([n, l]) => `<div><b>${n}</b><small>${l}</small></div>`).join('')}</div>
   <section class="mewall">${badgeWall(S.badges || {}, true)}</section>
@@ -873,11 +876,21 @@ function badgeTile(key, lv, size = 52) {
 function badgeWall(map, own) {
   const shields = SETS.map(x => { const key = x.books.length > 1 ? '*' + x.d.id : x.books[0].id; return [key, (map[key] || { l: 0 }).l]; });
   const vols = BOOKS.filter(b => !isWhole(b) && map[b.id] && map[b.id].l).map(b => [b.id, map[b.id].l, map[b.id].at || 0]).sort((a, b) => b[2] - a[2] || b[1] - a[1]);
-  return `<p class="h2">${T(`整部（${shields.filter(s => s[1]).length} / ${shields.length}）`, `Whole works (${shields.filter(s => s[1]).length} / ${shields.length})`)}</p>
-    <div class="bwall">${shields.map(([k, l]) => badgeTile(k, l, 50)).join('')}</div>
-    <p class="h2">${T(`分冊（已得 ${vols.length}）`, `Volumes (${vols.length} earned)`)}</p>
-    ${vols.length ? `<div class="bwall">${vols.map(([k, l]) => badgeTile(k, l, 46)).join('')}</div>` : `<p class="note">${own ? T('一本書的每張卡都答對過一次，就得到那本書的銅徽章；每張都熟悉是銀，每張都已熟是金。', 'Answer every card in a book right once for its bronze badge; silver when every card is familiar, gold when every card is mastered.') : T('還沒有分冊徽章。', 'No volume badges yet.')}</p>`}`;
+  const tab = badgeTab === 'vol' ? 'vol' : 'whole';
+  return `<div class="bwrap"><div class="seg btabs" role="tablist" aria-label="${T('徽章', 'Badges')}">
+      <button role="tab" data-btab="whole" aria-selected="${tab === 'whole'}" class="${tab === 'whole' ? 'on' : ''}">${T(`整部 ${shields.filter(s => s[1]).length} / ${shields.length}`, `Whole works ${shields.filter(s => s[1]).length} / ${shields.length}`)}</button>
+      <button role="tab" data-btab="vol" aria-selected="${tab === 'vol'}" class="${tab === 'vol' ? 'on' : ''}">${T(`分冊 已得 ${vols.length}`, `Volumes ${vols.length} earned`)}</button></div>
+    <div class="bpane" data-bpane="whole" ${tab === 'whole' ? '' : 'hidden'}><div class="bwall">${shields.map(([k, l]) => badgeTile(k, l, 50)).join('')}</div></div>
+    <div class="bpane" data-bpane="vol" ${tab === 'vol' ? '' : 'hidden'}>${vols.length ? `<div class="bwall">${vols.map(([k, l]) => badgeTile(k, l, 46)).join('')}</div>` : `<p class="note">${own ? T('一本書的每張卡都答對過一次，就得到那本書的銅徽章；每張都熟悉是銀，每張都已熟是金。', 'Answer every card in a book right once for its bronze badge; silver when every card is familiar, gold when every card is mastered.') : T('還沒有分冊徽章。', 'No volume badges yet.')}</p>`}</div></div>`;
 }
+// 整部／分冊切換：記住上次選的；用事件委派，個人檔案頁和排行榜主頁共用
+let badgeTab = 'whole';
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-btab]'); if (!b) return;
+  const w = b.closest('.bwrap'); badgeTab = b.dataset.btab;
+  w.querySelectorAll('[data-btab]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+  w.querySelectorAll('[data-bpane]').forEach(p => { p.hidden = p.dataset.bpane !== badgeTab; });
+});
 
 function bindShelves(rerender) {
   app.querySelectorAll('[data-book]').forEach(b => b.onclick = () => {
