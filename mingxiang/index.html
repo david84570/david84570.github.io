@@ -264,13 +264,13 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 @keyframes glow{50%{opacity:.7}}
 .scene .cloud{animation:drift 70s linear infinite alternate}.scene .c2{animation-duration:95s}
 @keyframes drift{to{transform:translateX(60px)}}
-.scene .trek{animation:trek 150s linear infinite}
-@keyframes trek{from{transform:translateX(-70px)}to{transform:translateX(470px)}}
-@keyframes trekw{from{transform:translateX(-700px)}to{transform:translateX(1100px)}}
-@media (min-aspect-ratio:3/4){.scene .trek{animation:trekw 300s linear infinite}}
+.scene .trek{animation:trek 120s linear -40s infinite}
+@keyframes trek{from{transform:translateX(-40px)}to{transform:translateX(260px)}}
+@keyframes trekw{from{transform:translateX(-420px)}to{transform:translateX(660px)}}
+@media (min-aspect-ratio:3/4){.scene .trek{animation:trekw 260s linear -110s infinite}}
 .scene .bob{animation:bob .7s ease-in-out infinite alternate}
 @keyframes bob{to{transform:translateY(-.7px)}}
-@media (prefers-reduced-motion:reduce){.scene *{animation:none!important}.scene .trek{transform:translateX(250px)}}
+@media (prefers-reduced-motion:reduce){.scene *{animation:none!important}.scene .trek{transform:translateX(100px)}}
 .hin{position:relative;height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;
  padding:calc(env(safe-area-inset-top) + 12px) 18px calc(env(safe-area-inset-bottom) + 10px)}
 .htop{display:flex;align-items:center;gap:10px}
@@ -676,24 +676,24 @@ function sceneSvg() {
     sceneStars = Array.from({ length: 120 }, (_, i) => `<circle cx="${(r() * 2000 - 800).toFixed(1)}" cy="${(r() * 900 - 500).toFixed(1)}" r="${(0.5 + r() * 1.1).toFixed(2)}"${i % 4 ? '' : ` class="tw" style="animation-delay:${(r() * 6).toFixed(1)}s"`}/>`).join('');
   }
   const ridge = (y, amp, step) => { let d = `M-1300 ${y}`; for (let x = -1300; x < 1700; x += step) d += ` Q${x + step / 2} ${y + (((x / step) % 2) ? amp : -amp)} ${x + step} ${y}`; return d + ' L1700 1200 L-1300 1200Z'; };
-  const hills = (() => { let d = 'M-1300 540', k = 0; for (let x = -1300; x < 1700; x += 40) d += ` L${x + 40} ${516 + [8, -6, 12, -10, 4, -2, 10][k++ % 7]}`; return d + ' L1700 620 L-1300 620Z'; })();
+  const hills = (() => { let d = 'M-1300 572', k = 0; for (let x = -1300; x < 1700; x += 40) d += ` L${x + 40} ${566 + [6, -4, 9, -7, 3, -2, 7][k++ % 7]}`; return d + ' L1700 640 L-1300 640Z'; })();
   return `<svg class="scene" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="860"><stop offset="0" stop-color="#0b0d26"/><stop offset=".36" stop-color="#24204a"/><stop offset=".54" stop-color="#6a4060"/><stop offset=".62" stop-color="#c47e5a"/><stop offset=".66" stop-color="#e3a668"/></linearGradient>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="860"><stop offset="0" stop-color="#0b0d26"/><stop offset=".34" stop-color="#24204a"/><stop offset=".52" stop-color="#6a4060"/><stop offset=".62" stop-color="#c8805a"/><stop offset=".685" stop-color="#f2b872"/></linearGradient>
     <radialGradient id="glow" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#ffcf8a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf8a" stop-opacity="0"/></radialGradient>
     <mask id="moonm"><circle cx="342" cy="436" r="13" fill="#fff"/><circle cx="348" cy="431.5" r="11.6" fill="#000"/></mask>
   </defs>
   <rect x="-1300" y="-1300" width="3000" height="2200" fill="url(#sky)"/>
   <g fill="#fff5e0" opacity=".85">${sceneStars}</g>
   <circle cx="342" cy="436" r="13" fill="#f6e8c6" mask="url(#moonm)"/>
-  <ellipse class="glow" cx="200" cy="562" rx="420" ry="150" fill="url(#glow)"/>
+  <ellipse class="glow" cx="200" cy="600" rx="420" ry="170" fill="url(#glow)"/>
   <g class="cloud c1" fill="#e7a684" opacity=".28"><rect x="40" y="476" width="120" height="3" rx="1.5"/><rect x="80" y="483" width="70" height="2" rx="1"/><rect x="-420" y="468" width="160" height="3" rx="1.5"/><rect x="620" y="490" width="130" height="2.5" rx="1.2"/></g>
   <g class="cloud c2" fill="#e7a684" opacity=".2"><rect x="230" y="450" width="140" height="2.5" rx="1.2"/><rect x="-260" y="440" width="120" height="2" rx="1"/></g>
-  <path d="${hills}" fill="#4a3150" opacity=".75"/>
-  <g fill="#3a2742"><rect x="252" y="520" width="9" height="14"/><rect x="262" y="524" width="16" height="10"/><path d="M285 534v-8a7 7 0 0 1 14 0v8z"/><path d="M291.2 519.5 292 510l.8 9.5z"/><rect x="300" y="522" width="7" height="12"/><path d="M309 534v-6a5 5 0 0 1 10 0v6z"/></g>
-  <path d="${ridge(546, 6, 220)}" fill="#33212f"/>
-  <path d="${ridge(560, 1.5, 300)}" fill="#1d1320"/>
-  <g transform="translate(0 560) scale(1.25)"><g class="trek"><g class="bob" fill="#120b14">
+  <path d="${hills}" fill="#7a5070" opacity=".55"/>
+  <g fill="#5a3a58" transform="translate(0 44)"><rect x="252" y="520" width="9" height="14"/><rect x="262" y="524" width="16" height="10"/><path d="M285 534v-8a7 7 0 0 1 14 0v8z"/><path d="M291.2 519.5 292 510l.8 9.5z"/><rect x="300" y="522" width="7" height="12"/><path d="M309 534v-6a5 5 0 0 1 10 0v6z"/></g>
+  <path d="${ridge(586, 4, 220)}" fill="#3a2436"/>
+  <path d="${ridge(598, 1, 300)}" fill="#1d1320"/>
+  <g transform="translate(0 598) scale(1.7)"><g class="trek"><g class="bob" fill="#120b14">
     <path d="M2 -12Q3 -18 12 -18Q20 -18 23 -15L28 -22Q30 -24.5 32.4 -22L33 -19L29 -16L26 -10Q24 -8 22 -9L22.2 0H20.4L20 -8H8.6L7.6 0H5.8L5.2 -8.4Q1 -9 2 -12Z"/>
     <path d="M2.4 -12.5Q-1.6 -9.5 -.8 -3" fill="none" stroke="#120b14" stroke-width="1.3" stroke-linecap="round"/>
     <rect x="8" y="-23.5" width="11" height="6.5" rx="1.4"/>
@@ -702,7 +702,7 @@ function sceneSvg() {
     <rect x="38" y="-31" width="7" height="20" rx="1"/><path d="M35.4 -31.6Q41.5 -37.4 47.6 -31.6Z"/>
     <path d="M54 -27.5 56.6 0" stroke="#120b14" stroke-width="1.3" stroke-linecap="round"/>
   </g></g></g>
-  <path d="${ridge(650, 14, 260)}" fill="#130d16"/>
+  <path d="${ridge(690, 14, 260)}" fill="#130d16"/>
 </svg>`;
 }
 
@@ -1344,7 +1344,7 @@ function board() {
     <button class="big" id="lbup" ${lbBusy ? 'disabled' : ''}>${T('上傳成績', 'Upload my score')}</button>
     <p class="lbmsg" role="status">${esc(lbMsg)}${!lbMsg && when ? esc(T(`上次上傳：${when}`, `Last upload: ${when}`)) : ''}</p>
     <p class="h2">${T('名次', 'Standings')}${lbData && lbData.total ? T(`（共 ${lbData.total} 人）`, ` (${lbData.total} people)`) : ''}</p>
-    ${lbData ? (rows.length ? `<ol class="lblist">${rows.map((r, i) => { const l = lbLevel(r.s); return `<li class="${r.me ? 'me' : ''}"><span class="lbrk">${i + 1}</span>${lbAvatar(l, 40)}<span class="lbwho"><b>${esc(r.n)}</b><small>${esc(lbTitle(l))}</small></span><span class="lbpts">${r.s}</span></li>`; }).join('')}</ol>`
+    ${lbData ? (rows.length ? `<ol class="lblist">${rows.map((r, i) => { const l = lbLevel(r.s); return `<li class="${r.me ? 'me' : ''}"><button class="lbrow" data-i="${i}" aria-label="${esc(T(`看 ${r.n} 的主頁`, `Open ${r.n}'s profile`))}"><span class="lbrk">${i + 1}</span>${lbAvatar(l, 40)}<span class="lbwho"><b>${esc(r.n)}</b><small>${esc(lbTitle(l))}</small></span><span class="lbpts">${r.s}</span></button></li>`; }).join('')}</ol>`
       : `<p class="empty">${T('還沒有人上傳，你可以當第一位。', 'No one has uploaded yet. You can be the first.')}</p>`)
       : `<p class="empty">${lbMsg ? '' : T('載入中…', 'Loading…')}</p>`}
     ${lbData && lbData.me && lbData.me.rank > rows.length ? `<p class="note">${T(`你目前第 ${lbData.me.rank} 名。`, `You are number ${lbData.me.rank}.`)}</p>` : ''}
@@ -1355,7 +1355,30 @@ function board() {
   const inp = app.querySelector('#lbn');
   inp.onchange = () => { const n = lbCleanName(inp.value); inp.value = n; if (n !== S.lb.name) { S.lb.name = n; save(); } };
   app.querySelector('#lbup').onclick = () => { inp.onchange(); lbUpload(); };
+  app.querySelectorAll('.lbrow').forEach(b => b.onclick = () => lbProfile(rows[+b.dataset.i], +b.dataset.i + 1));
   if (!lbData && !lbMsg) lbLoad();
+}
+// 排行榜上某人的主頁：頭像、階位、分數、名次、往下一位的進度；答題數與加入日期要新版 Code.gs 才有
+function lbProfile(r, rank) {
+  if (!r) return;
+  const li = lbLevel(r.s), L = LB_LEVELS[li], next = LB_LEVELS[li + 1];
+  const pct = next ? Math.round((r.s - L.min) / (next.min - L.min) * 100) : 100;
+  const joined = r.f ? new Date(r.f * 864e5).toLocaleDateString(T('zh-TW', 'en'), { year: 'numeric', month: 'numeric', day: 'numeric' }) : '';
+  const tiles = [[rank, T('名次', 'Rank')], [r.s, T('分數', 'Points')]].concat(r.a ? [[r.a, T('答題數', 'Answers')]] : []).concat(joined ? [[joined, T('加入', 'Joined')]] : []);
+  const dlg = document.createElement('dialog'); dlg.className = 'lbdlg';
+  dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button>
+    <div class="lbph">${lbAvatar(li, 96)}<h2>${esc(r.n)}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}</p>
+    ${L.gi >= 0 ? `<p class="lbart">${T(`頭像：${LB_ART[L.gi].name}`, `Portrait: ${LB_ART[L.gi].en}`)}</p>` : ''}</div>
+    <div class="lbtiles">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><small>${l}</small></div>`).join('')}</div>
+    <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+    <p class="lbnext">${next ? T(`再 ${next.min - r.s} 分到「${lbName(next)}」`, `${next.min - r.s} points to “${lbName(next)}”`) : T('已走完五十七位', 'All fifty-seven stages')}</p>
+    <p class="lbsoon">${T('徽章牆：完成一本書就得到那本書的徽章，之後會顯示在這裡。', 'Badge wall: finishing a book earns its badge, which will show here.')}</p>`;
+  document.body.append(dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.querySelector('.lbx').onclick = close;
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dlg.showModal();
 }
 
 if (LB_URL) {
@@ -1376,7 +1399,20 @@ if (LB_URL) {
 .lbname input{font:16px/1.4 var(--sans);padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .lbmsg{min-height:1.5em;font-size:13px;color:var(--ink-2);margin:8px 2px 0}
 .lblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.lblist li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.lblist li{border-radius:14px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.lbrow{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;background:none;color:inherit;text-align:left;font:inherit}
+.lbrow:hover{background:var(--surface-2)}.lbrow:active{transform:scale(.99)}
+.lbdlg{border:0;border-radius:22px;padding:22px 20px 18px;width:min(92vw,400px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.lbdlg::backdrop{background:rgba(10,8,6,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.lbx{position:absolute;top:10px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:var(--surface-2);font-size:22px;line-height:1;color:var(--ink-2)}
+.lbph{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.lbph h2{margin:10px 0 0;font:700 24px/1.3 var(--serif)}.lbph h2 small{font-size:14px;color:var(--muted);font-weight:400}
+.lbph p{margin:0;font-size:13.5px;color:var(--ink-2)}.lbph .lbart{font-size:12px;color:var(--muted)}
+.lbtiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:16px 0 12px}
+.lbtiles div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.lbtiles b{display:block;font:700 20px/1.25 var(--serif)}.lbtiles small{font-size:12px;color:var(--muted)}
+.lbnext{font-size:13px;color:var(--muted);margin:6px 0 0}
+.lbsoon{font-size:12.5px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:8px 12px;margin:14px 0 0}
 .lblist li.me{border-color:var(--accent);background:var(--accent-soft)}
 .lbrk{width:24px;text-align:center;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
 .lblist li:nth-child(-n+3) .lbrk{color:var(--accent)}
