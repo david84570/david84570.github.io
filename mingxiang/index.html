@@ -86,6 +86,9 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .backup{margin:18px 0 6px}.backup summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
 .backup textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface-2);color:inherit;font:13px/1.4 ui-monospace,monospace}
 .bkrow{display:flex;gap:10px}.bkrow .more{flex:1}
+.bkremind{border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);border-radius:14px;padding:12px 14px;margin:16px 0}
+.bkremind p{margin:0 0 10px;font-size:14px;line-height:1.6}.bkremind .more{margin:0}
+.bkfile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .deck.off{box-shadow:none;background:transparent;opacity:.6}
 .deck .meta{flex:1}
 .deck b{display:block;font-size:16px}
@@ -280,6 +283,12 @@ adoptNewDecks();
 function upgradeDaily() { if (S.dailyV !== 2) { S.daily = UNLIMITED; S.dailyV = 2; } }
 upgradeDaily();
 let db = null, docPath = null, syncState = 'local', saveTimer = null, writing = false, dirty = false;
+// 下載版（不在 Claude 裡）沒有帳號同步，進度只在這個瀏覽器：請瀏覽器保留，並定期提醒備份
+const LOCAL_ONLY = !(window.claude && window.claude.use);
+if (LOCAL_ONLY) navigator.storage?.persist?.().catch(() => {});
+const BK_DAYS = 14, BK_MIN = 20; // 距上次備份 14 天、且已有 20 張卡的紀錄才提醒
+const needBackup = () => (LOCAL_ONLY || syncState === 'error') && Object.keys(S.cards).length >= BK_MIN && Date.now() - (S.bk || 0) > BK_DAYS * 864e5;
+let openBackup = false;
 
 function merge(remote) {
   if (!remote || !remote.cards) return;
@@ -497,6 +506,7 @@ function home() {
     <button class="big" id="start" ${total || goalHit ? '' : 'disabled'}>${total ? (total > ROUND ? T(`開始（每輪 ${ROUND} 題）`, `Start (${ROUND} per round)`) : T('開始', 'Start')) : goalHit ? T(`繼續學（每輪 ${ROUND} 題）`, `Keep going (${ROUND} per round)`) : T('全部學完了，明天再來複習', 'All caught up; more review tomorrow')}</button>
     <div class="streak">${sk ? T(`連續 ${sk} 天`, `${sk}-day streak`) : T('今天是第一天', 'Day one')}${!total && !goalHit ? T('　·　明天再來複習', ' · More review tomorrow') : ''}</div>
   </section>
+  ${needBackup() ? `<div class="bkremind" role="note"><p>${T(S.bk ? `上次備份是 ${Math.floor((Date.now() - S.bk) / 864e5)} 天前。進度只存在這個瀏覽器，換手機或清除瀏覽資料就會不見，花十秒存一份備份吧。` : '你的進度只存在這個瀏覽器，換手機或清除瀏覽資料就會不見。花十秒存一份備份吧。', S.bk ? `Your last backup was ${Math.floor((Date.now() - S.bk) / 864e5)} days ago. Progress lives only in this browser and is lost if you change phones or clear browsing data. Take ten seconds to save a backup.` : 'Your progress lives only in this browser and is lost if you change phones or clear browsing data. Take ten seconds to save a backup.')}</p><button class="more" id="gobk">${T('現在備份', 'Back up now')}</button></div>` : ''}
   <p class="h2">${T('每天目標（新名相；達成後仍可繼續學）', 'Daily goal (new terms; you can keep going after it)')}</p>
   <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${[10, 20, 30, 50, UNLIMITED].map(n => `<button role="radio" aria-checked="${S.daily === n}" class="${S.daily === n ? 'on' : ''}" data-daily="${n}">${n === UNLIMITED ? T('不限', 'No limit') : n}</button>`).join('')}</div>
   <p class="h2">${T('題庫（點開關選要背哪些）', 'Decks (tap a switch to turn on or off)')}</p>
@@ -507,6 +517,7 @@ function home() {
   <button class="more" id="redo">${T('重新做推薦問卷', 'Retake the deck questionnaire')}</button>`;
   bindEnc();
   app.querySelector('#start')?.addEventListener('click', () => (goalHit ? addBonus() : startSession()));
+  app.querySelector('#gobk')?.addEventListener('click', () => { openBackup = true; go('stats'); });
   app.querySelector('#redo').onclick = () => { wz = { step: 0, level: null, likes: [], daily: S.daily || 20, picks: null }; S.onboarded = false; render(); scrollTo(0, 0); };
   app.querySelectorAll('[data-daily]').forEach(b => b.onclick = () => { S.daily = +b.dataset.daily; save(); home(); });
   app.querySelectorAll('[data-deck]').forEach(b => b.onclick = () => {
@@ -691,18 +702,46 @@ function finish() {
 function bindBackup() {
   const ta = app.querySelector('#bk'), msg = app.querySelector('#bkmsg');
   if (!ta) return;
+  const marked = () => { S.bk = Date.now(); save(); };
   app.querySelector('#bkout').onclick = async () => {
     ta.value = JSON.stringify(S); ta.select();
-    try { await navigator.clipboard.writeText(ta.value); msg.textContent = T('已複製備份碼。', 'Backup code copied.'); }
-    catch (e) { msg.textContent = T('備份碼已選取，請長按或按 ⌘C 複製。', 'Code selected; long-press or press ⌘C to copy.'); }
+    try { await navigator.clipboard.writeText(ta.value); marked(); msg.textContent = T('已複製備份碼，記得貼到備忘錄或傳給自己保存。', 'Backup code copied. Paste it into a note or send it to yourself to keep it.'); }
+    catch (e) { marked(); msg.textContent = T('備份碼已選取，請長按或按 ⌘C 複製。', 'Code selected; long-press or press ⌘C to copy.'); }
   };
-  app.querySelector('#bkin').onclick = () => {
+  // 還原：備份碼和備份檔共用，合併而不覆蓋
+  const restore = (text, bad) => {
     let r;
-    try { r = JSON.parse(ta.value.trim()); } catch (e) { msg.textContent = T('這段文字不是有效的備份碼。', 'This is not a valid backup code.'); return; }
-    if (!r || typeof r.cards !== 'object') { msg.textContent = T('這段文字不是有效的備份碼。', 'This is not a valid backup code.'); return; }
+    try { r = JSON.parse(String(text).trim()); } catch (e) { msg.textContent = bad; return; }
+    if (!r || typeof r.cards !== 'object' || Array.isArray(r.cards)) { msg.textContent = bad; return; }
     const before = Object.keys(S.cards).length;
     merge(r); save();
     msg.textContent = T(`還原完成：現在有 ${Object.keys(S.cards).length} 張卡的紀錄（原本 ${before} 張）。`, `Restored: ${Object.keys(S.cards).length} cards now have records (before: ${before}).`);
+  };
+  app.querySelector('#bkin').onclick = () => restore(ta.value, T('這段文字不是有效的備份碼。', 'This is not a valid backup code.'));
+  app.querySelector('#bkfile').onclick = async () => {
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const name = `mingxiang-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+    const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
+    // 手機優先用分享選單（可存到「檔案」、傳給自己）；電腦直接下載
+    if (file && navigator.canShare?.({ files: [file] }) && matchMedia('(pointer:coarse)').matches) {
+      try { await navigator.share({ files: [file], title: name }); marked(); msg.textContent = T('備份檔已送出。', 'Backup file shared.'); return; }
+      catch (e) { if (e && e.name === 'AbortError') { msg.textContent = T('已取消。', 'Cancelled.'); return; } }
+    }
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      marked(); msg.textContent = T(`已存成 ${name}。`, `Saved as ${name}.`);
+    } catch (e) { msg.textContent = T('這裡無法存檔，請改用下面的備份碼。', 'Saving a file is not possible here; use the backup code below.'); }
+  };
+  const fin = app.querySelector('#bkin-file');
+  app.querySelector('#bkpick').onclick = () => fin.click();
+  fin.onchange = () => {
+    const f = fin.files && fin.files[0];
+    if (!f) return;
+    const bad = T('這個檔案不是有效的備份檔。', 'This file is not a valid backup file.');
+    if (f.size > 20e6) { msg.textContent = bad; return; }
+    f.text().then(t => restore(t, bad), () => { msg.textContent = bad; }).finally(() => { fin.value = ''; });
   };
 }
 // 詞典分類：題庫依宗派分五類；「全部」時每個題庫可展開，題庫內依單元分小標題
@@ -821,14 +860,21 @@ function stats() {
     <p class="h2">${T('最常答錯', 'Most missed')}</p>
     ${weak.length ? weak.map(c => `<div class="weak"><b>${esc(label(c))}</b><span>${T(`錯 ${S.cards[c.id].w} 次`, `missed ${S.cards[c.id].w}×`)}</span></div>`).join('') : `<p class="empty">${T('還沒有答錯的紀錄', 'No misses yet')}</p>`}
     <p class="note">${sync}</p>
-    <details class="backup"><summary>${T('備份或搬移進度', 'Back up or move progress')}</summary>
-      <p class="note">${T('換手機、換瀏覽器，或在 Claude 版和下載版之間搬進度時用：在舊的地方按「產生備份碼」並複製，到新的地方貼上後按「還原」。兩邊的紀錄會合併，每張卡保留較新的那筆。', 'Use this to move to a new phone or browser, or between the Claude and web versions: press "Create backup code" and copy it in the old place, paste it in the new place and press "Restore". Records are merged, keeping the newer one for each card.')}</p>
+    <details class="backup" id="bkbox" ${openBackup || needBackup() ? 'open' : ''}><summary>${T('備份或搬移進度', 'Back up or move progress')}</summary>
+      <p class="note">${T(`上次備份：${S.bk ? new Date(S.bk).toLocaleDateString('zh-TW') : '還沒有'}`, `Last backup: ${S.bk ? new Date(S.bk).toLocaleDateString('en') : 'never'}`)}</p>
+      ${LOCAL_ONLY ? `<p class="note">${T('這個網頁版的進度只存在這個瀏覽器。在 iPhone 上，網站太久沒開，Safari 可能會清掉它的資料；把網頁「加入主畫面」再從主畫面打開，比較不會被清。最保險的還是定期存備份檔。', 'Progress on this web version lives only in this browser. On iPhone, Safari may clear a site\'s data if you have not opened it for a while; adding the page to your Home Screen and opening it from there makes that less likely. Saving a backup file now and then is the safest.')}</p>` : ''}
+      <p class="h2" style="margin-top:6px">${T('備份檔（建議）', 'Backup file (recommended)')}</p>
+      <div class="bkrow"><button class="more" id="bkfile">${T('存備份檔', 'Save backup file')}</button><button class="more" id="bkpick">${T('從備份檔還原', 'Restore from file')}</button></div>
+      <input type="file" id="bkin-file" class="bkfile" accept=".json,application/json,text/plain" aria-label="${T('選擇備份檔', 'Choose a backup file')}">
+      <p class="h2">${T('備份碼', 'Backup code')}</p>
+      <p class="note">${T('換手機、換瀏覽器，或在 Claude 版和下載版之間搬進度時用：在舊的地方存備份檔（或按「產生備份碼」並複製），到新的地方選檔案（或貼上後按「還原」）。兩邊的紀錄會合併，每張卡保留較新的那筆，不會蓋掉新地方已有的進度。', 'Use this to move to a new phone or browser, or between the Claude and web versions: save a backup file (or press "Create backup code" and copy it) in the old place, then choose the file (or paste the code and press "Restore") in the new place. Records are merged, keeping the newer one for each card, so nothing already in the new place is overwritten.')}</p>
       <textarea id="bk" rows="4" aria-label="${T('備份碼', 'Backup code')}" placeholder="${T('備份碼會出現在這裡，或把備份碼貼在這裡', 'The code appears here, or paste a code here')}"></textarea>
       <div class="bkrow"><button class="more" id="bkout">${T('產生備份碼', 'Create backup code')}</button><button class="more" id="bkin">${T('還原', 'Restore')}</button></div>
       <p class="note" id="bkmsg" role="status"></p>
     </details>
     ${isEn() ? '<p class="note">Source texts: Demonstration of Consciousness Only (Cheng weishi lun), Abhidharmakośa, Hundred Dharmas commentary, Thirty Verses, Zhonglun and Xiao zhiguan from the CBETA Taishō canon; Visuddhimagga from the CBETA Chinese Pāli canon (Yuanheng Temple translation), checked word for word. Theravāda English sentences in the Bodhi deck are from Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>. Yogācāra English terms follow Cook 1999. English explanations and verse translations in this app are written for study and are not quoted from published translations.</p>' : ''}<p class="note" ${isEn() ? 'hidden' : ''}>原文出處：《成唯識論》《阿毘達磨俱舍論》《大乘百法明門論解》《唯識三十論頌》《中論》《修習止觀坐禪法要》依 CBETA 大正藏，《清淨道論》依 CBETA 漢譯南傳大藏經（元亨寺），逐字核對；綜合問答中南傳的數目依 Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>。唯識英譯依 Cook 1999。</p>`;
   bindBackup();
+  if (openBackup) { openBackup = false; requestAnimationFrame(() => app.querySelector('#bkbox')?.scrollIntoView({ block: 'start' })); } // go() 會先捲回頂端，下一格再捲到備份區
 }
 
 function toggleLang() { S.lang = isEn() ? 'zh' : 'en'; save(); }
