@@ -983,6 +983,8 @@ const LB_GROUPS = [
 ];
 // 依 BTTS《楞嚴經》英譯本 Part IX §4 的標題與用語
 const LB_GROUP_EN = { '乾慧地': 'Arid Wisdom', '十信': 'Ten Stages of Stabilizing the Mind', '十住': 'Ten Abodes', '十行': 'Ten Practices', '十迴向': 'Ten Dedications', '四加行': 'Four Additional Practices', '十地': 'Ten Grounds', '等覺': 'Equivalent Enlightenment', '妙覺': 'Wondrous Awakening' };
+// 五十四位各自的英文名，逐字取自 BTTS Part IX §4「This stage is called ‘…’」
+const LB_NAME_EN = {"信心住": "Confidence", "念心住": "Recollection", "精進心": "Advancement by Means of Essential Clarity", "慧心住": "The Mind Residing in Functioning with Wisdom", "定心住": "Abiding in Samādhi", "不退心": "Resolve", "護法心": "Protecting the Dharma", "迴向心": "Redirecting One’s Light Inward", "戒心住": "Steadfastness in Precepts", "願心住": "Accomplishing What One Wishes", "發心住": "The Abode of the Resolved Mind", "治地住": "The Abode of Leveled Ground", "修行住": "The Abode of Practice on the Path", "生貴住": "The Abode of Noble Birth", "方便具足住": "The Abode of Full Development of Expedient Attributes", "正心住": "The Abode of the Right State of Mind", "不退住": "The Abode of Irreversible Development", "童真住": "The Abode of Childlike Purity", "法王子住": "The Abode of the Dharma-Prince", "灌頂住": "The Abode of Anointment", "歡喜行": "The Practice of Happiness", "饒益行": "The Practice of Beneficial Deeds", "無嗔恨行": "The Practice of Freedom from Resentment", "無盡行": "The Practice of Inexhaustibility", "離癡亂行": "The Practice of Departing from Ignorance and Delusion", "善現行": "The Practice of Skill with Regard to What Manifests", "無著行": "The Practice of Nonattachment", "尊重行": "The Practice That Is Worthy of Veneration", "善法行": "The Practice of Skill in the Dharma", "真實行": "The Practice of Truth", "救護一切眾生離眾生相迴向": "Dedicating the Rescue of Beings while Remaining Unattached", "不壞迴向": "Dedicating What One Has Not Abandoned", "等一切佛迴向": "Dedicating One’s Identity with All Buddhas", "至一切處迴向": "Dedicating One’s Ability to Reach All Places", "無盡功德藏迴向": "Dedicating One’s Inexhaustible Treasury of Merit", "隨順平等善根迴向": "Dedicating One’s Roots of Goodness That Are Grounded in the Same Reality as the Buddhas", "隨順等觀一切眾生迴向": "Dedicating the Contemplation of One’s Identity with All Beings", "真如相迴向": "Dedicating the Suchness of Reality within All Phenomena", "無縛解脫迴向": "Dedicating on Behalf of Liberation from All Bonds", "法界無量迴向": "Dedicating the Boundlessness of the Dharma-Realm", "煖地": "The Stage of Heating Up", "頂地": "The Stage of Standing at the Peak", "忍地": "The Stage of Patience", "世第一地": "The Stage of Preeminence in the World", "歡喜地": "The Ground of Happiness", "離垢地": "The Ground of Freedom from Defilement", "發光地": "The Ground of Shining Light", "焰慧地": "The Ground of Wisdom Blazing Forth", "難勝地": "The Ground of Being Hard to Surpass", "現前地": "The Ground of Manifestation", "遠行地": "The Ground of Traveling Far", "不動地": "The Ground of No Movement", "善慧地": "The Ground of Using Wisdom Skillfully", "法雲地": "The Ground of the Dharma-Cloud"};
 const LB_ENTRY_EN = { '小居士': 'Young lay follower', '居士': 'Lay follower', '小沙彌': 'Young novice', '沙彌': 'Novice' };
 // 攤平成一級一列：{ name, group, gi（組序，入門為 -1）, min（到這一級要的分數）}
 const LB_LEVELS = (() => {
@@ -998,8 +1000,10 @@ function lbTitle(i) {
   const L = LB_LEVELS[i];
   if (L.gi < 0) return T(L.name, LB_ENTRY_EN[L.name]);
   const where = L.group === L.name ? L.name : `${L.group}・${L.name}`;
-  return T(`正在學：${where}`, `Studying: ${LB_GROUP_EN[L.group]}${L.group === L.name ? '' : ` · ${L.name}`}`);
+  return T(`正在學：${where}`, `Studying: ${LB_GROUP_EN[L.group]}${L.group === L.name ? '' : ` · ${LB_NAME_EN[L.name]}`}`);
 }
+// 單一階位名（下一級提示用）
+const lbName = L => T(L.name, L.gi < 0 ? LB_ENTRY_EN[L.name] : L.group === L.name ? LB_GROUP_EN[L.group] : LB_NAME_EN[L.name]);
 
 /* 頭像：入門四級是人物；五十七位分九組，每組一位菩薩／佛（克里夫蘭美術館 CC0 畫像，make_lb_art.py 產生），十地以上加金色光圈 */
 // 小居士（便服）、居士（黑海青＋褐縵衣）、小沙彌、沙彌（褐色僧服）；小的兩位畫得較小
@@ -1071,7 +1075,7 @@ function board() {
   app.innerHTML = `<p class="eyebrow">${T('排行榜', 'Leaderboard')}</p><h1>${T('一起熏習', 'Practise together')}</h1>
     <p class="lead">${T('答對一題得一分。分數累積，練習就沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, your practice moves through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
     <section class="lbme">${lbAvatar(li, 64)}<div class="lbme-t"><b>${esc(lbTitle(li))}</b>
-      <span>${T(`${pts} 分`, `${pts} points`)}${next ? T(`・再 ${next.min - pts} 分到「${next.name}」`, ` · ${next.min - pts} to “${next.name}”`) : T('・已走完五十七位', ' · all fifty-seven stages')}</span>
+      <span>${T(`${pts} 分`, `${pts} points`)}${next ? T(`・再 ${next.min - pts} 分到「${lbName(next)}」`, ` · ${next.min - pts} to “${lbName(next)}”`) : T('・已走完五十七位', ' · all fifty-seven stages')}</span>
       <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       ${LB_LEVELS[li].gi >= 0 ? `<small class="lbart">${T(`頭像：${LB_ART[LB_LEVELS[li].gi].name}`, `Portrait: ${LB_ART[LB_LEVELS[li].gi].en}`)}</small>` : ''}</div></section>
     <label class="lbname"><span>${T('排行榜上的名字', 'Name on the board')}</span>
@@ -1115,7 +1119,7 @@ if (LB_URL) {
 .lbrk{width:24px;text-align:center;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
 .lblist li:nth-child(-n+3) .lbrk{color:var(--accent)}
 .lbwho{flex:1;min-width:0;display:flex;flex-direction:column}.lbwho b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lbwho small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbwho small{font-size:12px;line-height:1.35;color:var(--muted)}
 .lbpts{font-weight:700;font-variant-numeric:tabular-nums}.lbav{flex:none}`;
   document.head.append(css);
 }
