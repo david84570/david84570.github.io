@@ -135,6 +135,14 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .opt.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);font-weight:600}
 .opt.bad{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
 .opt[disabled]{cursor:default}
+.recall-tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--accent);color:var(--accent);margin-bottom:8px}
+.recall-hint{font-size:13px;color:var(--muted);text-align:center;margin:4px 0 12px}
+.ans-lab{font-size:12.5px;color:var(--muted);margin:0 0 6px}
+.rate{display:flex;gap:10px}
+.rate button{flex:1;min-height:54px;border-radius:14px;font:600 16px/1.2 inherit;cursor:pointer;border:1.5px solid}
+.rate .forgot{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+.rate .remembered{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.rate button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .idk{display:block;margin:14px auto 0;border:0;background:none;color:var(--muted);font-size:14px;min-height:44px;padding:0 16px;text-decoration:underline;text-underline-offset:4px}
 /* verse */
 .verse{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;font:600 24px/1.6 var(--serif);letter-spacing:.12em;margin:4px auto 0;max-width:340px}
@@ -248,6 +256,8 @@ const DATA = {"decks":[{"id":"jc","name":"基礎佛法","sub":"三寶、四諦�
 const KEY = 'mingxiang-v1';
 const IV = [0, 1, 2, 4, 7, 15, 30, 60, 120]; // box → 天
 const MASTER = 5;
+// 回想模式：卡片在 box 2 以上（新學時和第一次複習都答對）才用；新卡、剛答錯（box 回到 1）的卡仍用選擇題
+const RECALL_B = 2;
 const ROUND = 20; // 一回合最多幾題；答完可以接著再來一輪
 const UNLIMITED = 0; // S.daily 為 0 表示每天新學不限量
 const app = document.getElementById('app');
@@ -513,7 +523,7 @@ function home() {
   ${DATA.decks.map(d => { const bb = deckBar(d.id); const on = S.decks.includes(d.id); return `
   <div class="deck ${on ? '' : 'off'}"><div class="meta"><b>${esc(dname(d))}</b><span class="sub">${esc(dsub(d))}・${bb.m}/${bb.n} ${T('已熟', 'mastered')}${unlocked(d) ? '' : d.after === 'jc' ? T('・相關的基礎佛法單元學過六成後開始出題', ' · each question opens once its Basic Buddhism unit is 60% learned') : T('・相關的唯識單元學過六成後開始出題', ' · each question opens once its Yogācāra unit is 60% learned')}</span>${bb.html}</div>
   <button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(dname(d))}" data-deck="${d.id}"></button></div>`; }).join('')}
-  <p class="note">${T('綠色是已熟（連續答對、間隔 15 天以上），紅色是學習中。答錯的名相會在同一回合再出現，之後隔天、兩天、四天、一週……逐步拉長。', 'Green means mastered (answered right repeatedly, interval of 15+ days); red means learning. A missed term comes back in the same round, then after a day, two days, four days, a week, and so on.')}</p>
+  <p class="note">${T('綠色是已熟（連續答對、間隔 15 天以上），紅色是學習中。答錯的名相會在同一回合再出現，之後隔天、兩天、四天、一週……逐步拉長。', 'Green means mastered (answered right repeatedly, interval of 15+ days); red means learning. A missed term comes back in the same round, then after a day, two days, four days, a week, and so on.')}${T('新名相先用選擇題；新學和第一次複習都答對後，改成先自己回想、再翻答案自評。', ' New terms start as multiple choice; once you have answered a term right when new and at its first review, it switches to recall: think of the answer, reveal it, and rate yourself.')}</p>
   <button class="more" id="redo">${T('重新做推薦問卷', 'Retake the deck questionnaire')}</button>`;
   bindEnc();
   app.querySelector('#start')?.addEventListener('click', () => (goalHit ? addBonus() : startSession()));
@@ -614,17 +624,26 @@ function startSession() {
 function nextQ() {
   if (!sess.queue.length) return finish();
   const id = sess.queue[0]; const card = byId[id];
-  sess.cur = { id, card, q: makeQ(card), isNew: !S.cards[id] }; sess.answered = false; studyView();
+  sess.cur = { id, card, q: makeQ(card), isNew: !S.cards[id], recall: st(id).b >= RECALL_B, revealed: false }; sess.answered = false; studyView();
 }
 function studyView() {
-  const { card, q, isNew, choice } = sess.cur;
+  const { card, q, isNew, choice, recall, revealed } = sess.cur;
   const pct = sess.total ? Math.min(100, sess.done / sess.total * 100) : 0;
   let body;
-  if (!sess.answered) {
-    const head = `<div>${isNew ? `<span class="new">${card.type === 'song' ? T(card.d === 'song' ? '新頌' : '新偈', 'New verse') : T('新名相', 'New term')}</span>` : ''}${schoolTag(card)}</div><div class="qkind">${esc(q.kind)}</div>`;
+  const vcls = q.vopt ? (q.en ? 'ven' : 'v') : '';
+  if (recall && revealed) {
+    body = `<div class="opts"><p class="ans-lab">${T('答案', 'Answer')}</p><div class="opt ${vcls} ok" role="note">${esc(q.answer)}</div></div>
+      ${detail(card, 'recall')}
+      <p class="recall-hint">${T('誠實作答：剛才自己想得出來，才按「記得」。', 'Be honest: tap "Remembered" only if you recalled it yourself.')}</p>
+      <div class="next rate"><button class="forgot" id="forgot">${T('忘了', 'Forgot')}</button><button class="remembered" id="remembered">${T('記得', 'Remembered')}</button></div>`;
+  } else if (!sess.answered) {
+    const head = `<div>${recall ? `<span class="recall-tag">${T('回想', 'Recall')}</span> ` : ''}${isNew ? `<span class="new">${card.type === 'song' ? T(card.d === 'song' ? '新頌' : '新偈', 'New verse') : T('新名相', 'New term')}</span>` : ''}${schoolTag(card)}</div><div class="qkind">${esc(q.kind)}</div>`;
     const main = q.verse ? `${q.no ? `<div class="vno">${esc(q.vl)}</div>` : ''}<div class="verse${q.en ? ' en' : q.verse.some(v => v.t.length > 5) ? ' one' : ''}">${q.ctx ? `<span class="ctx">${esc(q.ctx)}</span>` : ''}${q.verse.map(v => `<span class="${v.gap ? 'gap' : v.hide ? 'hide' : ''}">${esc(v.t)}</span>`).join('')}</div>`
       : `<div class="qterm ${q.size || ''}">${esc(q.prompt)}</div>${q.sub ? `<div class="qsub${q.subzh ? ' zh' : ''}" lang="${q.subzh ? 'zh-Hant' : 'en'}">${esc(q.sub)}</div>` : ''}`;
-    body = `<section class="qcard">${head}${main}</section>
+    body = recall ? `<section class="qcard">${head}${main}</section>
+      <p class="recall-hint">${T('先在心裡想出答案，再翻開對照。', 'Recall the answer in your mind first, then check.')}</p>
+      <div class="next"><button class="big" id="reveal">${T('想好了，看答案', 'Show answer')}</button></div>`
+    : `<section class="qcard">${head}${main}</section>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''}" data-i="${i}">${esc(o)}</button>`).join('')}</div>
       <button class="idk" id="idk">${card.type === 'song' ? T('想不起來，看答案', 'Can\'t recall — show answer') : T('不認識，看答案', 'Don\'t know — show answer')}</button>`;
   } else {
@@ -637,8 +656,15 @@ function studyView() {
   app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="${T('結束這回合', 'End round')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="prog"><i style="width:${pct}%"></i></div><span class="cnt">${sess.done}/${sess.total}</span><button class="langbtn" id="slang" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${body}`;
   app.querySelector('#quit').onclick = () => go('home');
-  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered) sess.cur.q = makeQ(sess.cur.card); studyView(); };
-  if (!sess.answered) {
+  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); studyView(); };
+  if (recall && !sess.answered) {
+    if (!revealed) { const r = app.querySelector('#reveal'); r.onclick = () => { sess.cur.revealed = true; studyView(); scrollTo(0, 0); }; r.focus({ preventScroll: true }); }
+    else {
+      const go2 = ok => { grade(ok); sess.queue.shift(); nextQ(); scrollTo(0, 0); };
+      app.querySelector('#forgot').onclick = () => go2(false);
+      app.querySelector('#remembered').onclick = () => go2(true);
+    }
+  } else if (!sess.answered) {
     app.querySelectorAll('.opt').forEach(b => b.onclick = () => answer(q.opts[+b.dataset.i]));
     app.querySelector('#idk').onclick = () => answer(null);
   } else {
@@ -646,7 +672,13 @@ function studyView() {
   }
 }
 function answer(choice) {
-  const { id, q } = sess.cur; const ok = choice === q.answer; const t = today();
+  const ok = choice === sess.cur.q.answer;
+  grade(ok);
+  sess.cur.choice = choice ?? '\u0000'; sess.answered = true; studyView();
+}
+// 記分：答對升一格、拉長間隔；答錯回到 box 1，同回合三題後再出一次
+function grade(ok) {
+  const { id } = sess.cur; const t = today();
   const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: t }, S.cards[id]);
   const firstTry = !sess.wrong.has(id);
   if (ok) {
@@ -658,11 +690,10 @@ function answer(choice) {
     const back = sess.queue.slice(1); back.splice(Math.min(3, back.length), 0, id); sess.queue = [id, ...back];
   }
   s.t = Date.now(); S.cards[id] = s; S.log[t] = (S.log[t] || 0) + 1; save();
-  sess.cur.choice = choice ?? '\u0000'; sess.answered = true; studyView();
 }
 function detail(c, verdict) {
   const en = isEn(), quiz = !!verdict;
-  const head = verdict ? `<div class="verdict ${verdict}">${verdict === 'ok' ? T('答對了', 'Correct') : T('再記一次', 'Review this one')}</div>` : '';
+  const head = verdict && verdict !== 'recall' ? `<div class="verdict ${verdict}">${verdict === 'ok' ? T('答對了', 'Correct') : T('再記一次', 'Review this one')}</div>` : '';
   const cite = `<p class="cite" style="margin-left:0">${esc(en ? c.src_en : c.src)}</p>`;
   if (c.type === 'song') {
     const zh = `<div class="verse${c.lines.some(l => l.length > 5) ? ' one' : ''}${en ? ' sm' : ''}" style="margin:6px 0 10px">${c.lines.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
