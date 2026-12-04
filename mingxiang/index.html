@@ -252,6 +252,7 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
  <button data-v="home"><svg class="i" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg><span id="tb-home">學習</span></button>
  <button data-v="dict"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h11a1 1 0 0 1 1 1v14H7a2 2 0 0 0 0 4h11M6 3a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2M9 8h6M9 12h4"/></svg><span id="tb-dict">詞典</span></button>
  <button data-v="stats"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span id="tb-stats">進度</span></button>
+ <button data-v="board" id="tb-board-btn" hidden><svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg><span id="tb-board">排行</span></button>
  <button id="langtab" aria-label="切換語言 Switch language"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2c0 4-2 8-5 10M5 9c1 3 4 6 8 7M13 21l4-9 4 9M14.5 18h5"/></svg><span class="lang" id="tb-lang">EN</span></button>
 </nav>
 <script>
@@ -754,6 +755,7 @@ function finish() {
   app.querySelector('#home').onclick = () => go('home');
   app.querySelector('#again')?.addEventListener('click', startSession);
   app.querySelector('#again2')?.addEventListener('click', () => addBonus());
+  onFinish.forEach(f => f());
   sess = null;
 }
 
@@ -943,6 +945,7 @@ function syncTabs() {
   document.getElementById('tb-home').textContent = T('學習', 'Study');
   document.getElementById('tb-dict').textContent = T('詞典', 'Dictionary');
   document.getElementById('tb-stats').textContent = T('進度', 'Progress');
+  document.getElementById('tb-board').textContent = T('排行', 'Board');
   document.getElementById('tb-lang').textContent = T('EN', '中文');
   tabbar.classList.toggle('hide', view === 'study');
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
@@ -951,12 +954,174 @@ function render() {
   syncTabs();
   if (view === 'study' && sess) return studyView();
   if (view === 'study' || view === 'done') view = 'home';
-  ({ home, dict, stats })[view]();
+  VIEWS[view]();
 }
+// 分頁登記表：公開版會由 build 插入排行榜（lb.js），在這裡加上 board 分頁
+const VIEWS = { home, dict, stats };
+const SUBVIEWS = ['dict', 'stats'];
+const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
+/* ---------- 排行榜（只在公開網頁版；build 把這段插到 app.html 的 /*__LB__*\/） ----------
+   分數＝每張卡累計答對次數（S.cards[id].r）的總和，舊進度也算。
+   階位：入門四級，再接《楞嚴經》卷八五十七位（名稱逐字依 T0945）。
+   顯示成「正在學：某位」——練習走到經文講這一位的段落，不表示證得此位。
+   後端是 Google Apps Script（leaderboard/Code.gs），LB_URL 由 build 從 lb_config.py 填入；空字串就不顯示排行榜。 */
+const LB_URL = "https://script.google.com/macros/s/AKfycbww4Na4gjtGCfPfhPtk_AFjIAZu7Cpx_6qoNmb_HLoLOFBU7ZlqznX3_1Z-mnjzUOqJFQ/exec";
+const LB_NAME_MAX = 16;
+const LB_TIMEOUT = 12000;
+// [名稱, 組別, 這一級比前一級多幾分]
+const LB_ENTRY = [['小居士', 0], ['居士', 30], ['小沙彌', 50], ['沙彌', 70]];
+const LB_GROUPS = [
+  ['乾慧地', 100, ['乾慧地']],
+  ['十信', 60, ['信心住', '念心住', '精進心', '慧心住', '定心住', '不退心', '護法心', '迴向心', '戒心住', '願心住']],
+  ['十住', 90, ['發心住', '治地住', '修行住', '生貴住', '方便具足住', '正心住', '不退住', '童真住', '法王子住', '灌頂住']],
+  ['十行', 120, ['歡喜行', '饒益行', '無嗔恨行', '無盡行', '離癡亂行', '善現行', '無著行', '尊重行', '善法行', '真實行']],
+  ['十迴向', 150, ['救護一切眾生離眾生相迴向', '不壞迴向', '等一切佛迴向', '至一切處迴向', '無盡功德藏迴向', '隨順平等善根迴向', '隨順等觀一切眾生迴向', '真如相迴向', '無縛解脫迴向', '法界無量迴向']],
+  ['四加行', 200, ['煖地', '頂地', '忍地', '世第一地']],
+  ['十地', 300, ['歡喜地', '離垢地', '發光地', '焰慧地', '難勝地', '現前地', '遠行地', '不動地', '善慧地', '法雲地']],
+  ['等覺', 500, ['等覺']],
+  ['妙覺', 800, ['妙覺']],
+];
+const LB_GROUP_EN = { '乾慧地': 'Dry Wisdom', '十信': 'Ten Faiths', '十住': 'Ten Abodes', '十行': 'Ten Practices', '十迴向': 'Ten Dedications', '四加行': 'Four Additional Practices', '十地': 'Ten Grounds', '等覺': 'Equal Enlightenment', '妙覺': 'Wonderful Enlightenment' };
+const LB_ENTRY_EN = { '小居士': 'Young lay follower', '居士': 'Lay follower', '小沙彌': 'Young novice', '沙彌': 'Novice' };
+// 攤平成一級一列：{ name, group, gi（組序，入門為 -1）, min（到這一級要的分數）}
+const LB_LEVELS = (() => {
+  const out = []; let min = 0;
+  LB_ENTRY.forEach(([name, step], i) => { min += step; out.push({ name, group: '', gi: -1, ei: i, min }); });
+  LB_GROUPS.forEach(([group, step, names], gi) => names.forEach(name => { min += step; out.push({ name, group, gi, min }); }));
+  return out;
+})();
+const lbPoints = () => Object.values(S.cards).reduce((a, c) => a + (c.r || 0), 0);
+const lbAnswered = () => Object.values(S.log).reduce((a, b) => a + b, 0);
+function lbLevel(pts) { let i = 0; while (i + 1 < LB_LEVELS.length && pts >= LB_LEVELS[i + 1].min) i++; return i; }
+function lbTitle(i) {
+  const L = LB_LEVELS[i];
+  if (L.gi < 0) return T(L.name, LB_ENTRY_EN[L.name]);
+  const where = L.group === L.name ? L.name : `${L.group}・${L.name}`;
+  return T(`正在學：${where}`, `Studying: ${LB_GROUP_EN[L.group]}${L.group === L.name ? '' : ` · ${L.name}`}`);
+}
+
+/* 頭像：入門四級是人物，五十七位是一朵蓮花由含苞到盛開，十地以上加光圈 */
+// 小居士（便服）、居士（黑海青＋褐縵衣）、小沙彌、沙彌（褐色僧服）；小的兩位畫得較小
+const LB_ROBE = ['#4a6fa5', '#2b2622', '#a0672e', '#8a4f1d'];
+function lbPerson(ei) {
+  const small = ei === 0 || ei === 2, shaved = ei >= 2;
+  const s = small ? 0.84 : 1, dy = small ? 5 : 0;
+  const hair = shaved ? '' : '<path d="M15.6 19.5c0-6 3.8-9.5 8.4-9.5s8.4 3.5 8.4 9.5c-1.5-3.2-4.6-4.6-8.4-4.6s-6.9 1.4-8.4 4.6z" fill="#2a1d14"/>';
+  const band = ei === 1 || ei === 3 ? '<path d="M31 31.5 17 48h-6l15.5-17.6z" fill="#9b6b3c"/>' : '';
+  const collar = ei === 0 ? '<path d="M20.5 30.5 24 35l3.5-4.5" fill="none" stroke="#e8eef7" stroke-width="1.6"/>' : '';
+  return `<g transform="translate(${24 - 24 * s} ${dy + 24 - 24 * s}) scale(${s})"><path d="M8 50c0-12 7-19.5 16-19.5S40 38 40 50z" fill="${LB_ROBE[ei]}"/>${band}${collar}<circle cx="24" cy="20" r="8.4" fill="#e9c9a6"/>${hair}</g>`;
+}
+const LB_LOTUS = [['#b9cfa0', '#7f9f62'], ['#e8c3c8', '#c98b95'], ['#e6aab4', '#c0707f'], ['#e295a3', '#b65a6c'], ['#dd8095', '#a8485c'], ['#e8a96b', '#b86f2c'], ['#efc25a', '#b8862a'], ['#f2cf6a', '#c0902e'], ['#f6d873', '#c99a30']];
+function lbLotus(gi) {
+  const [fill, edge] = LB_LOTUS[gi]; const n = Math.min(3 + gi, 9); const open = 8 + gi * 7;
+  const petal = 'M24 36C19 29 19 20 24 12C29 20 29 29 24 36Z';
+  const ps = Array.from({ length: n }, (_, i) => `<path d="${petal}" transform="rotate(${(i - (n - 1) / 2) * open / Math.max(1, (n - 1) / 2) * 0.9} 24 36)" fill="${fill}" stroke="${edge}" stroke-width=".8"/>`).join('');
+  const halo = gi >= 6 ? `<circle cx="24" cy="22" r="${gi >= 8 ? 19 : 17}" fill="none" stroke="#d9a93a" stroke-width="${gi >= 8 ? 2.2 : 1.4}" opacity=".85"/>` : '';
+  return halo + `<path d="M8 38q16 5 32 0" stroke="#6f9a8d" stroke-width="1.6" fill="none"/>` + ps;
+}
+function lbAvatar(i, size = 44) {
+  const L = LB_LEVELS[i];
+  // 底色固定淺米色：深色模式下黑海青、深色蓮瓣也看得清楚
+  return `<svg class="lbav" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="lbc"><circle cx="24" cy="24" r="23"/></clipPath><g clip-path="url(#lbc)"><circle cx="24" cy="24" r="23" fill="#f3eadc"/>${L.gi < 0 ? lbPerson(L.ei) : lbLotus(L.gi)}</g></svg>`;
+}
+
+/* 身分：id 公開（用來標出「我」），key 只存在這台裝置、只放在 POST 內文，伺服器只存雜湊 */
+const lbHex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+function lbMe() { if (!S.lb || !S.lb.id || !S.lb.key) { S.lb = Object.assign({ name: '', at: 0 }, S.lb, { id: lbHex(), key: lbHex() }); save(); } return S.lb; }
+const lbCleanName = n => Array.from(String(n || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/^[=+\-@\s]+/, '').trim()).slice(0, LB_NAME_MAX).join('');
+
+async function lbFetch(opts) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), LB_TIMEOUT);
+  try {
+    const url = opts ? LB_URL : `${LB_URL}?id=${encodeURIComponent(lbMe().id)}`;
+    const r = await fetch(url, Object.assign({ signal: ctl.signal, redirect: 'follow' }, opts));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j.ok === false) throw new Error(j.err || 'error');
+    return j;
+  } finally { clearTimeout(timer); }
+}
+let lbData = null, lbMsg = '', lbBusy = false;
+async function lbLoad() {
+  try { lbData = await lbFetch(); lbMsg = ''; } catch (e) { lbMsg = T('排行榜暫時連不上，稍後再試。', 'Cannot reach the leaderboard right now; try again later.'); }
+  if (view === 'board') board();
+}
+async function lbUpload() {
+  const me = lbMe();
+  if (!me.name) { lbMsg = T('請先填名字（法名或暱稱）。', 'Enter a name first (a Dharma name or nickname).'); return board(); }
+  if (lbBusy) return;
+  lbBusy = true; lbMsg = T('上傳中…', 'Uploading…'); if (view === 'board') board();
+  try {
+    const body = JSON.stringify({ id: me.id, key: me.key, name: me.name, score: lbPoints(), answered: lbAnswered() });
+    lbData = await lbFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
+    S.lb.at = Date.now(); save();
+    lbMsg = lbData.capped ? T('已上傳。這次分數增加得比較快，先記到上限，之後會慢慢補上。', 'Uploaded. Your score rose quickly, so it was recorded up to the limit for now; the rest will catch up.')
+      : T('已上傳，排行榜更新了。', 'Uploaded; the board is updated.');
+  } catch (e) {
+    lbMsg = /too soon/.test(e.message) ? T('剛剛才上傳過，等半分鐘再試。', 'You just uploaded; wait half a minute.')
+      : T('上傳失敗，請檢查網路後再試。', 'Upload failed; check your connection and try again.');
+  }
+  lbBusy = false;
+  if (view === 'board') board();
+}
+
+function board() {
+  const me = lbMe(), pts = lbPoints(), li = lbLevel(pts), next = LB_LEVELS[li + 1];
+  const pct = next ? Math.round((pts - LB_LEVELS[li].min) / (next.min - LB_LEVELS[li].min) * 100) : 100;
+  const rows = (lbData && lbData.rows) || [];
+  const when = me.at ? new Date(me.at).toLocaleString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  app.innerHTML = `<p class="eyebrow">${T('排行榜', 'Leaderboard')}</p><h1>${T('一起熏習', 'Practise together')}</h1>
+    <p class="lead">${T('答對一題得一分。分數累積，練習就沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, your practice moves through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
+    <section class="lbme">${lbAvatar(li, 64)}<div class="lbme-t"><b>${esc(lbTitle(li))}</b>
+      <span>${T(`${pts} 分`, `${pts} points`)}${next ? T(`・再 ${next.min - pts} 分到「${next.name}」`, ` · ${next.min - pts} to “${next.name}”`) : T('・已走完五十七位', ' · all fifty-seven stages')}</span>
+      <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div></section>
+    <label class="lbname"><span>${T('排行榜上的名字', 'Name on the board')}</span>
+      <input id="lbn" maxlength="${LB_NAME_MAX}" value="${esc(me.name)}" placeholder="${T('法名或暱稱', 'Dharma name or nickname')}" autocomplete="nickname"></label>
+    <button class="big" id="lbup" ${lbBusy ? 'disabled' : ''}>${T('上傳成績', 'Upload my score')}</button>
+    <p class="lbmsg" role="status">${esc(lbMsg)}${!lbMsg && when ? esc(T(`上次上傳：${when}`, `Last upload: ${when}`)) : ''}</p>
+    <p class="h2">${T('名次', 'Standings')}${lbData && lbData.total ? T(`（共 ${lbData.total} 人）`, ` (${lbData.total} people)`) : ''}</p>
+    ${lbData ? (rows.length ? `<ol class="lblist">${rows.map((r, i) => { const l = lbLevel(r.s); return `<li class="${r.me ? 'me' : ''}"><span class="lbrk">${i + 1}</span>${lbAvatar(l, 40)}<span class="lbwho"><b>${esc(r.n)}</b><small>${esc(lbTitle(l))}</small></span><span class="lbpts">${r.s}</span></li>`; }).join('')}</ol>`
+      : `<p class="empty">${T('還沒有人上傳，你可以當第一位。', 'No one has uploaded yet. You can be the first.')}</p>`)
+      : `<p class="empty">${lbMsg ? '' : T('載入中…', 'Loading…')}</p>`}
+    ${lbData && lbData.me && lbData.me.rank > rows.length ? `<p class="note">${T(`你目前第 ${lbData.me.rank} 名。`, `You are number ${lbData.me.rank}.`)}</p>` : ''}
+    <p class="note">${T('階位名稱只表示練習走到經文講這一位的段落，不表示證得此位。<br>排行榜公開，任何拿到連結的人都看得到名字，請填法名或暱稱，不必用本名。上傳的只有名字、分數和答題數。',
+      'Stage names only show which passage of the sūtra your practice has reached; they do not mean the stage is attained.<br>The board is public: anyone with the link can see the names. Use a Dharma name or nickname. Only your name, score and number of answers are uploaded.')}</p>`;
+  const inp = app.querySelector('#lbn');
+  inp.onchange = () => { const n = lbCleanName(inp.value); inp.value = n; if (n !== S.lb.name) { S.lb.name = n; save(); } };
+  app.querySelector('#lbup').onclick = () => { inp.onchange(); lbUpload(); };
+  if (!lbData && !lbMsg) lbLoad();
+}
+
+if (LB_URL) {
+  document.getElementById('tb-board-btn').hidden = false;
+  VIEWS.board = () => { lbData = null; lbMsg = ''; board(); };
+  SUBVIEWS.push('board');
+  onFinish.push(() => {
+    const btn = document.createElement('button'); btn.className = 'more'; btn.textContent = T('看排行榜・上傳成績', 'Leaderboard · upload score');
+    btn.onclick = () => go('board'); app.querySelector('.done')?.append(btn);
+  });
+  const css = document.createElement('style');
+  css.textContent = `.lbme{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:6px 0 16px}
+.lbme-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.lbme-t b{font:700 17px/1.35 var(--serif)}.lbme-t span{font-size:13px;color:var(--muted)}
+.lbbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.lbbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.lbname{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;font-size:13px;color:var(--muted)}
+.lbname input{font:16px/1.4 var(--sans);padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.lbmsg{min-height:1.5em;font-size:13px;color:var(--ink-2);margin:8px 2px 0}
+.lblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lblist li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.lblist li.me{border-color:var(--accent);background:var(--accent-soft)}
+.lbrk{width:24px;text-align:center;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.lblist li:nth-child(-n+3) .lbrk{color:var(--accent)}
+.lbwho{flex:1;min-width:0;display:flex;flex-direction:column}.lbwho b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbwho small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbpts{font-weight:700;font-variant-numeric:tabular-nums}.lbav{flex:none}`;
+  document.head.append(css);
+}
+
 tabbar.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
 document.getElementById('langtab').onclick = () => { toggleLang(); render(); };
-addEventListener('hashchange', () => { const h = location.hash.slice(1); const v = ['dict', 'stats'].includes(h) ? h : (h === 'study' && sess ? 'study' : 'home'); if (v !== view) { view = v; if (v !== 'study') sess = null; render(); } });
-view = ['dict', 'stats'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+addEventListener('hashchange', () => { const h = location.hash.slice(1); const v = SUBVIEWS.includes(h) ? h : (h === 'study' && sess ? 'study' : 'home'); if (v !== view) { view = v; if (v !== 'study') sess = null; render(); } });
+view = SUBVIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
 render();
 }
 </script>
