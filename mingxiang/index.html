@@ -141,6 +141,8 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .wz-opt small{display:block;color:var(--muted);font-size:13px;margin-top:3px;font-weight:400}
 .wz-opt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
 .wz-opt:focus-visible,.wz-skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wz-langh{line-height:1.3}.wz-langh span{display:block;font-size:.62em;font-weight:500;color:var(--muted);margin-top:4px}
+.wz-lang{font:600 19px/1.4 var(--serif);padding:16px 18px}.wz-lang small{font-family:var(--sans)}
 .wz-skip{display:block;margin:14px auto 0;border:0;background:none;color:var(--muted);font-size:14px;text-decoration:underline;cursor:pointer}
 .school{display:inline-block;font-size:11px;padding:0 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink-2);margin:0 0 8px 6px;letter-spacing:.02em}
 .school:first-child{margin-left:0}
@@ -398,7 +400,9 @@ const gEn = Object.fromEntries(DATA.cards.filter(c => c.g && c.g_en).map(c => [c
 
 /* ---------- 狀態：本機＋帳號同步 ---------- */
 // 新使用者先做推薦問卷（onboarded=false），預設只開基礎佛法；舊進度一律視為已完成問卷
-const blank = () => ({ v: 1, cards: {}, decks: ['jc'], books: booksOf(['jc']), seenB: BOOKS.map(b => b.id), seen: DATA.decks.map(d => d.id), daily: 0, dailyV: 2, lang: 'zh', log: {}, updated: 0, onboarded: false });
+// 新使用者的預設語言跟著裝置（中文系統→中文，其他→英文）；第一次打開還會先問一次
+const DEVICE_LANG = /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+const blank = () => ({ v: 1, cards: {}, decks: ['jc'], books: booksOf(['jc']), seenB: BOOKS.map(b => b.id), seen: DATA.decks.map(d => d.id), daily: 0, dailyV: 2, lang: DEVICE_LANG, log: {}, updated: 0, onboarded: false });
 let S = blank();
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.cards) S = Object.assign(blank(), s, { seen: s.seen, books: s.books, seenB: s.seenB, dailyV: s.dailyV, onboarded: s.onboarded ?? true }); /* 舊進度沒有這兩欄，保留 undefined 讓下面升級 */ } catch (e) {}
 // 新加的題庫預設打開；舊進度沒有 seen，視為只認得小止觀之前的七個題庫
@@ -964,7 +968,20 @@ function recommend() {
 function finishWelcome(decks, daily) {
   S.decks = decks.length ? decks : ['jc']; S.books = booksOf(S.decks); S.daily = daily; S.onboarded = true; save(); go('home');
 }
+// 問卷第一頁之前先選語言（中英並列，看不懂中文的人也知道要按哪裡）
+function welcomeLang() {
+  const cur = S.lang === 'en' ? 'en' : 'zh';
+  app.innerHTML = `<p class="eyebrow">名相刷題 · Buddhist Terms Drill</p>
+    <h1 class="wz-langh">請選擇語言<br><span>Choose your language</span></h1>
+    <button class="wz-opt wz-lang" data-wlang="zh" aria-pressed="${cur === 'zh'}" lang="zh-Hant">中文<small>介面與題目以中文為主</small></button>
+    <button class="wz-opt wz-lang" data-wlang="en" aria-pressed="${cur === 'en'}" lang="en">English<small>Interface and questions mainly in English</small></button>
+    <p class="note">之後可以在「個人檔案」隨時切換。<br>You can switch any time in your profile.</p>`;
+  app.querySelectorAll('[data-wlang]').forEach(b => b.onclick = () => {
+    S.lang = b.dataset.wlang; save(); wz.langDone = true; document.documentElement.lang = T('zh-Hant-TW', 'en'); welcome(); scrollTo(0, 0);
+  });
+}
 function welcome() {
+  if (!wz.langDone) return welcomeLang();
   const step = `<p class="wz-step">${T(`推薦題庫・${wz.step + 1} / 4`, `Deck finder · ${wz.step + 1} / 4`)}</p>`;
   const head = `<p class="eyebrow">${T('名相刷題', 'Buddhist Terms Drill')}</p>`;
   let body = '';
@@ -973,7 +990,8 @@ function welcome() {
     <p class="lead">${T('回答三個問題，推薦你從哪幾個題庫開始。之後在首頁隨時可以開關題庫。', 'Answer three questions and we will suggest where to start. You can switch decks on or off on the home page any time.')}</p>${step}
     <p class="wz-q">${T('你對佛學名相熟悉嗎？', 'How familiar are you with Buddhist terms?')}</p>
     ${LEVELS.map(l => `<button class="wz-opt" data-lv="${l[0]}" aria-pressed="${wz.level === l[0]}">${esc(T(l[1], l[2]))}<small>${esc(T(l[3], l[4]))}</small></button>`).join('')}
-    <button class="wz-skip" id="wzskip">${T('跳過，先從基礎佛法開始', 'Skip and start with Basic Buddhism')}</button>`;
+    <button class="wz-skip" id="wzskip">${T('跳過，先從基礎佛法開始', 'Skip and start with Basic Buddhism')}</button>
+    <button class="wz-skip" id="wzlang">${T('語言 · Language', 'Language · 語言')}</button>`;
   } else if (wz.step === 1) {
     body = `${step}<p class="wz-q">${T('你最想學哪些？（可以複選）', 'What would you like to learn? (choose any)')}</p>
     ${INTERESTS.map(i => `<button class="wz-opt" data-like="${i[0]}" aria-pressed="${wz.likes.includes(i[0])}">${esc(T(i[1], i[2]))}</button>`).join('')}
@@ -1001,6 +1019,7 @@ function welcome() {
   app.querySelectorAll('[data-wd]').forEach(b => b.onclick = () => { wz.daily = +b.dataset.wd; welcome(); });
   app.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const id = b.dataset.wp; wz.picks = wz.picks.includes(id) ? wz.picks.filter(x => x !== id) : wz.picks.concat(id); welcome(); });
   app.querySelector('#wzskip')?.addEventListener('click', () => finishWelcome(['jc'], S.daily));
+  app.querySelector('#wzlang')?.addEventListener('click', () => { wz.langDone = false; again(); });
   app.querySelector('#wznext')?.addEventListener('click', () => { wz.step++; again(); });
   app.querySelector('#wzback')?.addEventListener('click', () => { wz.step--; again(); });
   app.querySelector('#wzgo')?.addEventListener('click', () => finishWelcome(wz.picks, wz.daily));
