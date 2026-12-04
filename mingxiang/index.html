@@ -718,7 +718,7 @@ function bindBackup() {
     msg.textContent = T(`還原完成：現在有 ${Object.keys(S.cards).length} 張卡的紀錄（原本 ${before} 張）。`, `Restored: ${Object.keys(S.cards).length} cards now have records (before: ${before}).`);
   };
   app.querySelector('#bkin').onclick = () => restore(ta.value, T('這段文字不是有效的備份碼。', 'This is not a valid backup code.'));
-  app.querySelector('#bkfile').onclick = async () => {
+  if (app.querySelector('#bkfile')) app.querySelector('#bkfile').onclick = async () => {
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const name = `mingxiang-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
     const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
@@ -735,6 +735,7 @@ function bindBackup() {
     } catch (e) { msg.textContent = T('這裡無法存檔，請改用下面的備份碼。', 'Saving a file is not possible here; use the backup code below.'); }
   };
   const fin = app.querySelector('#bkin-file');
+  if (!fin) return; // Claude 版沒有備份檔區
   app.querySelector('#bkpick').onclick = () => fin.click();
   fin.onchange = () => {
     const f = fin.files && fin.files[0];
@@ -863,9 +864,9 @@ function stats() {
     <details class="backup" id="bkbox" ${openBackup || needBackup() ? 'open' : ''}><summary>${T('備份或搬移進度', 'Back up or move progress')}</summary>
       <p class="note">${T(`上次備份：${S.bk ? new Date(S.bk).toLocaleDateString('zh-TW') : '還沒有'}`, `Last backup: ${S.bk ? new Date(S.bk).toLocaleDateString('en') : 'never'}`)}</p>
       ${LOCAL_ONLY ? `<p class="note">${T('這個網頁版的進度只存在這個瀏覽器。在 iPhone 上，網站太久沒開，Safari 可能會清掉它的資料；把網頁「加入主畫面」再從主畫面打開，比較不會被清。最保險的還是定期存備份檔。', 'Progress on this web version lives only in this browser. On iPhone, Safari may clear a site\'s data if you have not opened it for a while; adding the page to your Home Screen and opening it from there makes that less likely. Saving a backup file now and then is the safest.')}</p>` : ''}
-      <p class="h2" style="margin-top:6px">${T('備份檔（建議）', 'Backup file (recommended)')}</p>
+      ${LOCAL_ONLY ? `<p class="h2" style="margin-top:6px">${T('備份檔（建議）', 'Backup file (recommended)')}</p>
       <div class="bkrow"><button class="more" id="bkfile">${T('存備份檔', 'Save backup file')}</button><button class="more" id="bkpick">${T('從備份檔還原', 'Restore from file')}</button></div>
-      <input type="file" id="bkin-file" class="bkfile" accept=".json,application/json,text/plain" aria-label="${T('選擇備份檔', 'Choose a backup file')}">
+      <input type="file" id="bkin-file" class="bkfile" accept=".json,application/json,text/plain" aria-label="${T('選擇備份檔', 'Choose a backup file')}">` : ''}
       <p class="h2">${T('備份碼', 'Backup code')}</p>
       <p class="note">${T('換手機、換瀏覽器，或在 Claude 版和下載版之間搬進度時用：在舊的地方存備份檔（或按「產生備份碼」並複製），到新的地方選檔案（或貼上後按「還原」）。兩邊的紀錄會合併，每張卡保留較新的那筆，不會蓋掉新地方已有的進度。', 'Use this to move to a new phone or browser, or between the Claude and web versions: save a backup file (or press "Create backup code" and copy it) in the old place, then choose the file (or paste the code and press "Restore") in the new place. Records are merged, keeping the newer one for each card, so nothing already in the new place is overwritten.')}</p>
       <textarea id="bk" rows="4" aria-label="${T('備份碼', 'Backup code')}" placeholder="${T('備份碼會出現在這裡，或把備份碼貼在這裡', 'The code appears here, or paste a code here')}"></textarea>
