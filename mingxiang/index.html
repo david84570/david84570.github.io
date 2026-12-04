@@ -141,6 +141,19 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .wz-opt small{display:block;color:var(--muted);font-size:13px;margin-top:3px;font-weight:400}
 .wz-opt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
 .wz-opt:focus-visible,.wz-skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tour{position:fixed;inset:0;z-index:100}
+.tour-hole{position:fixed;border-radius:18px;box-shadow:0 0 0 200vmax rgba(8,6,4,.74),0 0 0 2px #f2c96b,0 0 18px 4px rgba(242,201,107,.45);transition:left .3s cubic-bezier(.16,1,.3,1),top .3s cubic-bezier(.16,1,.3,1),width .3s cubic-bezier(.16,1,.3,1),height .3s cubic-bezier(.16,1,.3,1),border-radius .3s;pointer-events:none}
+.tour-card{position:fixed;background:var(--bg);color:var(--ink);border-radius:18px;padding:14px 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.4);transition:top .3s cubic-bezier(.16,1,.3,1),left .3s cubic-bezier(.16,1,.3,1)}
+.tour-n{margin:0;font-size:12px;letter-spacing:.08em;color:var(--muted);font-variant-numeric:tabular-nums}
+.tour-card h2{margin:2px 0 6px;font:700 20px/1.35 var(--serif)}
+.tour-card #tour-b{margin:0;font-size:14.5px;line-height:1.75;color:var(--ink-2)}
+.tour-btns{display:flex;align-items:center;gap:8px;margin-top:14px}
+.tour-btns button{min-height:42px;border-radius:12px;font:600 14.5px/1 var(--sans);padding:0 16px;cursor:pointer}
+.tour-next{margin-left:auto;border:0;background:var(--accent);color:var(--accent-ink)}
+.tour-back{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.tour-skip{border:0;background:none;color:var(--muted);padding:0 4px!important;text-decoration:underline}
+.tour-btns button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.tour-hole,.tour-card{transition:none}}
 .wz-langh{line-height:1.3}.wz-langh span{display:block;font-size:.62em;font-weight:500;color:var(--muted);margin-top:4px}
 .wz-lang{font:600 19px/1.4 var(--serif);padding:16px 18px}.wz-lang small{font-family:var(--sans)}
 .wz-skip{display:block;margin:14px auto 0;border:0;background:none;color:var(--muted);font-size:14px;text-decoration:underline;cursor:pointer}
@@ -688,6 +701,7 @@ const ICON = {
   board: '<svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>',
   lang: '<svg class="i" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2c0 4-2 8-5 10M5 9c1 3 4 6 8 7M13 21l4-9 4 9M14.5 18h5"/></svg>',
   ranks: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4v-5H4zM10 20h4V10h-4zM16 20h4V4h-4z"/></svg>',
+  tour: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
   redo: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
 };
@@ -764,6 +778,7 @@ function home() {
   app.querySelector('#hlang').onclick = () => { toggleLang(); render(); };
   app.querySelector('#gobk')?.addEventListener('click', () => { openBackup = true; go('stats'); });
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  maybeTour();
 }
 
 /* ---------- 我的書：在學的書（線裝書封面）＋每天目標＋書架 ---------- */
@@ -799,7 +814,7 @@ function me() {
   const tiles = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學名相', 'Terms learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('分數（答對次數）', 'Points (right answers)')]];
   const rows = [['books', ICON.books, T('我的書・書架與每天目標', 'My books · shelves and daily goal')], ['stats', ICON.stats, T('學習進度・備份與搬移', 'Progress · back up or move')]]
     .concat(PROFILE.board ? [['board', ICON.board, T('排行榜・設定名字', 'Leaderboard · set your name')], ['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · where each comes from, what each vowed')]] : [])
-    .concat([['lang', ICON.lang, T('English', '中文')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]]);
+    .concat([['tour', ICON.tour, T('新手導覽・再看一次首頁怎麼用', 'Tour · how the home screen works')], ['lang', ICON.lang, T('English', '中文')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]]);
   app.innerHTML = `<section class="mehead">${avatarHtml(88)}
     <h1>${esc(name || T('修學者', 'Practitioner'))}</h1>
     ${PROFILE.title ? (PROFILE.board ? `<button class="metitle melink" data-row="ranks">${esc(PROFILE.title())}<span>${T('升級表 ›', 'Ranks ›')}</span></button>` : `<p class="metitle">${esc(PROFILE.title())}</p>`) : ''}
@@ -809,7 +824,7 @@ function me() {
   <div class="menu">${rows.map(([k, ic, l]) => `<button data-row="${k}">${ic}<span>${l}</span>${ICON.chev}</button>`).join('')}</div>`;
   app.querySelectorAll('[data-row]').forEach(b => b.onclick = () => {
     const k = b.dataset.row;
-    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else go(k);
+    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); } else go(k);
   });
 }
 
@@ -895,6 +910,115 @@ document.addEventListener('click', e => {
   w.querySelectorAll('[data-btab]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
   w.querySelectorAll('[data-bpane]').forEach(p => { p.hidden = p.dataset.bpane !== badgeTab; });
 });
+
+/* ---------- 新手導覽：在首頁逐一框出每個按鈕，說明用處 ----------
+   做完推薦問卷後自動開始；還沒看過的舊使用者，下次回到首頁也會看到一次（S.toured）。
+   個人檔案選單可以重看。遮罩擋住點擊，只能用導覽卡上的按鈕（或 Esc／方向鍵）操作。 */
+const TOUR_PAD = 6;
+function tourSteps() {
+  const s = [
+    [null, '歡迎來到名相刷題', 'Welcome to Buddhist Terms Drill',
+      '花半分鐘，帶你認識首頁上每個地方的用處。', 'Half a minute to show you what each part of the home screen does.'],
+    ['#learn', '學習', 'Learn',
+      '學新的名相。數字是今天還剩幾個新名相；達成每天目標後還可以繼續學。新名相先出選擇題，答熟了改成先自己回想、再翻答案自評。',
+      'Learn new terms. The number is how many new terms are left for today; you can keep going after the daily goal. New terms start as multiple choice, then switch to recall once you know them.'],
+    ['#review', '複習', 'Review',
+      '複習到期的名相。答錯的同一回合會再出現，之後隔天、兩天、四天、一週……間隔越拉越長，記得越牢。',
+      'Review terms that are due. A missed term returns in the same round, then after a day, two days, four days, a week, with the gaps growing as you remember.'],
+    ['#enc', '經論法語', 'Words from the scriptures',
+      '每次打開換一則經論裡的話，中英對照，附出處。點一下可以換下一則。',
+      'A line from the sūtras and treatises, in Chinese and English with its source. Tap it for another.'],
+    ['.hstreak', '連續天數', 'Day streak',
+      '連續幾天有練習。每天背一點，比一次背很多更記得住。', 'How many days in a row you have practised. A little every day sticks better than a lot at once.'],
+    ['[data-go=books]', '我的書', 'My books',
+      '書架上有基礎佛法、楞嚴經、大悲咒、唯識、中觀等書，每本標了難度（入門到進階）。在這裡開關要背哪幾本，也可以改每天目標。',
+      'Shelves of books on basic Buddhism, the Śūraṅgama, the Great Compassion Mantra, Yogācāra, Madhyamaka and more, each marked with a difficulty. Switch books on or off and set your daily goal here.'],
+    ['[data-go=dict]', '詞典', 'Dictionary',
+      '查所有名相的解釋和經論出處，可以搜尋，也能看自己背到哪裡。', 'Look up every term with its explanation and source text. Search, and see how far you have got.'],
+    ['[data-go=stats]', '進度', 'Progress',
+      '看每本書熟悉了多少。進度只存在這台手機的瀏覽器裡，換手機或清除瀏覽器之前，記得在這裡備份。',
+      'How well you know each book. Progress lives only in this browser, so back it up here before changing phones or clearing the browser.'],
+    ['[data-go=board]', '排行', 'Board',
+      '把分數上傳到排行榜，和大家一起熏習。答對一題得一分，從小居士、護法七十位一路升到《楞嚴經》五十七位；「升級表」介紹每一位出自哪部經、發了什麼願。',
+      'Upload your score and practise together. One point per right answer: from lay follower through seventy Dharma protectors to the fifty-seven stages of the Śūraṅgama. The ranks page tells where each comes from and what each vowed.'],
+    ['#gome', '個人檔案', 'Profile',
+      '你的頭像、階位、分數和徽章：一本書每張卡都答對過得銅徽章，都熟悉得銀，都已熟得金。這裡也能重看這個導覽。',
+      'Your avatar, rank, points and badges: bronze when every card in a book has been answered right, silver when all are familiar, gold when all are mastered. You can replay this tour here.'],
+    ['#hlang', '中文／English', 'English / 中文',
+      '隨時切換介面和題目的語言。', 'Switch the language of the interface and questions any time.'],
+    [null, '準備好了', 'You are ready',
+      '從「學習」開始吧。一天幾分鐘，名相會慢慢熟起來。', 'Start with Learn. A few minutes a day and the terms will become familiar.'],
+  ];
+  return s.filter(([sel]) => !sel || document.querySelector(`#app ${sel}`));
+}
+let tourEl = null;
+function tourEnd() {
+  if (!tourEl) return;
+  tourEl.remove(); tourEl = null;
+  removeEventListener('resize', tourPlace); document.removeEventListener('keydown', tourKey, true);
+  S.toured = true; save();
+  document.querySelector('#learn')?.focus({ preventScroll: true });
+}
+let tourI = 0, tourList = [];
+function tourPlace() {
+  if (!tourEl) return;
+  const [sel] = tourList[tourI], hole = tourEl.querySelector('.tour-hole'), card = tourEl.querySelector('.tour-card');
+  const t = sel && document.querySelector(`#app ${sel}`);
+  const W = innerWidth, H = innerHeight, cw = Math.min(W - 24, 360);
+  card.style.width = cw + 'px';
+  if (!t) { // 開頭和結尾：不框任何東西，卡片置中
+    hole.style.cssText = `left:${W / 2}px;top:${H / 2}px;width:0;height:0`;
+    card.style.left = (W - cw) / 2 + 'px'; card.style.top = Math.max(16, (H - card.offsetHeight) / 2) + 'px';
+    return;
+  }
+  const r = t.getBoundingClientRect();
+  const x = r.left - TOUR_PAD, y = r.top - TOUR_PAD, w = r.width + TOUR_PAD * 2, h = r.height + TOUR_PAD * 2;
+  hole.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${Math.min(22, h / 2)}px`;
+  const ch = card.offsetHeight, gap = 12;
+  const below = y + h + gap + ch <= H - 8, above = y - gap - ch >= 8;
+  const top = below && (r.top < H / 2 || !above) ? y + h + gap : above ? y - gap - ch : Math.max(8, H - ch - 8);
+  card.style.top = top + 'px';
+  card.style.left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), W - cw - 12) + 'px';
+}
+function tourShow(i) {
+  tourI = Math.max(0, Math.min(i, tourList.length - 1));
+  const [, zt, et, zb, eb] = tourList[tourI], last = tourI === tourList.length - 1;
+  tourEl.querySelector('.tour-card').innerHTML = `<p class="tour-n">${tourI + 1} / ${tourList.length}</p>
+    <h2 id="tour-h">${esc(T(zt, et))}</h2><p id="tour-b">${esc(T(zb, eb))}</p>
+    <div class="tour-btns">${last ? '' : `<button class="tour-skip" data-t="skip">${T('略過導覽', 'Skip tour')}</button>`}
+      ${tourI ? `<button class="tour-back" data-t="back">${T('上一步', 'Back')}</button>` : ''}
+      <button class="tour-next" data-t="next">${last ? (document.querySelector('#learn:not(:disabled)') ? T('開始學習', 'Start learning') : T('完成', 'Done')) : tourI ? T('下一步', 'Next') : T('開始導覽', 'Show me')}</button></div>`;
+  tourPlace();
+  tourEl.querySelector('.tour-next').focus({ preventScroll: true });
+}
+function tourKey(e) {
+  if (!tourEl) return;
+  if (e.key === 'Escape') { e.preventDefault(); tourEnd(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); tourI === tourList.length - 1 ? tourEnd() : tourShow(tourI + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourShow(tourI - 1); }
+  else if (e.key === 'Tab') { // 焦點留在導覽卡裡
+    const bs = [...tourEl.querySelectorAll('button')], k = bs.indexOf(document.activeElement);
+    e.preventDefault(); bs[(k + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
+  }
+}
+function startTour() {
+  if (tourEl || view !== 'home' || !S.onboarded) return;
+  tourList = tourSteps();
+  tourEl = document.createElement('div');
+  tourEl.className = 'tour';
+  tourEl.innerHTML = `<div class="tour-hole" aria-hidden="true"></div><div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-h" aria-describedby="tour-b"></div>`;
+  tourEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    const a = b.dataset.t;
+    if (a === 'skip') tourEnd(); else if (a === 'back') tourShow(tourI - 1);
+    else if (tourI === tourList.length - 1) { tourEnd(); const l = document.querySelector('#learn'); if (l && !l.disabled) l.click(); } else tourShow(tourI + 1);
+  });
+  document.body.append(tourEl);
+  addEventListener('resize', tourPlace); document.addEventListener('keydown', tourKey, true);
+  tourShow(0);
+}
+// 回到首頁時，還沒看過導覽就自動開始（新使用者做完問卷後、舊使用者更新後各一次）
+function maybeTour() { if (!S.toured && view === 'home' && S.onboarded) setTimeout(startTour, 350); }
 
 function bindShelves(rerender) {
   app.querySelectorAll('[data-book]').forEach(b => b.onclick = () => {
@@ -1341,6 +1465,7 @@ function syncTabs() {
   document.getElementById('tb-stats').textContent = T('進度', 'Progress');
   document.getElementById('tb-board').textContent = T('排行', 'Board');
   document.getElementById('tb-books').textContent = T('我的書', 'My books');
+  if (view !== 'home' && typeof tourEnd === 'function') tourEnd();
   tabbar.classList.toggle('hide', view === 'study' || view === 'home');
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
