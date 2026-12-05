@@ -414,6 +414,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hero .enc blockquote{color:#fff;font-size:17px}.hero .enc blockquote.en{font-size:16px}
 .hero .enc .tr,.hero .enc .zh{color:rgba(255,255,255,.82);border-color:rgba(255,255,255,.18);font-size:14px}
 .hero .enc cite{color:rgba(255,255,255,.7)}
+.hmid .hnote{margin:8px 0 0;padding:6px 12px;font-size:12.5px;line-height:1.45}
 .hnote{margin:0 0 10px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:left;border:0;width:100%}
 .hbk{border:1px solid #e0b55c}
 .hacts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -883,9 +884,7 @@ function home() {
       ${PROFILE.mail ? `<button class="hmail${PROFILE.mail() ? ' dot' : ''}" id="gomail" aria-label="${T('信箱', 'Mailbox')}${PROFILE.mail() ? T('（有新信）', ' (new)') : ''}">${ICON.mail}</button>` : ''}
       <button class="hlang" id="hlang" aria-label="切換語言 Switch language">${T('EN', '中文')}</button>
     </header>
-    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}">${esc(sceneName())}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}</div>
-    ${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}
-    ${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}
+    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}">${esc(sceneName())}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}</div>
     <div class="hacts">
       <button class="glass" id="learn" ${p.fresh.length || goalHit ? '' : 'disabled'}><span>${goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${goalHit ? '+' + ROUND : p.fresh.length}</b></button>
       <button class="glass" id="review" ${p.due.length ? '' : 'disabled'}><span>${T('複習', 'Review')}</span><b>${p.due.length}</b></button>
@@ -1374,7 +1373,7 @@ const SCENES = {
     },
   },
   yaoshi: {
-    zh: '藥師佛藥局', en: 'The Medicine Buddha’s Apothecary', stars: .3, glow: '#ffd88a',
+    zh: '琉璃光明世界', en: 'The World of Lapis Light', stars: .3, glow: '#ffd88a',
     sky: [[0, '#10204a'], [.3, '#1f3f7a'], [.5, '#4a5a8a'], [.6, '#c99a5a'], [.7, '#e8b868']],
     art: id => {
       const r = sceneRng(17);
@@ -2339,7 +2338,7 @@ const LAMP_DAYS = 7, LAMP_MAX_AHEAD = 30;
 const SHOP = [ // [鍵, 類, 價, 中文名, English]
   ['vulture', 'sc', 40, '靈鷲山晨光', 'Dawn on Vulture Peak'], ['bodhi', 'sc', 40, '菩提樹下', 'Beneath the Bodhi Tree'],
   ['nalanda', 'sc', 40, '那爛陀暮色', 'Nālandā at Dusk'], ['lotus', 'sc', 40, '月夜蓮池', 'Lotus Pond by Moonlight'],
-  ['sukhavati', 'sc', 60, '西方極樂世界', 'The Land of Bliss'], ['yaoshi', 'sc', 60, '藥師佛藥局', 'The Medicine Buddha’s Apothecary'],
+  ['sukhavati', 'sc', 60, '西方極樂世界', 'The Land of Bliss'], ['yaoshi', 'sc', 60, '琉璃光明世界', 'The World of Lapis Light'],
   ['tusita', 'sc', 60, '兜率內院', 'The Inner Court of Tuṣita'], ['guanyin', 'sc', 60, '觀音灑甘露', 'Guanyin Sprinkling Nectar'], ['sixpaths', 'sc', 80, '觀音遍入六道', 'Guanyin in the Six Paths'],
   ['halo', 'fr', 30, '金色圓光', 'Golden halo'], ['lotus', 'fr', 30, '蓮花座', 'Lotus petals'],
   ['flame', 'fr', 30, '火焰光', 'Flame aureole'], ['cloud', 'fr', 30, '祥雲', 'Auspicious clouds'],
