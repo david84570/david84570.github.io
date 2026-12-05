@@ -287,6 +287,31 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .heat i{aspect-ratio:1;border-radius:4px;background:var(--surface-2)}
 .weak{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
 .weak span{color:var(--bad);font-size:13px;white-space:nowrap}
+.weak b{font-weight:500;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* 錯題本 */
+.wentry{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.wentry b{display:block;font-size:17px;color:var(--bad)}
+.wentry small{color:var(--muted);font-size:13px}
+.wentry .go{font-size:22px;color:var(--muted)}
+.wentry:hover,.wentry:focus-visible{border-color:var(--accent);outline:none}
+.wback{border:0;background:none;color:var(--accent);font:600 15px/1 inherit;padding:6px 0;margin:0 0 4px;cursor:pointer}
+.wbk{margin:0 0 6px;border-bottom:1px solid var(--line)}
+.wbk>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 2px;font-weight:600;font-size:16px}
+.wbk>summary::-webkit-details-marker{display:none}
+.wbk>summary small{color:var(--bad);font-weight:600;font-size:13px}
+.wbk>summary span::before{content:'';display:inline-block;width:6px;height:6px;margin:0 12px 2px 2px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+.wbk[open]>summary span::before{transform:rotate(45deg)}
+.wbk .more{margin:0 0 8px}
+.wu{font-size:12.5px;color:var(--muted);font-weight:600;letter-spacing:.04em;margin:14px 0 2px}
+.wq{border-top:1px solid var(--line)}
+.wqh{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:flex-start;padding:11px 0;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.wqt{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wq.open .wqt{display:block}
+.wqn{flex:none;color:var(--bad);font-size:13px;white-space:nowrap;text-align:right}
+.wqn i{display:block;font-style:normal;color:var(--ok);font-size:12px}
+.wqd{padding:0 0 14px}
+.wqd .lw{font-size:13.5px;color:var(--bad);margin:0 0 6px}
+.wqd .more{margin-top:8px}
 .note{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:12px;padding:10px 14px;margin:18px 0}
 .empty{color:var(--muted);text-align:center;padding:30px 0}
 .zh2{font-size:13.5px;color:var(--muted);margin:6px 0}
@@ -1413,11 +1438,11 @@ function studyView() {
 }
 function answer(choice) {
   const ok = choice === sess.cur.q.answer;
-  grade(ok);
+  grade(ok, choice);
   sess.cur.choice = choice ?? '\u0000'; sess.answered = true; studyView();
 }
 // 記分：答對升一格、拉長間隔；答錯回到 box 1，同回合三題後再出一次
-function grade(ok) {
+function grade(ok, choice) {
   const { id } = sess.cur; const t = today();
   const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: t }, S.cards[id]);
   const firstTry = !sess.wrong.has(id);
@@ -1428,6 +1453,7 @@ function grade(ok) {
     else { s.b = Math.max(1, s.b); s.due = t + 1; sess.done++; }
   } else {
     s.w++; s.b = 1; s.due = t; sess.wrong.add(id);
+    s.wt = Date.now(); s.lw = typeof choice === 'string' ? choice.slice(0, 60) : ''; // 錯題本：最近一次答錯的時間、選了什麼（空字串＝不認識或想不起來）
     const back = sess.queue.slice(1); back.splice(Math.min(3, back.length), 0, id); sess.queue = [id, ...back];
   }
   s.t = Date.now(); S.cards[id] = s; S.log[t] = (S.log[t] || 0) + 1; save();
@@ -1683,7 +1709,8 @@ function stats() {
     cs.filter(c => st(c.id).b >= 3 && st(c.id).b < MASTER).length, cs.filter(c => st(c.id).b >= MASTER).length];
   const days = Array.from({ length: 30 }, (_, i) => t - 29 + i);
   const max = Math.max(1, ...days.map(d => S.log[d] || 0));
-  const weak = cs.filter(c => S.cards[c.id] && S.cards[c.id].w > 0).sort((a, b) => S.cards[b.id].w - S.cards[a.id].w).slice(0, 8);
+  const wAll = wrongCards(), wWeak = wAll.filter(c => !isFixed(c)).length;
+  const weak = wAll.filter(c => !isFixed(c)).sort((a, b) => S.cards[b.id].w - S.cards[a.id].w);
   const sync = (isEn() ? { synced: 'Progress is saved to your Claude account; phone and computer see the same copy.', local: 'Progress is saved in this device\'s browser.', error: 'Cannot reach your account right now; progress is kept on this device and will sync next time.' }
     : { synced: '進度已存到你的 Claude 帳號，手機和電腦看到的是同一份。', local: '進度存在這台裝置的瀏覽器裡。', error: '暫時連不上帳號，進度先存在這台裝置，下次開啟會再同步。' })[syncState];
   app.innerHTML = `<p class="eyebrow">${T('進度', 'Progress')}</p><h1>${T('修學紀錄', 'Study record')}</h1>
@@ -1692,8 +1719,9 @@ function stats() {
     <div class="boxes">${[[T('未學', 'New'), 'var(--surface-2)'], [T('剛學', 'Just learned'), 'var(--bad)'], [T('熟悉中', 'Familiar'), 'var(--accent)'], [T('已熟', 'Mastered'), 'var(--ok)']].map(([n, c], i) => `<div class="stat"><b style="color:${i ? c : 'var(--muted)'}">${cnt[i]}</b><small>${n}</small></div>`).join('')}</div>
     <p class="h2">${T('近三十天', 'Last 30 days')}</p>
     <div class="heat" aria-label="${T('近三十天每日答題量', 'Questions answered per day, last 30 days')}">${days.map(d => { const v = S.log[d] || 0; return `<i title="${v} ${T('題', 'answered')}" style="${v ? `background:color-mix(in srgb,var(--accent) ${25 + 75 * v / max}%,transparent)` : ''}"></i>`; }).join('')}</div>
-    <p class="h2">${T('最常答錯', 'Most missed')}</p>
-    ${weak.length ? weak.map(c => `<div class="weak"><b>${esc(label(c))}</b><span>${T(`錯 ${S.cards[c.id].w} 次`, `missed ${S.cards[c.id].w}×`)}</span></div>`).join('') : `<p class="empty">${T('還沒有答錯的紀錄', 'No misses yet')}</p>`}
+    <p class="h2">${T('錯題本', 'Missed questions')}</p>
+    ${wAll.length ? `<button class="wentry" id="wgo"><span><b>${T(`${wWeak} 題待加強`, `${wWeak} to work on`)}</b><small>${T(`共 ${wAll.length} 題答錯過・依書分類、可以專練`, `${wAll.length} missed in all · sorted by book, ready to drill`)}</small></span><span class="go" aria-hidden="true">›</span></button>
+    ${weak.slice(0, 3).map(c => `<div class="weak"><b>${esc(label(c))}</b><span>${T(`錯 ${S.cards[c.id].w} 次`, `missed ${S.cards[c.id].w}×`)}</span></div>`).join('')}` : `<p class="empty">${T('還沒有答錯的紀錄', 'No misses yet')}</p>`}
     <p class="note">${sync}</p>
     <details class="backup" id="bkbox" ${openBackup || needBackup() ? 'open' : ''}><summary>${T('備份或搬移進度', 'Back up or move progress')}</summary>
       <p class="note">${T(`上次備份：${S.bk ? new Date(S.bk).toLocaleDateString('zh-TW') : '還沒有'}`, `Last backup: ${S.bk ? new Date(S.bk).toLocaleDateString('en') : 'never'}`)}</p>
@@ -1708,8 +1736,64 @@ function stats() {
       <p class="note" id="bkmsg" role="status"></p>
     </details>
     ${isEn() ? '<p class="note">Source texts: Demonstration of Consciousness Only (Cheng weishi lun), Abhidharmakośa, Hundred Dharmas commentary, Thirty Verses, Zhonglun and Xiao zhiguan from the CBETA Taishō canon; Visuddhimagga from the CBETA Chinese Pāli canon (Yuanheng Temple translation), checked word for word. Theravāda English sentences in the Bodhi deck are from Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>. Yogācāra English terms follow Cook 1999. Śūraṅgama English terms follow the BTTS translation (2009); passages labelled BTTS are quoted from it. English explanations and verse translations in this app are written for study and are not quoted from published translations.</p>' : ''}<p class="note" ${isEn() ? 'hidden' : ''}>原文出處：《成唯識論》《阿毘達磨俱舍論》《大乘百法明門論解》《唯識三十論頌》《中論》《修習止觀坐禪法要》依 CBETA 大正藏，《清淨道論》依 CBETA 漢譯南傳大藏經（元亨寺），逐字核對；綜合問答中南傳的數目依 Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>。唯識英譯依 Cook 1999。楞嚴經英文名相依萬佛城佛經翻譯委員會（BTTS）2009 年譯本。</p>`;
+  app.querySelector('#wgo')?.addEventListener('click', () => go('wrong'));
   bindBackup();
   if (openBackup) { openBackup = false; requestAnimationFrame(() => app.querySelector('#bkbox')?.scrollIntoView({ block: 'start' })); } // go() 會先捲回頂端，下一格再捲到備份區
+}
+
+// 錯題本：答錯過的卡，依書、單元分類；可只看待加強（還沒升到熟悉中）或已改正，並直接專練
+let wFil = 'weak', wSort = 'book', wOpen = null;
+const wBkOpen = new Set();
+const wrongCards = () => DATA.cards.filter(c => S.cards[c.id] && S.cards[c.id].w > 0);
+const isFixed = c => st(c.id).b >= 3;
+const bkName = id => { const b = bookById[id] || DATA.decks.find(d => d.id === id); return b ? T(b.name, b.name_en || b.name) : id; };
+function startDrill(ids) {
+  const round = shuffle(ids).slice(0, ROUND);
+  if (!round.length) return;
+  sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), cur: null, answered: false };
+  view = 'study'; location.hash = 'study'; nextQ(); scrollTo(0, 0);
+}
+function wrong() {
+  const all = wrongCards(), fixedN = all.filter(isFixed).length, weakN = all.length - fixedN;
+  const list = all.filter(c => wFil === 'all' || (wFil === 'fixed') === isFixed(c));
+  const byW = (a, b) => st(b.id).w - st(a.id).w || (st(b.id).wt || st(b.id).t) - (st(a.id).wt || st(a.id).t);
+  const byT = (a, b) => (st(b.id).wt || st(b.id).t) - (st(a.id).wt || st(a.id).t) || byW(a, b);
+  const item = c => {
+    const s = st(c.id), open = wOpen === c.id;
+    const lw = open && s.lw !== undefined ? `<p class="lw">${s.lw ? T('上次選了：', 'Last picked: ') + esc(s.lw) : T('上次沒答出來', 'Last time: no answer')}</p>` : '';
+    return `<div class="wq${open ? ' open' : ''}"><button class="wqh" data-wq="${c.id}" aria-expanded="${open}"><span class="wqt">${esc(label(c))}</span><span class="wqn">${T(`錯 ${s.w} 次`, `missed ${s.w}×`)}${isFixed(c) ? `<i>${T('已改正', 'fixed')}</i>` : ''}</span></button>
+      ${open ? `<div class="wqd">${lw}${detail(c, 'recall')}<button class="more" data-one="${c.id}">${T('練這一題', 'Practise this one')}</button></div>` : ''}</div>`;
+  };
+  let body, groups = {};
+  if (!list.length) body = `<p class="empty">${wFil === 'weak' && all.length ? T('錯過的題目都改正了！', 'Every missed question is fixed!') : T('這裡還沒有題目', 'Nothing here yet')}</p>`;
+  else if (wSort === 'book') {
+    list.forEach(c => (groups[bkOf(c)] ||= []).push(c));
+    const ids = [...BOOKS.map(b => b.id).filter(id => groups[id]), ...Object.keys(groups).filter(id => !bookById[id])];
+    const auto = ids.length <= 2;
+    body = ids.map(id => {
+      const cs = groups[id].sort(byW), units = {};
+      cs.forEach(c => (units[gx(c)] ||= []).push(c));
+      return `<details class="wbk" data-wb="${esc(id)}" ${auto || wBkOpen.has(id) ? 'open' : ''}><summary><span>${esc(bkName(id))}</span><small>${cs.length}</small></summary>
+        <button class="more" data-drill="${esc(id)}">${T(`專練這本的錯題（${Math.min(cs.length, ROUND)} 題）`, `Drill this book's misses (${Math.min(cs.length, ROUND)})`)}</button>
+        ${Object.entries(units).map(([u, us]) => `<p class="wu">${esc(u)}・${us.length}</p>${us.map(item).join('')}`).join('')}</details>`;
+    }).join('');
+  } else body = list.sort(wSort === 'recent' ? byT : byW).map(item).join('');
+  const chip = (k, v, cur, n) => `<button class="${cur === v ? 'on' : ''}" data-${k}="${v}">${n}</button>`;
+  app.innerHTML = `<button class="wback" id="wback">‹ ${T('進度', 'Progress')}</button><h1>${T('錯題本', 'Missed questions')}</h1>
+    <div class="stats3"><div class="stat"><b>${all.length}</b><small>${T('答錯過', 'missed')}</small></div><div class="stat"><b style="color:var(--bad)">${weakN}</b><small>${T('待加強', 'to work on')}</small></div><div class="stat"><b style="color:var(--ok)">${fixedN}</b><small>${T('已改正', 'fixed')}</small></div></div>
+    <p class="note">${T('答錯的題目會退回「剛學」；之後再答對、升到「熟悉中」，就算改正，移到「已改正」。', 'A missed question drops back to "just learned"; once you answer it right again and it reaches "familiar", it counts as fixed.')}</p>
+    ${weakN ? `<button class="big" id="wall">${T(`專練待加強的錯題（${Math.min(weakN, ROUND)} 題）`, `Drill questions to work on (${Math.min(weakN, ROUND)})`)}</button>` : ''}
+    <div class="filters" role="group" aria-label="${T('篩選', 'Filter')}" style="margin-top:18px">${chip('wf', 'weak', wFil, T(`待加強 ${weakN}`, `To work on ${weakN}`))}${chip('wf', 'fixed', wFil, T(`已改正 ${fixedN}`, `Fixed ${fixedN}`))}${chip('wf', 'all', wFil, T(`全部 ${all.length}`, `All ${all.length}`))}</div>
+    <div class="filters sub" role="group" aria-label="${T('排列', 'Sort')}">${chip('ws', 'book', wSort, T('依書分類', 'By book'))}${chip('ws', 'most', wSort, T('最常錯', 'Most missed'))}${chip('ws', 'recent', wSort, T('最近錯', 'Most recent'))}</div>
+    ${body}`;
+  app.querySelector('#wback').onclick = () => go('stats');
+  app.querySelector('#wall')?.addEventListener('click', () => startDrill(all.filter(c => !isFixed(c)).sort(byW).map(c => c.id)));
+  app.querySelectorAll('[data-wf]').forEach(b => b.onclick = () => { wFil = b.dataset.wf; wOpen = null; wrong(); });
+  app.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { wSort = b.dataset.ws; wOpen = null; wrong(); });
+  app.querySelectorAll('[data-wb]').forEach(d => d.addEventListener('toggle', () => d.open ? wBkOpen.add(d.dataset.wb) : wBkOpen.delete(d.dataset.wb)));
+  app.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => startDrill(groups[b.dataset.drill].map(c => c.id)));
+  app.querySelectorAll('[data-one]').forEach(b => b.onclick = () => startDrill([b.dataset.one]));
+  app.querySelectorAll('[data-wq]').forEach(b => b.onclick = () => { wOpen = wOpen === b.dataset.wq ? null : b.dataset.wq; wrong(); });
 }
 
 function toggleLang() { S.lang = isEn() ? 'zh' : 'en'; save(); }
@@ -1726,7 +1810,7 @@ function syncTabs() {
   document.body.classList.toggle('onhall', scene);
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop(); // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'wrong' ? 'stats' : view)));
 }
 function render() {
   syncTabs();
@@ -1735,8 +1819,8 @@ function render() {
   VIEWS[view]();
 }
 // 分頁登記表：公開版會由 build 插入排行榜（lb.js），在這裡加上 board 分頁
-const VIEWS = { home, books, me, dict, stats };
-const SUBVIEWS = ['books', 'me', 'dict', 'stats'];
+const VIEWS = { home, books, me, dict, stats, wrong };
+const SUBVIEWS = ['books', 'me', 'dict', 'stats', 'wrong'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
