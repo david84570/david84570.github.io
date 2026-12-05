@@ -139,6 +139,12 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .wz-q{font:600 20px/1.5 var(--serif);margin:18px 0 12px}
 .wz-opt{display:block;width:100%;text-align:start;padding:13px 15px;margin:0 0 9px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:15.5px;cursor:pointer}
 .wz-opt small{display:block;color:var(--muted);font-size:13px;margin-top:3px;font-weight:400}
+.wz-tx .diff{vertical-align:1px}
+.wz-grp{margin:4px 0 12px;padding:10px 10px 1px;border-radius:16px;border:1px dashed var(--line)}
+.wz-gh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 9px}
+.wz-all{flex:none;padding:5px 12px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--ink-2);font-size:13px;cursor:pointer}
+.wz-all[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.wz-all:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wz-opt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
 .wz-opt:focus-visible,.wz-skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tour{position:fixed;inset:0;z-index:100}
@@ -158,8 +164,12 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .wz-lang{font:600 19px/1.4 var(--serif);padding:16px 18px}.wz-lang small{font-family:var(--sans)}
 .wz-skip{display:block;margin:14px auto 0;border:0;background:none;color:var(--muted);font-size:14px;text-decoration:underline;cursor:pointer}
 .school.topic{color:var(--accent)}
+.school.book{color:var(--ink-2);border-style:dashed}
 .school{display:inline-block;font-size:11px;padding:0 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink-2);margin:0 0 8px 6px;letter-spacing:.02em}
 .school:first-child{margin-left:0}
+.qcard.learn{min-height:0;padding-top:18px;padding-bottom:18px}
+.learn-hint{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
+.lcoff{display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .new{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-bottom:8px;font-style:normal}
 .opts{display:grid;gap:10px}
 .opt{white-space:pre-line;text-align:start;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;min-height:54px;
@@ -265,6 +275,12 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .sopen small{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;padding-left:19px}
 .sopen small .diff{margin:0}
 .drange{font-size:12px;color:var(--ink-2)}
+.rfirst{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font:500 11px/1.6 var(--sans);color:var(--ink-2);border:1px dashed currentColor;white-space:nowrap;vertical-align:2px}
+.bhead .rfirst,.dhead .rfirst{margin-right:6px}
+.fnote{display:block;margin-top:4px;font-size:12px;line-height:1.6;color:var(--accent)}.fnote .rfirst{margin-left:0}.fnote:has(.rfirst) .rfirst:not(:first-child){margin-left:6px}
+.hhint{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(8,6,4,.55)}
+.hhint-card{max-width:420px;background:var(--bg);color:var(--ink);border-radius:18px;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.hhint-card h2{margin:0 0 8px;font-size:19px}.hhint-card p{margin:0 0 16px;line-height:1.7}
 .mini-row .meta b{font-size:15px}
 .mini-row .sub{font-size:12px}
 .mini-row .bar{margin-top:6px}
@@ -387,6 +403,12 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hnote{margin:0 0 10px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:left;border:0;width:100%}
 .hbk{border:1px solid #e0b55c}
 .hacts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hlc{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:10px 0 0;padding:8px 12px;border:0;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;font:inherit;font-size:13px;line-height:1.4;text-align:left;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hlc i{flex:none;position:relative;width:34px;height:20px;border-radius:99px;background:rgba(255,255,255,.28);transition:background var(--dur,.2s)}
+.hlc i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.hlc[aria-checked="true"] i{background:var(--accent)}
+.hlc[aria-checked="true"] i::after{transform:translateX(14px)}
+.hlc:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .glass{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;padding:12px 16px;border-radius:16px;
  border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
  box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .15s,background .15s;text-align:left}
@@ -481,6 +503,17 @@ const booksOf = ds => BOOKS.filter(b => ds.includes(b.d)).map(b => b.id);
 const isEn = () => S.lang === 'en';
 const T = (zh, en) => (isEn() ? en : zh);
 const gx = c => (isEn() && c.g_en ? c.g_en : c.g);
+// 題目上標出處：大主題＝這張卡所在的書（多冊的連同套名），小主題＝卡的分組（去掉和書名重複的前綴）
+function topicTags(c, { noSmall = false, noBig = false } = {}) {
+  const b = bookById[bkOf(c)];
+  const big = !b || noBig ? '' : (b.dn ? `${T(b.dn, b.dn_en || b.dn)}・${T(b.name, b.name_en || b.name)}` : T(b.name, b.name_en || b.name));
+  let small = noSmall || !c.g ? '' : gx(c);
+  if (small) small = small.split(isEn() ? /:\s+/ : '・').pop();
+  const bn = b ? T(b.name, b.name_en || b.name).toLowerCase() : '', sl = small.toLowerCase();
+  if (small && bn && (bn.includes(sl) || sl.includes(bn))) small = '';
+  return (big ? `<span class="school book">${esc(T('大主題：', 'From: ') + big)}</span>` : '')
+    + (small ? `<span class="school topic">${esc(T('小主題：', 'Topic: ') + small)}</span>` : '');
+}
 const schoolTag = c => c.sc ? `<span class="school" title="${T('依此家的定義作答', 'Answer by this school’s definition')}">${esc(T('依', 'Per ') + T(c.sc, c.sc_en))}</span>` : '';
 const dname = d => T(d.name, d.name_en || d.name), dsub = d => T(d.sub, d.sub_en || d.sub);
 // 也譯作：其他英文譯本的常見譯法（DATA.alsoSrc 是出處名）
@@ -547,7 +580,7 @@ function merge(remote) {
   }
   if (remote.goal && (!S.goal || remote.goal.n > S.goal.n)) S.goal = remote.goal;
   if (remote.hall && (!S.hall || (remote.hall.days || 0) > (S.hall.days || 0))) S.hall = remote.hall;
-  if ((remote.updated || 0) > (S.updated || 0)) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
+  if ((remote.updated || 0) > (S.updated || 0)) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.learnCards = remote.learnCards ?? S.learnCards; S.hintHard = remote.hintHard || S.hintHard; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
 }
 function save() {
   S.updated = Date.now();
@@ -668,11 +701,16 @@ function simKey(s, en) {
 function simOf(a, b) { let n = 0; for (const x of a) if (b.has(x)) n++; const u = a.size + b.size - n; return u ? n / u : 0; }
 // 同一件事的另一個名字（味處／味界、眼處／眼界）不能拿來當錯誤選項
 const coreOf = t => { t = String(t || ''); return t.length >= 2 ? t.replace(/[處界]$/, '') : t; };
-function pickOthers(card, field, n) {
+// easy（box 0–1：新學、剛答錯）：反過來挑「別組、意思不像」的，讓新手分得出來；同組不夠才回頭用同組
+const EASY_MAX_B = 1;
+function pickOthers(card, field, n, easy = false) {
   const mine = String(card[field]).length;
   const same = DATA.cards.filter(c => c.d === card.d && c.id !== card.id && c[field] && c[field] !== card[field] && !(c.t && card.t && coreOf(c.t) === coreOf(card.t)));
   let score;
-  if (SIM_FIELDS.includes(field)) {
+  if (easy) {
+    const en = field === 'm_en', sim = SIM_FIELDS.includes(field), key = sim ? simKey(card[field], en) : null;
+    score = c => (c.g && c.g === card.g ? GROUP_W : 0) + (sim ? simOf(key, simKey(c[field], en)) * SIM_W : 0) + Math.random() * SIM_W * 0.5;
+  } else if (SIM_FIELDS.includes(field)) {
     const en = field === 'm_en', key = simKey(card[field], en);
     score = c => (c.g && c.g === card.g ? 0 : GROUP_W) + (1 - simOf(key, simKey(c[field], en))) * SIM_W + Math.min(Math.abs(String(c[field]).length - mine), 30) * LEN_W + Math.random() * DISTRACT_JITTER;
   } else {
@@ -736,6 +774,7 @@ function makeQ(card) {
     : { kind: '問答', prompt: card.ask, size: 'long', answer: card.ans, opts: shuffle([card.ans, ...card.x]) };
   const en = isEn(), M = en ? 'm_en' : 'm';
   const b = st(card.id).b;
+  const easy = b <= EASY_MAX_B; // 新學、剛答錯：選項從別組挑、不用手寫的似是而非選項
   const kinds = ['t2m'];
   if (b >= 1) kinds.push('m2t');
   if (b >= 2) { if (groupsOf(card.d).length >= 4) kinds.push('t2g'); if (card.s) kinds.push('t2s'); if (card.e) kinds.push('e2t'); }
@@ -744,16 +783,17 @@ function makeQ(card) {
   const pali = card.d === 'pali' || card.d === 'vsm';
   // 英文模式：英文名相當主角，中文縮小放在下面
   const P = en && card.e ? { prompt: card.e, sub: card.t, subzh: true, also: alsoLine(card), size: (card.e.length > 18 ? 'mid ' : '') + 'en' } : { prompt: card.t, size: tsize };
-  const near = en ? card.xm_en : card.xm; // 手寫的似是而非選項優先
+  const near = easy ? null : (en ? card.xm_en : card.xm); // 手寫的似是而非選項優先（熟了才用）
+  const others = (f, n = 3) => pickOthers(card, f, n, easy);
   // 洩題卡（定義裡寫著名相的關鍵字）：錯答改從含同一個字的卡挑，不能只靠對字（near_miss.term_pools）
   const sameKey = (f, n = 3) => {
     const vals = [...new Set(shuffle((card.nt || []).map(id => byId[id]).filter(x => x && x[f] && x[f] !== card[f])).map(x => x[f]))].slice(0, n);
-    return vals.length ? vals.concat(pickOthers(card, f, n + vals.length).filter(v => !vals.includes(v))).slice(0, n) : null;
+    return vals.length ? vals.concat(others(f, n + vals.length).filter(v => !vals.includes(v))).slice(0, n) : null;
   };
-  const termX = f => (f === 'e' ? card.xt_en : f === 't' ? card.xt : null) || sameKey(f);
-  if (k === 't2m') return { kind: T('這個名相的意思是？', 'What does this term mean?'), ...P, answer: card[M], opts: shuffle([card[M], ...(near || sameKey(M) || pickOthers(card, M, 3))]) };
+  const termX = f => (easy ? null : f === 'e' ? card.xt_en : f === 't' ? card.xt : null) || sameKey(f); // 洩題防護（sameKey）新手也保留
+  if (k === 't2m') return { kind: T('這個名相的意思是？', 'What does this term mean?'), ...P, answer: card[M], opts: shuffle([card[M], ...(near || sameKey(M) || others(M))]) };
   if (k === 'm2t') {
-    const useE = en && card.e && pickOthers(card, 'e', 3).length === 3; const f = useE ? 'e' : 't';
+    const useE = en && card.e && others('e').length === 3; const f = useE ? 'e' : 't';
     // 英文選項帶上第一個「也譯作」，讀別的譯本的人也認得出來
     // 只在四個選項都有也譯作時才帶上，避免只有正確答案多一行而洩題
     const tx = termX(f);
@@ -764,12 +804,12 @@ function makeQ(card) {
       const lab = x => `${x.e}\n(${x.al[0]})`;
       return { kind: T('這是哪個名相？', 'Which term is this?'), prompt: card[M], size: 'long', answer: lab(card), opts: shuffle([card, ...others]).map(lab) };
     }
-    return { kind: T('這是哪個名相？', 'Which term is this?'), prompt: card[M], size: 'long', answer: card[f], opts: shuffle([card[f], ...pickOthers(card, f, 3)]) };
+    return { kind: T('這是哪個名相？', 'Which term is this?'), prompt: card[M], size: 'long', answer: card[f], opts: shuffle([card[f], ...others(f)]) };
   }
   if (k === 't2g') { const gs = shuffle(groupsOf(card.d).filter(g => g !== card.g)).slice(0, 3); return { kind: card.d === 'zl' ? T('出自哪一品？', 'Which chapter is it from?') : T('屬於哪一類？', 'Which group does it belong to?'), ...P, noTopic: true, answer: gx(card), opts: shuffle([card.g, ...gs]).map(g => T(g, gEn[g] || g)) }; }
   if (k === 't2s') return { kind: pali ? T('巴利文是？', 'What is the Pāli?') : T('梵文是？', 'What is the Sanskrit?'), ...P, answer: card.s, opts: shuffle([card.s, ...pickOthers(card, 's', 3)]) };
-  if (en) return { kind: 'Which Chinese term is this?', prompt: card.e, also: alsoLine(card), size: (card.e.length > 18 ? 'mid ' : '') + 'en', answer: card.t, opts: shuffle([card.t, ...(termX('t') || pickOthers(card, 't', 3))]) };
-  return { kind: '英譯對應哪個名相？', prompt: card.e, also: alsoLine(card), size: 'mid', answer: card.t, opts: shuffle([card.t, ...(termX('t') || pickOthers(card, 't', 3))]) };
+  if (en) return { kind: 'Which Chinese term is this?', prompt: card.e, also: alsoLine(card), size: (card.e.length > 18 ? 'mid ' : '') + 'en', answer: card.t, opts: shuffle([card.t, ...(termX('t') || others('t'))]) };
+  return { kind: '英譯對應哪個名相？', prompt: card.e, also: alsoLine(card), size: 'mid', answer: card.t, opts: shuffle([card.t, ...(termX('t') || others('t'))]) };
 }
 
 /* ---------- 視圖 ---------- */
@@ -832,11 +872,13 @@ function home() {
       <button class="glass" id="learn" ${p.fresh.length || goalHit ? '' : 'disabled'}><span>${goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${goalHit ? '+' + ROUND : p.fresh.length}</b></button>
       <button class="glass" id="review" ${p.due.length ? '' : 'disabled'}><span>${T('複習', 'Review')}</span><b>${p.due.length}</b></button>
     </div>
+    <button class="hlc" id="hlc" role="switch" aria-checked="${learnOn()}"><span>${learnOn() ? T('學習卡：開（新卡先讀解釋再考）', 'Study cards: on (read new cards before the quiz)') : T('學習卡：關（新卡直接考，適合讀過原文的人）', 'Study cards: off (new cards are quizzed directly)')}</span><i aria-hidden="true"></i></button>
     <nav class="hdock" aria-label="${T('更多', 'More')}">${dock.map(([v, n]) => `<button data-go="${v}">${ICON[v]}<span>${n}</span></button>`).join('')}</nav>
   </div></section>`;
   bindEnc();
   app.querySelector('#learn').onclick = () => (goalHit ? (lastMode = 'learn', addBonus()) : startMode('learn'));
   app.querySelector('#review').onclick = () => startMode('review');
+  app.querySelector('#hlc').onclick = () => { setLearnCards(!learnOn()); home(); };
   app.querySelector('#gome').onclick = () => go('me');
   app.querySelector('#gomail')?.addEventListener('click', () => go('mail'));
   app.querySelector('#hlang').onclick = () => { toggleLang(); render(); };
@@ -865,7 +907,7 @@ function books() {
   ${shelvesHtml()}
   <details class="note diffnote"><summary>${T('難度怎麼分？', 'What do the difficulty levels mean?')} ${[1, 2, 3, 4].map(diffHtml).join(' ')}</summary>${T('入門不需要先備知識；初階要先懂基本名相；中階是經論原文或一宗的體系；進階是論典的細部論證。', 'Beginner needs no background; Elementary assumes the basic terms; Intermediate is sūtra or treatise text, or a school’s system; Advanced is detailed argument in the treatises.')}</details>
   <p class="note">${T('綠色是已熟（連續答對、間隔 15 天以上），紅色是學習中。答錯的名相會在同一回合再出現，之後隔天、兩天、四天、一週……逐步拉長。', 'Green means mastered (answered right repeatedly, interval of 15+ days); red means learning. A missed term comes back in the same round, then after a day, two days, four days, a week, and so on.')}${T('新名相先用選擇題；新學和第一次複習都答對後，改成先自己回想、再翻答案自評。', ' New terms start as multiple choice; once you have answered a term right when new and at its first review, it switches to recall: think of the answer, reveal it, and rate yourself.')}</p>`;
-  app.querySelectorAll('[data-cover]').forEach(b => b.onclick = () => { const bk = bookById[b.dataset.cover]; dictDeck = bk.d; dictQ = ''; bookOpen.add(bk.id); go('dict'); });
+  app.querySelectorAll('[data-cover]').forEach(b => b.onclick = () => { const bk = bookById[b.dataset.cover]; dictDeck = bk.d; dictQ = ''; bookOpen.add(bk.id); go('dict'); hardHint(bk.lv); });
   app.querySelectorAll('[data-daily]').forEach(b => b.onclick = () => { S.daily = +b.dataset.daily; save(); books(); });
   bindShelves(books);
 }
@@ -1232,10 +1274,10 @@ function setBooks(ids) {
 }
 function bindShelves(rerender) {
   app.querySelectorAll('[data-book]').forEach(b => b.onclick = () => {
-    const id = b.dataset.book; setBooks(S.books.includes(id) ? S.books.filter(x => x !== id) : S.books.concat(id)); rerender(); });
+    const id = b.dataset.book, on = !S.books.includes(id); setBooks(on ? S.books.concat(id) : S.books.filter(x => x !== id)); rerender(); if (on) hardHint(bookById[id].lv); });
   app.querySelectorAll('[data-series]').forEach(b => b.onclick = () => {
     const ids = BOOKS.filter(x => x.d === b.dataset.series).map(x => x.id), all = ids.every(i => S.books.includes(i));
-    setBooks(all ? S.books.filter(x => !ids.includes(x)) : S.books.concat(ids)); rerender(); });
+    setBooks(all ? S.books.filter(x => !ids.includes(x)) : S.books.concat(ids)); rerender(); if (!all) hardHint(Math.min(...ids.map(i => bookById[i].lv || 0))); });
   app.querySelectorAll('[data-sopen]').forEach(b => b.onclick = () => { const d = b.dataset.sopen; seriesOpen.has(d) ? seriesOpen.delete(d) : seriesOpen.add(d); rerender(); });
   app.querySelectorAll('[data-shelftab]').forEach(b => b.onclick = () => { shelfTab = b.dataset.shelftab; rerender(); });
 }
@@ -1257,6 +1299,24 @@ function bookSub(b) {
 // 書的難度（books.py DIFFICULTY）：四格刻度＋文字
 const DIFF = [null, ['入門', 'Beginner'], ['初階', 'Elementary'], ['中階', 'Intermediate'], ['進階', 'Advanced']];
 const diffHtml = lv => DIFF[lv] ? `<span class="diff d${lv}" title="${T('難度', 'Difficulty')}"><span aria-hidden="true">${'<i></i>'.repeat(4)}</span>${T(DIFF[lv][0], DIFF[lv][1])}</span>` : '';
+// 中階、進階的書：建議先讀過原文再刷（標在書架和詞典的書名旁）
+const READ_FIRST_LV = 3;
+const readFirst = lv => lv >= READ_FIRST_LV ? `<span class="rfirst">${T('建議先讀原文', 'Best after reading the text')}</span>` : '';
+// 第一次打開中階以上的書時，提示一次（S.hintHard 記住看過了；舊資料沒有這欄＝還沒看過）
+function hardHint(lv) {
+  if (!(lv >= READ_FIRST_LV) || S.hintHard) return;
+  S.hintHard = true; save();
+  const box = document.createElement('div');
+  box.className = 'hhint'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'hhint-h');
+  box.innerHTML = `<div class="hhint-card"><h2 id="hhint-h">${T('這本書比較深', 'This book goes deeper')}</h2>
+    <p>${T('中階、進階的書，題目直接取自經論原文，沒讀過原文會覺得很難。建議先讀過原文或講記，再來刷題；剛開始學佛的話，可以先從標「入門」的書開始。', 'Intermediate and advanced books quote the sūtras and treatises directly, so they feel hard if you have not read the text. It helps to read the text or a commentary first. If you are just starting, books marked “Beginner” are a gentler way in.')}</p>
+    <button class="big" id="hhint-ok">${T('知道了', 'Got it')}</button></div>`;
+  document.body.appendChild(box);
+  const ok = box.querySelector('#hhint-ok'), close = () => box.remove();
+  ok.onclick = close; box.onclick = e => { if (e.target === box) close(); };
+  box.onkeydown = e => { if (e.key === 'Escape') close(); };
+  ok.focus();
+}
 const diffRange = lv => lv.length ? `<span class="drange">${T(DIFF[Math.min(...lv)][0] + '～' + DIFF[Math.max(...lv)][0], DIFF[Math.min(...lv)][1] + '–' + DIFF[Math.max(...lv)][1])}</span>` : '';
 function shelvesHtml() {
   const shs = SHELVES.filter(sh => BOOKS.some(b => b.shelf === sh.id) || SHELF_SOON[sh.id]);
@@ -1269,9 +1329,9 @@ function shelvesHtml() {
   const row = (b, inSet) => {
     const d = DATA.decks.find(x => x.id === b.d); const bb = deckBar(b.d, b.id); const isOn = S.books.includes(b.id);
     const title = T(b.name, b.name_en || b.name);
-    if (inSet) return `<div class="deck mini-row ${isOn ? '' : 'off'}"><div class="meta"><span class="bkt"><b>${esc(title)}</b>${inSet === 'mixed' ? diffHtml(b.lv) : ''}</span><span class="sub">${bb.m}/${bb.n} ${T('已熟', 'mastered')}${lockNote(d)}</span>${bb.html}</div>
+    if (inSet) return `<div class="deck mini-row ${isOn ? '' : 'off'}"><div class="meta"><span class="bkt"><b>${esc(title)}</b>${inSet === 'mixed' ? diffHtml(b.lv) + readFirst(b.lv) : ''}</span><span class="sub">${bb.m}/${bb.n} ${T('已熟', 'mastered')}${lockNote(d)}</span>${bb.html}</div>
       <button class="sw" role="switch" aria-checked="${isOn}" aria-label="${esc((b.dn ? T(b.dn, b.dn_en) + ' ' : '') + title)}" data-book="${b.id}"></button></div>`;
-    return `<div class="deck ${isOn ? '' : 'off'}">${coverHtml(b, true)}<div class="meta">${b.dn ? `<span class="bkof">${esc(T(b.dn, b.dn_en || b.dn))}</span>` : ''}<span class="bkt"><b>${esc(title)}</b>${diffHtml(b.lv)}</span><span class="sub">${esc(bookSub(b))}${T('・', ' · ')}${bb.m}/${bb.n} ${T('已熟', 'mastered')}${lockNote(d)}</span>${bb.html}</div>
+    return `<div class="deck ${isOn ? '' : 'off'}">${coverHtml(b, true)}<div class="meta">${b.dn ? `<span class="bkof">${esc(T(b.dn, b.dn_en || b.dn))}</span>` : ''}<span class="bkt"><b>${esc(title)}</b>${diffHtml(b.lv)}${readFirst(b.lv)}</span><span class="sub">${esc(bookSub(b))}${T('・', ' · ')}${bb.m}/${bb.n} ${T('已熟', 'mastered')}${lockNote(d)}</span>${bb.html}</div>
       <button class="sw" role="switch" aria-checked="${isOn}" aria-label="${esc((b.dn ? T(b.dn, b.dn_en) + ' ' : '') + title)}" data-book="${b.id}"></button></div>`;
   };
   const groups = [];
@@ -1280,7 +1340,7 @@ function shelvesHtml() {
     if (g.list.length === 1) return row(g.list[0]);
     const on = g.list.filter(b => S.books.includes(b.id)).length, open = seriesOpen.has(g.d);
     const name = dname(DATA.decks.find(x => x.id === g.d));
-    const lv = g.list.map(b => b.lv).filter(Boolean), lvTxt = lv.length ? (Math.min(...lv) === Math.max(...lv) ? diffHtml(lv[0]) : '') : '';
+    const lv = g.list.map(b => b.lv).filter(Boolean), lvTxt = lv.length ? (Math.min(...lv) === Math.max(...lv) ? diffHtml(lv[0]) + readFirst(lv[0]) : '') : '';
     return `<div class="series${open ? ' open' : ''}"><div class="shead"><button class="sopen" data-sopen="${g.d}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(name)}</b><small>${lvTxt || diffRange(lv)}<span>${T(`${g.list.length} 冊・${on} 冊在學`, `${g.list.length} books · ${on} on`)}</span></small></button>
       <button class="sw" role="switch" aria-checked="${on === 0 ? 'false' : on === g.list.length ? 'true' : 'mixed'}" aria-label="${esc(T('整套', 'Whole set') + ' ' + name)}" data-series="${g.d}"></button></div>
       ${open ? `<div class="slist">${g.list.map(b => row(b, lvTxt ? 'same' : 'mixed')).join('')}</div>` : ''}</div>`;
@@ -1315,8 +1375,23 @@ function recommend() {
   if (!ids.size) ids.add('jc');
   return DATA.decks.map(d => d.id).filter(id => ids.has(id));
 }
-function finishWelcome(decks, daily) {
-  S.decks = decks.length ? decks : ['jc']; S.books = booksOf(S.decks); S.daily = daily; S.onboarded = true; save(); go('home');
+// 依程度先開哪幾冊：剛接觸只開入門的書、學過基礎開到初階；某部沒有夠淺的冊，就先開它最淺的一冊
+const LV_CAP = { new: 1, some: 2, deep: 4 };
+function easyBooks(decks, level) {
+  const cap = LV_CAP[level] ?? LV_CAP.deep;
+  const keep = new Set(decks.flatMap(d => {
+    const bs = BOOKS.filter(b => b.d === d), ok = bs.filter(b => !b.lv || b.lv <= cap);
+    return (ok.length ? ok : [bs.reduce((a, b) => ((b.lv || 0) < (a.lv || 0) ? b : a))]).map(b => b.id);
+  }));
+  return BOOKS.map(b => b.id).filter(id => keep.has(id));
+}
+// 重畫後留在原來的捲動位置（勾選很多本時不會跳回頂端）
+const keepY = f => { const y = scrollY; f(); scrollTo(0, y); };
+function finishTexts(ids, daily) {
+  setBooks(ids); S.seenB = BOOKS.map(b => b.id); S.daily = daily; S.onboarded = true; save(); go('home');
+}
+function finishWelcome(decks, daily, level = wz.level || 'new') {
+  S.decks = decks.length ? decks : ['jc']; S.books = easyBooks(S.decks, level); S.seenB = BOOKS.map(b => b.id); S.daily = daily; S.onboarded = true; save(); go('home');
 }
 // 問卷第一頁之前先選語言（中英並列，看不懂中文的人也知道要按哪裡）
 function welcomeLang() {
@@ -1329,6 +1404,31 @@ function welcomeLang() {
   app.querySelectorAll('[data-wlang]').forEach(b => b.onclick = () => {
     S.lang = b.dataset.wlang; save(); wz.langDone = true; document.documentElement.lang = T('zh-Hant-TW', 'en'); welcome(); scrollTo(0, 0);
   });
+}
+// 想專攻經論的人：把所選主題底下的經論一本本列出來，自己勾要讀哪幾本（不預設全開）
+function textPicker(step, rec) {
+  wz.texts = (wz.texts || []).filter(id => rec.includes(bookById[id]?.d)); // 取消的主題，它的書也一起拿掉
+  const n = id => DATA.cards.filter(c => bkOf(c) === id).length;
+  const opt = (b, label) => `<button class="wz-opt wz-tx" data-tx="${b.id}" aria-pressed="${wz.texts.includes(b.id)}">${esc(label)}${diffHtml(b.lv)}<small>${T(`${n(b.id)} 題`, `${n(b.id)} cards`)}${b.sub || b.sub_en ? T('・', ' · ') + esc(T(b.sub, b.sub_en || b.sub)) : ''}</small></button>`;
+  const groups = DATA.decks.filter(d => rec.includes(d.id)).map(d => {
+    const bs = BOOKS.filter(b => b.d === d.id);
+    if (bs.length === 1) return opt(bs[0], dname(d));
+    const all = bs.every(b => wz.texts.includes(b.id));
+    return `<div class="wz-grp"><div class="wz-gh"><b>${esc(dname(d))}</b><button class="wz-all" data-txall="${d.id}" aria-pressed="${all}">${all ? T('整套取消', 'Clear set') : T(`整套 ${bs.length} 冊`, `All ${bs.length} books`)}</button></div>
+      ${bs.map(b => opt(b, T(b.name, b.name_en || b.name))).join('')}</div>`;
+  }).join('');
+  const k = wz.texts.length;
+  return `${step}<p class="wz-q">${T('想讀哪幾部經論？（可以複選）', 'Which texts would you like to study? (choose any)')}</p>
+    <p class="lead">${T('只會打開你勾的書，其他的之後想讀再到書架打開。', 'Only the books you tick are switched on; open others on your shelf whenever you like.')}</p>
+    ${groups}
+    <button class="big" id="wzgo" style="margin-top:18px" ${k ? '' : 'disabled'}>${k ? T(`開始學習（${k} 本）`, `Start learning (${k} ${k === 1 ? 'book' : 'books'})`) : T('請至少選一本', 'Pick at least one')}</button><button class="wz-skip" id="wzback">${T('上一步', 'Back')}</button>`;
+}
+// 推薦頁：多冊的題庫先開幾冊（其他冊之後在書架打開）
+function firstNote(d) {
+  const bs = BOOKS.filter(b => b.d === d), all = bs.length, n = easyBooks([d], wz.level || 'new').length;
+  const low = Math.min(...bs.map(b => b.lv || 1));
+  const txt = n < all ? (n === 1 ? T(`先開最淺的一冊（共 ${all} 冊），其他冊之後在書架打開`, `Starts with the easiest of its ${all} books; open the rest on your shelf later`) : T(`先開比較淺的 ${n} 冊（共 ${all} 冊），其他冊之後在書架打開`, `Starts with the ${n} easiest of its ${all} books; open the rest on your shelf later`)) : '';
+  return txt || low >= READ_FIRST_LV ? `<span class="fnote">${esc(txt)}${readFirst(low)}</span>` : '';
 }
 function welcome() {
   if (!wz.langDone) return welcomeLang();
@@ -1353,18 +1453,19 @@ function welcome() {
     <button class="big" id="wznext" style="margin-top:18px">${T('看推薦', 'See my decks')}</button><button class="wz-skip" id="wzback">${T('上一步', 'Back')}</button>`;
   } else {
     const rec = recommend();
+    if (wz.level === 'deep') body = textPicker(step, rec); else {
     if (!wz.picks) wz.picks = rec;
     const shown = DATA.decks.filter(d => rec.includes(d.id) || wz.picks.includes(d.id));
     body = `${step}<p class="wz-q">${T('推薦你從這些題庫開始', 'We suggest starting with these decks')}</p>
     <p class="lead">${T('可以自己再開關。進階題庫會等相關基礎學過六成，才逐題出題。', 'Adjust as you like. Advanced decks open question by question once the related basics are 60% learned.')}</p>
     ${shown.map(d => { const on = wz.picks.includes(d.id); return `
-    <div class="deck ${on ? '' : 'off'}"><div class="meta"><b>${esc(dname(d))}</b><span class="sub">${esc(dsub(d))}</span></div>
+    <div class="deck ${on ? '' : 'off'}"><div class="meta"><b>${esc(dname(d))}</b><span class="sub">${esc(dsub(d))}</span>${firstNote(d.id)}</div>
     <button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(dname(d))}" data-wp="${d.id}"></button></div>`; }).join('')}
     <button class="big" id="wzgo" style="margin-top:18px" ${wz.picks.length ? '' : 'disabled'}>${T('開始學習', 'Start learning')}</button><button class="wz-skip" id="wzback">${T('上一步', 'Back')}</button>`;
-  }
+  } }
   app.innerHTML = head + body;
   const again = () => { welcome(); scrollTo(0, 0); };
-  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { wz.level = b.dataset.lv; wz.picks = null; wz.step = 1; again(); });
+  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { wz.level = b.dataset.lv; wz.picks = null; wz.texts = null; wz.step = 1; again(); });
   app.querySelectorAll('[data-like]').forEach(b => b.onclick = () => { const k = b.dataset.like; wz.likes = wz.likes.includes(k) ? wz.likes.filter(x => x !== k) : wz.likes.concat(k); wz.picks = null; welcome(); });
   app.querySelectorAll('[data-wd]').forEach(b => b.onclick = () => { wz.daily = +b.dataset.wd; welcome(); });
   app.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const id = b.dataset.wp; wz.picks = wz.picks.includes(id) ? wz.picks.filter(x => x !== id) : wz.picks.concat(id); welcome(); });
@@ -1372,7 +1473,11 @@ function welcome() {
   app.querySelector('#wzlang')?.addEventListener('click', () => { wz.langDone = false; again(); });
   app.querySelector('#wznext')?.addEventListener('click', () => { wz.step++; again(); });
   app.querySelector('#wzback')?.addEventListener('click', () => { wz.step--; again(); });
-  app.querySelector('#wzgo')?.addEventListener('click', () => finishWelcome(wz.picks, wz.daily));
+  app.querySelectorAll('[data-tx]').forEach(b => b.onclick = () => { const id = b.dataset.tx; wz.texts = wz.texts.includes(id) ? wz.texts.filter(x => x !== id) : wz.texts.concat(id); keepY(welcome); });
+  app.querySelectorAll('[data-txall]').forEach(b => b.onclick = () => {
+    const ids = BOOKS.filter(x => x.d === b.dataset.txall).map(x => x.id), all = ids.every(i => wz.texts.includes(i));
+    wz.texts = all ? wz.texts.filter(x => !ids.includes(x)) : [...new Set(wz.texts.concat(ids))]; keepY(welcome); });
+  app.querySelector('#wzgo')?.addEventListener('click', () => wz.level === 'deep' ? finishTexts(wz.texts, wz.daily) : finishWelcome(wz.picks, wz.daily));
 }
 
 function unseen() { return active().filter(c => !S.cards[c.id]).length; }
@@ -1390,26 +1495,54 @@ function startSession(mode = 'mix') {
   const mixed = []; const dq = p.due.map(c => c.id), fq = p.fresh.map(c => c.id);
   while (dq.length || fq.length) { if (dq.length) mixed.push(dq.shift()); if (dq.length) mixed.push(dq.shift()); if (fq.length) mixed.push(fq.shift()); }
   const round = (mixed.length ? mixed : q).slice(0, ROUND);
-  sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), cur: null, answered: false };
+  sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), learned: new Set(), cur: null, answered: false };
   view = 'study'; location.hash = 'study'; nextQ();
 }
 function nextQ() {
   if (!sess.queue.length) return finish();
   const id = sess.queue[0]; const card = byId[id];
-  sess.cur = { id, card, q: makeQ(card), isNew: !S.cards[id], recall: st(id).b >= RECALL_B, revealed: false }; sess.answered = false; studyView();
+  sess.learned ||= new Set();
+  // 新卡先看、後考：第一次遇到（S.cards 沒有、這回合也還沒看過學習卡）先出學習卡，不記分
+  // 學習卡模式可在首頁關掉（S.learnCards === false）；舊進度沒有這欄，視為開啟
+  const learn = learnOn() && !S.cards[id] && !sess.learned.has(id);
+  sess.cur = { id, card, q: makeQ(card), isNew: !S.cards[id], learn, recall: st(id).b >= RECALL_B, revealed: false }; sess.answered = false; studyView();
+}
+// 看完學習卡：這張卡往後挪三題（隔 2–4 題）再考；不算答題、不寫進度
+const LEARN_GAP = 3;
+const learnOn = () => S.learnCards !== false;
+function setLearnCards(on) { S.learnCards = on; save(); }
+// 「第一次看到，先學一下」：直接翻成學習卡，不記分；看完一樣隔幾題再考
+function showLearn() { sess.cur.learn = true; studyView(); scrollTo(0, 0); }
+function idkLabel(card, isNew) {
+  if (isNew) return sess.learned.has(card.id) ? T('還不熟，再看一次', 'Still new to me — show me again') : T('第一次看到，先學一下', 'New to me — show me');
+  return card.type === 'song' ? T('想不起來，看答案', 'Can\'t recall — show answer') : T('不認識，看答案', 'Don\'t know — show answer');
+}
+function learnedIt() {
+  const { id } = sess.cur; sess.learned.add(id);
+  const back = sess.queue.slice(1); back.splice(Math.min(LEARN_GAP, back.length), 0, id); sess.queue = back;
+  nextQ(); scrollTo(0, 0);
+}
+function learnBody(card) {
+  const tag = card.type === 'song' ? T('新偈頌・先讀一遍', 'New verse: read it first') : card.type === 'qa' ? T('新問答・先讀一遍', 'New question: read it first') : T('新名相・先學一下', 'New term: learn it first');
+  return `<section class="qcard learn"><div><span class="new">${tag}</span> ${schoolTag(card)}${topicTags(card)}</div><p class="learn-hint">${sess.learned.has(card.id) ? T('再讀一遍沒關係，不算答錯；過幾題會再考你。', 'Read it once more. This does not count as a miss; it will be quizzed a few cards later.') : T('第一次見到這張卡，先把解釋讀一遍；過幾題會再考你。', 'First time seeing this card: read the explanation now; it will be quizzed a few cards later.')}</p></section>
+      ${detail(card, 'learn')}
+      <div class="next"><button class="big" id="gotit">${T('懂了', 'Got it')}</button></div>
+      ${learnOn() ? `<button class="lcoff" id="lcoff">${T('我讀過了，之後新卡直接考', 'I know this material — quiz new cards directly')}</button>` : ''}`;
 }
 function studyView() {
-  const { card, q, isNew, choice, recall, revealed } = sess.cur;
+  const { card, q, isNew, choice, recall, revealed, learn } = sess.cur;
   const pct = sess.total ? Math.min(100, sess.done / sess.total * 100) : 0;
   let body;
   const vcls = q.vopt ? (q.en ? 'ven' : 'v') : '';
-  if (recall && revealed) {
+  if (learn) {
+    body = learnBody(card);
+  } else if (recall && revealed) {
     body = `<div class="opts"><p class="ans-lab">${T('答案', 'Answer')}</p><div class="opt ${vcls} ok" role="note">${esc(q.answer)}</div></div>
       ${detail(card, 'recall')}
       <p class="recall-hint">${T('誠實作答：剛才自己想得出來，才按「記得」。', 'Be honest: tap "Remembered" only if you recalled it yourself.')}</p>
       <div class="next rate"><button class="forgot" id="forgot">${T('忘了', 'Forgot')}</button><button class="remembered" id="remembered">${T('記得', 'Remembered')}</button></div>`;
   } else if (!sess.answered) {
-    const head = `<div>${recall ? `<span class="recall-tag">${T('回想', 'Recall')}</span> ` : ''}${isNew ? `<span class="new">${card.type === 'song' ? T(card.d === 'song' ? '新頌' : '新偈', 'New verse') : T('新名相', 'New term')}</span>` : ''}${schoolTag(card)}${card.ch ? `<span class="school topic">${esc(T(card.ch, card.ch_en))}</span>` : ''}${!q.verse && !q.noTopic && card.g && card.type !== 'qa' ? `<span class="school topic">${esc(T('主題：', 'Topic: ') + gx(card))}</span>` : ''}</div><div class="qkind">${esc(q.kind)}</div>`;
+    const head = `<div>${recall ? `<span class="recall-tag">${T('回想', 'Recall')}</span> ` : ''}${isNew ? `<span class="new">${sess.learned.has(card.id) ? T('剛學過', 'Just learned') : card.type === 'song' ? T(card.d === 'song' ? '新頌' : '新偈', 'New verse') : card.type === 'qa' ? T('新問答', 'New question') : T('新名相', 'New term')}</span>` : ''}${schoolTag(card)}${card.ch ? `<span class="school topic">${esc(T(card.ch, card.ch_en))}</span>` : ''}${topicTags(card, { noSmall: !!(q.verse || q.noTopic), noBig: !!q.noTopic })}</div><div class="qkind">${esc(q.kind)}</div>`;
     const main = q.verse ? `${q.no ? `<div class="vno">${esc(q.vl)}</div>` : ''}<div class="verse${q.en ? ' en' : q.verse.some(v => v.t.length > 5) ? ' one' : ''}">${q.ctx ? `<span class="ctx">${esc(q.ctx)}</span>` : ''}${q.verse.map(v => `<span class="${v.gap ? 'gap' : v.hide ? 'hide' : ''}">${esc(v.t)}</span>`).join('')}</div>`
       : `<div class="qterm ${q.size || ''}">${esc(q.prompt)}</div>${q.sub ? `<div class="qsub${q.subzh ? ' zh' : ''}" lang="${q.subzh ? 'zh-Hant' : 'en'}">${esc(q.sub)}</div>` : ''}${q.also ? `<div class="qalso" lang="en">${T('也譯作 ', 'also ')}${esc(q.also)}</div>` : ''}`;
     body = recall ? `<section class="qcard">${head}${main}</section>
@@ -1417,7 +1550,7 @@ function studyView() {
       <div class="next"><button class="big" id="reveal">${T('想好了，看答案', 'Show answer')}</button></div>`
     : `<section class="qcard">${head}${main}</section>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''}" data-i="${i}">${esc(o)}</button>`).join('')}</div>
-      <button class="idk" id="idk">${card.type === 'song' ? T('想不起來，看答案', 'Can\'t recall — show answer') : T('不認識，看答案', 'Don\'t know — show answer')}</button>`;
+      <button class="idk" id="idk">${idkLabel(card, isNew)}</button>`;
   } else {
     const ok = choice === q.answer;
     body = `<div class="opts">${q.opts.map(o => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''} ${o === q.answer ? 'ok' : (o === choice ? 'bad' : '')}" disabled>${esc(o)}</button>`).join('')}</div>
@@ -1429,7 +1562,11 @@ function studyView() {
     <div class="prog"><i style="width:${pct}%"></i></div><span class="cnt">${sess.done}/${sess.total}</span><button class="langbtn" id="slang" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${body}`;
   app.querySelector('#quit').onclick = () => go('home');
   app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); studyView(); };
-  if (recall && !sess.answered) {
+  if (learn) {
+    const g = app.querySelector('#gotit'); g.onclick = learnedIt; g.focus({ preventScroll: true });
+    // 關掉學習卡模式：這張卡馬上改成直接考
+    const off = app.querySelector('#lcoff'); if (off) off.onclick = () => { setLearnCards(false); sess.cur.learn = false; studyView(); scrollTo(0, 0); };
+  } else if (recall && !sess.answered) {
     if (!revealed) { const r = app.querySelector('#reveal'); r.onclick = () => { sess.cur.revealed = true; studyView(); scrollTo(0, 0); }; r.focus({ preventScroll: true }); }
     else {
       const go2 = ok => { grade(ok); sess.queue.shift(); nextQ(); scrollTo(0, 0); };
@@ -1438,7 +1575,8 @@ function studyView() {
     }
   } else if (!sess.answered) {
     app.querySelectorAll('.opt').forEach(b => b.onclick = () => answer(q.opts[+b.dataset.i]));
-    app.querySelector('#idk').onclick = () => answer(null);
+    // 新卡（從沒答過）：按了出學習卡，不算答錯；已經在學的卡：照舊算沒答出來
+    app.querySelector('#idk').onclick = () => isNew ? showLearn() : answer(null);
   } else {
     const n = app.querySelector('#next'); n.onclick = () => { sess.queue.shift(); nextQ(); scrollTo(0, 0); }; n.focus({ preventScroll: true });
   }
@@ -1470,7 +1608,7 @@ const btq = c => c.bt ? `<blockquote class="btq" lang="en">${esc(c.bt).replace(/
 function detail(c, verdict) {
   const en = isEn(), quiz = !!verdict;
   const lx = f => quiz ? esc(c[f] || '') : linkTxt(c, f); // 詞典裡解釋中的名相可點；答題畫面不放連結，免得跳離題目
-  const head = verdict && verdict !== 'recall' ? `<div class="verdict ${verdict}">${verdict === 'ok' ? T('答對了', 'Correct') : T('再記一次', 'Review this one')}</div>` : '';
+  const head = verdict && verdict !== 'recall' && verdict !== 'learn' ? `<div class="verdict ${verdict}">${verdict === 'ok' ? T('答對了', 'Correct') : T('再記一次', 'Review this one')}</div>` : '';
   const cite = `<p class="cite" style="margin-left:0">${esc(en ? c.src_en : c.src)}</p>`;
   if (c.type === 'song') {
     const zh = `<div class="verse${c.lines.some(l => l.length > 5) ? ' one' : ''}${en ? ' sm' : ''}" style="margin:6px 0 10px">${c.lines.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
@@ -1648,7 +1786,7 @@ function dict(partial = false) {
   const bookSec = (b, cs) => {
     if (!cs.length) return '';
     const open = !!q || bookOpen.has(b.id), m = mcount(cs);
-    return `<div class="bsec${open ? ' open' : ''}"><button class="bhead" data-b="${b.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(T(b.name, b.name_en || b.name))}</b>${S.books.includes(b.id) ? `<em class="onbk">${T('在學', 'on')}</em>` : ''}<span>${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span></button>${open ? `<div class="bbody">${units(cs, b.id)}</div>` : ''}</div>`;
+    return `<div class="bsec${open ? ' open' : ''}"><button class="bhead" data-b="${b.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(T(b.name, b.name_en || b.name))}</b>${readFirst(b.lv)}${S.books.includes(b.id) ? `<em class="onbk">${T('在學', 'on')}</em>` : ''}<span>${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span></button>${open ? `<div class="bbody">${units(cs, b.id)}</div>` : ''}</div>`;
   };
   const single = DATA.decks.filter(d => inScope(d.id)).length === 1;
   const sec = d => {
@@ -1658,7 +1796,7 @@ function dict(partial = false) {
     const bks = BOOKS.filter(b => b.d === d.id), multi = bks.length > 1;
     const inner = multi ? bks.map(b => bookSec(b, cs.filter(c => bkOf(c) === b.id))).join('') : units(cs, d.id);
     return `<section class="dsec${open ? ' open' : ''}">${single ? '' : `<button class="dhead" data-d="${d.id}" aria-expanded="${open}">
-      <b>${esc(dname(d))}</b><span>${multi ? T(`${bks.length} 冊・`, `${bks.length} books · `) : ''}${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span><i aria-hidden="true">›</i></button>`}
+      <b>${esc(dname(d))}</b>${multi ? '' : readFirst(bks[0]?.lv)}<span>${multi ? T(`${bks.length} 冊・`, `${bks.length} books · `) : ''}${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span><i aria-hidden="true">›</i></button>`}
       ${open ? (single ? inner : `<div class="dbody">${inner}</div>`) : ''}</section>`;
   };
   // 看「全部」時加宗派小標題
@@ -1691,8 +1829,9 @@ function dict(partial = false) {
   // 開關後若標題已捲到畫面上方，捲回標題，免得收起後找不到位置
   const keep = sel => { const el = app.querySelector(sel); if (el && el.getBoundingClientRect().top < 0) scrollTo(0, scrollY + el.getBoundingClientRect().top - 8); };
   const flip = (set, k) => set.has(k) ? set.delete(k) : set.add(k);
-  app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const k = b.dataset.d; flip(dictOpen, k); dict(); keep(`[data-d="${k}"]`); });
-  app.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const k = b.dataset.b; flip(bookOpen, k); dict(); keep(`[data-b="${k}"]`); });
+  app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const k = b.dataset.d; flip(dictOpen, k); dict(); keep(`[data-d="${k}"]`);
+    const bks = BOOKS.filter(x => x.d === k); if (dictOpen.has(k) && bks.length === 1) hardHint(bks[0].lv); });
+  app.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const k = b.dataset.b; flip(bookOpen, k); dict(); keep(`[data-b="${k}"]`); if (bookOpen.has(k)) hardHint(bookById[k]?.lv); });
   app.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const k = b.dataset.u; flip(unitOpen, k); dict(); keep(`[data-u="${CSS.escape(k)}"]`); });
   app.querySelectorAll('[data-ua]').forEach(b => b.onclick = () => {
     const ks = uaMap[b.dataset.ua] || [], all = ks.every(k => unitOpen.has(k));
@@ -1759,7 +1898,7 @@ const bkName = id => { const b = bookById[id] || DATA.decks.find(d => d.id === i
 function startDrill(ids) {
   const round = shuffle(ids).slice(0, ROUND);
   if (!round.length) return;
-  sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), cur: null, answered: false };
+  sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), learned: new Set(), cur: null, answered: false };
   view = 'study'; location.hash = 'study'; nextQ(); scrollTo(0, 0);
 }
 function wrong() {
