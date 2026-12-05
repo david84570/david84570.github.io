@@ -884,7 +884,8 @@ function home() {
       ${PROFILE.mail ? `<button class="hmail${PROFILE.mail() ? ' dot' : ''}" id="gomail" aria-label="${T('信箱', 'Mailbox')}${PROFILE.mail() ? T('（有新信）', ' (new)') : ''}">${ICON.mail}</button>` : ''}
       <button class="hlang" id="hlang" aria-label="切換語言 Switch language">${T('EN', '中文')}</button>
     </header>
-    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}">${esc(sceneName())}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}</div>
+    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}">${esc(sceneName())}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}</div>
+    ${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}
     <div class="hacts">
       <button class="glass" id="learn" ${p.fresh.length || goalHit ? '' : 'disabled'}><span>${goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${goalHit ? '+' + ROUND : p.fresh.length}</b></button>
       <button class="glass" id="review" ${p.due.length ? '' : 'disabled'}><span>${T('複習', 'Review')}</span><b>${p.due.length}</b></button>

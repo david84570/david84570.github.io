@@ -1,5 +1,5 @@
 // 名相刷題離線快取。頁面：先走網路（拿新版），4 秒沒回應或離線就用快取；其他檔案：快取優先。
-const CACHE = 'mingxiang-b6f61445d3d1';
+const CACHE = 'mingxiang-e9c064341449';
 const ASSETS = ['./', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 const TIMEOUT_MS = 4000;
 
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       try {
-        const res = await withTimeout(fetch(req), TIMEOUT_MS);
+        const res = await withTimeout(fetch(req, { cache: 'no-cache' }), TIMEOUT_MS);
         if (res.ok) await cache.put('./', res.clone());
         return res;
       } catch (err) {
