@@ -470,6 +470,7 @@ function merge(remote) {
     if ((remote.updated || 0) > (S.updated || 0)) for (const k of ['scene', 'frame', 'sound']) if (r[k] != null) l[k] = r[k];
   }
   if (remote.goal && (!S.goal || remote.goal.n > S.goal.n)) S.goal = remote.goal;
+  if (remote.hall && (!S.hall || (remote.hall.days || 0) > (S.hall.days || 0))) S.hall = remote.hall;
   if ((remote.updated || 0) > (S.updated || 0)) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
 }
 function save() {
@@ -714,6 +715,7 @@ const ICON = {
   redo: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>',
   mail: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 7 8.5-7"/></svg>',
   shop: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3c2.5 3 2.6 6.4 0 9.6C9.4 9.4 9.5 6 12 3zM4.5 9.5c3.6.3 6 2.5 7.5 6-4.4.4-7.3-1.8-7.5-6zM19.5 9.5c-3.6.3-6 2.5-7.5 6 4.4.4 7.3-1.8 7.5-6zM5 19h14"/></svg>',
+  hall: '<svg class="i" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v10h14V10M3 20h18M10 20v-5a2 2 0 0 1 4 0v5"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
 };
 // 沒有排行榜（Claude 版、下載版）時的頭像：米色底上一朵蓮花
@@ -727,7 +729,7 @@ function home() {
   if (!S.onboarded) return welcome();
   const p = plan(); const sk = streak();
   const goalHit = !p.fresh.length && p.more > 0; // 今天的目標達成，但還有新卡可學：鼓勵，不鎖按鈕
-  const dock = [['books', T('我的書', 'My books')], ['dict', T('詞典', 'Dictionary')], ['stats', T('進度', 'Progress')]].concat(PROFILE.board ? [['board', T('排行', 'Board')]] : []);
+  const dock = [['hall', T('萬佛殿', 'Hall')], ['books', T('我的書', 'My books')], ['dict', T('詞典', 'Dictionary')], ['stats', T('進度', 'Progress')]].concat(PROFILE.board ? [['board', T('排行', 'Board')]] : []);
   app.innerHTML = `<section class="hero" aria-label="${T('首頁', 'Home')}">${sceneSvg()}<div class="hin">
     <header class="htop">
       <button class="hme" id="gome" aria-label="${T('個人檔案', 'Profile')}">${avatarHtml(40)}</button>
@@ -788,7 +790,7 @@ function me() {
   const tiles = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學名相', 'Terms learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('分數（答對次數）', 'Points (right answers)')]];
   const rows = [['shop', ICON.shop, T(`福報商店・${meritBal()} 點`, `Merit shop · ${meritBal()} points`)]].concat(PROFILE.mail ? [['mail', ICON.mail, T('信箱・信件與收到的隨喜', 'Mailbox · letters and rejoicings')]] : []).concat([['books', ICON.books, T('我的書・書架與每天目標', 'My books · shelves and daily goal')], ['stats', ICON.stats, T('學習進度・備份與搬移', 'Progress · back up or move')]])
     .concat(PROFILE.board ? [['board', ICON.board, T('排行榜・設定名字', 'Leaderboard · set your name')], ['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · where each comes from, what each vowed')]] : [])
-    .concat([['tour', ICON.tour, T('新手導覽・再看一次首頁怎麼用', 'Tour · how the home screen works')], ['lang', ICON.lang, T('English', '中文')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]]);
+    .concat([['hall', ICON.hall, T('萬佛殿・禮佛、看大家供的燈', 'Hall · bow and see everyone’s lamps')], ['tour', ICON.tour, T('新手導覽・再看一次首頁怎麼用', 'Tour · how the home screen works')], ['lang', ICON.lang, T('English', '中文')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]]);
   app.innerHTML = `<section class="mehead">${avatarHtml(88)}
     <h1>${esc(name || T('修學者', 'Practitioner'))}</h1>
     ${PROFILE.title ? (PROFILE.board ? `<button class="metitle melink" data-row="ranks">${esc(PROFILE.title())}<span>${T('升級表 ›', 'Ranks ›')}</span></button>` : `<p class="metitle">${esc(PROFILE.title())}</p>`) : ''}
@@ -907,6 +909,8 @@ function tourSteps() {
       '連續幾天有練習。每天背一點，比一次背很多更記得住。', 'How many days in a row you have practised. A little every day sticks better than a lot at once.'],
     ['#gomail', '信箱', 'Mailbox',
       '管理者寫給大家的信，和別人在排行榜上送你的隨喜祝福，都在這裡。有新信時會亮紅點。', 'Letters to everyone, and the wishes others send when they rejoice in you on the leaderboard. A red dot means something new.'],
+    ['[data-go=hall]', '萬佛殿', 'The Hall',
+      '依萬佛聖城萬佛寶殿意境繪製的佛殿。點黃色拜墊走過去，禮佛三拜；殿前的燈是大家在福報商店供的燈。每天第一次禮佛得 1 點福報。', 'A hall inspired by the Jeweled Hall at the City of Ten Thousand Buddhas. Tap a yellow cushion to walk there and bow three times; the lamps before the altar are the ones people offer in the Merit Shop. Your first bows each day earn 1 merit point.'],
     ['[data-go=books]', '我的書', 'My books',
       '書架上有基礎佛法、楞嚴經、大悲咒、唯識、中觀等書，每本標了難度（入門到進階）。在這裡開關要背哪幾本，也可以改每天目標。',
       'Shelves of books on basic Buddhism, the Śūraṅgama, the Great Compassion Mantra, Yogācāra, Madhyamaka and more, each marked with a difficulty. Switch books on or off and set your daily goal here.'],
@@ -1570,7 +1574,8 @@ function syncTabs() {
   document.getElementById('tb-board').textContent = T('排行', 'Board');
   document.getElementById('tb-books').textContent = T('我的書', 'My books');
   if (view !== 'home' && typeof tourEnd === 'function') tourEnd();
-  tabbar.classList.toggle('hide', view === 'study' || view === 'home');
+  tabbar.classList.toggle('hide', view === 'study' || view === 'home' || view === 'hall');
+  document.body.classList.toggle('onhall', view === 'hall');
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
 }
@@ -1605,7 +1610,7 @@ const SHOP_DEF = { gift: 0, scene: 'desert', frame: '', sound: '', lamp: 0, spen
 // 同一個物件一直用下去（只補缺的欄位），免得各處拿到不同的副本
 function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; return s; }
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
-const meritEarned = () => (shopS().gift || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0);
+const meritEarned = () => (shopS().gift || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + ((S.hall && S.hall.days) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
 const owns = (cls, key) => key === '' || (cls === 'sc' && key === 'desert') || shopS().own.includes(cls + ':' + key);
 function meritSpend(n) { const s = shopS(); if (meritBal() < n) return false; s.spent += n; save(); return true; }
@@ -1685,6 +1690,7 @@ function shop() {
     <details class="srule"><summary>${T('怎麼得到福報', 'How to earn merit')}</summary><ul>
       <li>${T('完成每天目標', 'Reach your daily goal')}<b>+${MERIT_GOAL}</b></li>
       <li>${T('拿到徽章：銅・銀・金', 'Earn a badge: bronze, silver, gold')}<b>+3・+5・+10</b></li>
+      <li>${T('每天到萬佛殿禮佛三拜（一天一次）', 'Bow three times in the Hall (once a day)')}<b>+1</b></li>
       ${lb ? `<li>${T('在排行榜隨喜別人（同一位一天一次，一天最多 20 次）', 'Rejoice in someone on the board (once a day each, up to 20 a day)')}<b>+1</b></li><li>${T('被別人隨喜', 'Someone rejoices in you')}<b>+1</b></li>` : ''}
     </ul></details>
     <p class="smsg" role="status">${esc(shopMsg)}</p>
@@ -1791,6 +1797,184 @@ shopS();
 .sgift{margin:26px 0 8px;font-size:13px;color:var(--muted)}.sgift summary{cursor:pointer;padding:6px 0}
 .sgift form{display:flex;gap:8px;margin-top:6px}.sgift input{flex:1;min-width:0;font:16px/1.4 var(--sans);padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.sgift .sbtn{width:auto;padding:0 18px}
 .sdbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}`;
+  document.head.append(css);
+}
+
+/* ---------- 萬佛殿：依萬佛聖城萬佛寶殿意境繪製（自繪 SVG，非官方）。走到拜墊前禮佛三拜；殿前的燈是排行榜上正在供燈的人 ----------
+   只有恭敬的動作：走路、禮佛、看燈。一天第一次禮佛三拜得 1 點福報（S.hall）。build 插在 merit.js 後面。 */
+const HALL_FLOOR = { top: 480, bot: 860, l0: 60, l1: -120 };   // 地板梯形：後緣 y480 寬 60–340，前緣 y860 寬 -120–520
+const HALL_ROWS = [540, 598, 660];
+const HALL_WALK_MAX = 724; // 再往下會被下方按鈕擋住
+const HALL_LAMP_SLOTS = 24;
+const hallS = () => (S.hall = Object.assign({ day: 0, bows: 0, days: 0, total: 0 }, S.hall));
+const hallScale = y => .7 + (y - HALL_FLOOR.top) / (HALL_FLOOR.bot - HALL_FLOOR.top) * .9;
+const hallLeft = y => HALL_FLOOR.l0 + (y - HALL_FLOOR.top) / (HALL_FLOOR.bot - HALL_FLOOR.top) * (HALL_FLOOR.l1 - HALL_FLOOR.l0);
+// 拜墊：每排四個，排在紅地毯中間那一段
+const HALL_CUSH = HALL_ROWS.flatMap((y, r) => { const l = hallLeft(y), w = 400 - 2 * l; return [0, 1, 2, 3].map(k => ({ id: r * 4 + k, x: l + w * (.27 + k * .153), y })); });
+let hallPos = { x: 200, y: 720 }, hallAt = null, hallBusy = false, hallLamps = null;
+
+function hallScene() {
+  const arms = Array.from({ length: 44 }, (_, k) => { const a = (k / 44) * Math.PI * 2 - Math.PI / 2; if (Math.sin(a) > .55) return ''; const r1 = 64 + (k % 3) * 6, x = 200 + Math.cos(a) * r1, y = 334 + Math.sin(a) * r1;
+    return `<path d="M${(200 + Math.cos(a) * 20).toFixed(1)} ${(334 + Math.sin(a) * 20).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2"/>`; }).join('');
+  const petals = Array.from({ length: 9 }, (_, k) => `<ellipse cx="${174 + k * 6.5}" cy="414" rx="5" ry="9" transform="rotate(${(k - 4) * 9} ${174 + k * 6.5} 422)"/>`).join('');
+  const cush = HALL_CUSH.map(c => { const s = hallScale(c.y); return `<g data-cu="${c.id}" class="hcu"><ellipse cx="${c.x.toFixed(1)}" cy="${(c.y + 2 * s).toFixed(1)}" rx="${(17 * s).toFixed(1)}" ry="${(6.4 * s).toFixed(1)}" fill="#7a5a12"/><ellipse cx="${c.x.toFixed(1)}" cy="${c.y}" rx="${(16 * s).toFixed(1)}" ry="${(6 * s).toFixed(1)}" fill="#e0b84a"/><ellipse cx="${c.x.toFixed(1)}" cy="${c.y}" rx="${(26 * s).toFixed(1)}" ry="${(14 * s).toFixed(1)}" fill="transparent"/></g>`; }).join('');
+  const banner = (x, cols) => `<g transform="translate(${x} 64)">${cols.map((c, i) => `<rect x="0" y="${i * 38}" width="20" height="38" fill="${c}"/>`).join('')}<path d="M0 ${cols.length * 38}h20l-4 10-6-6-6 6z" fill="${cols[cols.length - 1]}"/><rect x="-3" y="-6" width="26" height="6" rx="2" fill="#d9a93a"/></g>`;
+  const fl = HALL_FLOOR, cl = hallLeft(fl.bot);
+  return `<svg class="scene hscene-svg" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${T('萬佛殿', 'Hall of Ten Thousand Buddhas')}">
+  <defs><pattern id="hniche" width="13" height="17" patternUnits="userSpaceOnUse"><rect width="13" height="17" fill="#2a120c"/><path d="M2 16V6a4.5 4.5 0 0 1 9 0v10z" fill="#43200f"/><circle cx="6.5" cy="7.4" r="1.6" fill="#c9963c" opacity=".85"/><path d="M4 14q2.5-5 5 0z" fill="#c9963c" opacity=".8"/></pattern>
+    <radialGradient id="hglow" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="hfloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1410"/><stop offset="1" stop-color="#8a2219"/></linearGradient></defs>
+  <rect x="-500" y="-300" width="1400" height="360" fill="#1a0a06"/>
+  <rect x="-500" y="60" width="1400" height="${fl.top - 60}" fill="url(#hniche)"/>
+  <path d="M120 470V190Q200 118 280 190V470Z" fill="#3a140c"/>
+  <ellipse cx="200" cy="330" rx="120" ry="150" fill="url(#hglow)"/>
+  <circle cx="200" cy="334" r="78" fill="none" stroke="#d9a93a" stroke-opacity=".35" stroke-width="1.2"/>
+  <g stroke="#d9a93a" stroke-width="1.5" fill="#e8c071">${arms}</g>
+  <circle cx="200" cy="290" r="15" fill="none" stroke="#f2cf6a" stroke-width="1.6" opacity=".8"/>
+  <path d="M185 302Q200 296 215 302L227 402Q200 412 173 402Z" fill="#c9963c"/>
+  <circle cx="200" cy="290" r="9.5" fill="#e8c071"/><path d="M191 284l3-7 3 4 3-6 3 6 3-4 3 7z" fill="#d9a93a"/>
+  <ellipse cx="200" cy="326" rx="3" ry="6" fill="#e8c071"/>
+  <g fill="#e2a0a8" stroke="#a8566a" stroke-width=".6">${petals}</g>
+  <rect x="168" y="424" width="64" height="14" rx="2" fill="#7a3a16"/><rect x="164" y="436" width="72" height="6" fill="#d9a93a"/>
+  ${banner(74, ['#b23a2a', '#d9a93a', '#2e5a8a', '#b23a2a', '#d9a93a'])}${banner(306, ['#b23a2a', '#d9a93a', '#2e5a8a', '#b23a2a', '#d9a93a'])}
+  <path d="M${fl.l0} ${fl.top}H${400 - fl.l0}L${400 - cl} ${fl.bot + 300}H${cl}Z" fill="#3a1a10"/>
+  <path d="M${fl.l0 + 26} ${fl.top}H${400 - fl.l0 - 26}L${400 - cl - 70} ${fl.bot + 300}H${cl + 70}Z" fill="url(#hfloor)" class="hfloor"/>
+  <path d="M${fl.l0 + 26} ${fl.top}L${cl + 70} ${fl.bot + 300}M${400 - fl.l0 - 26} ${fl.top}L${400 - cl - 70} ${fl.bot + 300}" stroke="#d9a93a" stroke-width="2"/>
+  <rect x="96" y="452" width="208" height="8" rx="2" fill="#6a3014"/><rect x="104" y="460" width="192" height="26" fill="#4a200c"/><rect x="96" y="484" width="208" height="5" rx="2" fill="#d9a93a"/>
+  <g id="hlamps" data-lamp="1"></g>
+  <g>${cush}</g>
+  <g id="hme" class="hme-g"></g>
+  <g fill="#7a1c14"><rect x="-500" y="60" width="532" height="900"/><rect x="368" y="60" width="532" height="900"/></g>
+  <g fill="#d9a93a"><rect x="14" y="60" width="22" height="10"/><rect x="364" y="60" width="22" height="10"/></g>
+  <rect x="-500" y="54" width="1400" height="8" fill="#d9a93a" opacity=".8"/>
+</svg>`;
+}
+// 殿前供燈台：兩排各 12 盞，點亮的是正在供燈的人
+function hallLampsSvg(list) {
+  const n = Math.min(list.length, HALL_LAMP_SLOTS);
+  return Array.from({ length: HALL_LAMP_SLOTS }, (_, i) => {
+    const row = i < 12 ? 0 : 1, x = 115 + (i % 12) * 15.5, y = row ? 482 : 468, lit = i < n;
+    return `<g transform="translate(${x} ${y})">${lit ? `<ellipse class="hflame" cx="0" cy="-8" rx="5" ry="7" fill="#ffcf6a" opacity=".35"/><path class="hflame" d="M0-13C2.2-9.6 2.2-7.6 0-5.6-2.2-7.6-2.2-9.6 0-13Z" fill="#ffd56a"/>` : ''}<path d="M-4-5h8l-1.2 3h-5.6z" fill="${lit ? '#d9a93a' : '#6a4a20'}"/><rect x="-1" y="-2" width="2" height="3" fill="${lit ? '#b8862c' : '#5a3a18'}"/></g>`;
+  }).join('') + (list.length > HALL_LAMP_SLOTS ? `<text x="300" y="478" font-size="9" fill="#f2cf6a">+${list.length - HALL_LAMP_SLOTS}</text>` : '');
+}
+// 自己的角色：頭像當頭，身穿海青；perspective 依 y 縮放
+function hallMeSvg() {
+  const head = PROFILE.avatarSvg ? PROFILE.avatarSvg(24) : LOTUS.replaceAll('SZ', 24);
+  const fr = FRAME_ART[shopS().frame];
+  return `<g class="hbody"><ellipse cx="0" cy="0" rx="11" ry="3.2" fill="#000" opacity=".3"/><path d="M-10 0Q-11-18 0-21Q11-18 10 0Z" fill="#3b2a24"/><path d="M-3-20 0-13 3-20" stroke="#e8dcc8" stroke-width="1.2" fill="none"/>
+    <g transform="translate(-12 -45)">${head.replace('<svg ', '<svg x="0" y="0" ')}${fr ? `<svg x="-4" y="-4" width="32" height="32" viewBox="-8 -8 64 64" overflow="visible">${fr}</svg>` : ''}</g></g>`;
+}
+function hallPlace(dur = 0) {
+  const g = app.querySelector('#hme'); if (!g) return;
+  g.style.transition = dur ? `transform ${dur}s linear` : 'none';
+  g.style.transform = `translate(${hallPos.x}px, ${hallPos.y}px) scale(${hallScale(hallPos.y)})`;
+}
+function hallWalk(x, y, then) {
+  if (hallBusy) return;
+  y = Math.min(Math.max(y, HALL_FLOOR.top + 30), HALL_WALK_MAX);
+  const l = hallLeft(y) + 34; x = Math.min(Math.max(x, l), 400 - l);
+  const d = Math.hypot(x - hallPos.x, y - hallPos.y), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dur = reduce ? 0 : Math.min(2.4, d / 110);
+  hallPos = { x, y }; hallPlace(dur);
+  app.querySelector('#hme').classList.toggle('walk', dur > 0);
+  clearTimeout(hallWalk.t); hallWalk.t = setTimeout(() => { app.querySelector('#hme')?.classList.remove('walk'); then && then(); }, dur * 1000 + 30);
+}
+function hallStatus() {
+  const h = hallS(), btn = app.querySelector('#hbow'), msg = app.querySelector('#hmsg');
+  if (!btn) return;
+  btn.disabled = hallAt == null || hallBusy;
+  msg.textContent = hallBusy ? T('禮佛中…', 'Bowing…') : hallAt != null ? T('在拜墊前了，可以禮佛。', 'You are at a cushion. You may bow.') : T('點地上的黃色拜墊，走過去禮佛。', 'Tap a yellow cushion to walk to it and bow.');
+  app.querySelector('#hcount').textContent = T(`今天 ${h.day === today() ? h.bows : 0} 拜`, `${h.day === today() ? h.bows : 0} bows today`);
+}
+function hallBow() {
+  if (hallAt == null || hallBusy) return;
+  hallBusy = true; hallStatus();
+  const g = app.querySelector('#hme'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  g.classList.add('bow');
+  setTimeout(() => {
+    g.classList.remove('bow'); hallBusy = false;
+    const h = hallS(), t = today(), first = h.day !== t;
+    if (first) { h.day = t; h.bows = 0; h.days++; }
+    h.bows += 3; h.total += 3; save();
+    meritToast(first ? T('禮佛三拜・福報 +1', 'Three bows · merit +1') : T('禮佛三拜', 'Three bows'));
+    app.querySelector('#hded').hidden = false;
+    hallStatus();
+  }, reduce ? 300 : 4800);
+}
+function hall() {
+  hallAt = null; hallBusy = false; hallLamps = null; hallPos = { x: 200, y: 720 };
+  app.innerHTML = `<section class="hall" aria-label="${T('萬佛殿', 'Hall of Ten Thousand Buddhas')}">${hallScene()}
+    <header class="hall-top"><button class="hall-back" id="hback" aria-label="${T('回首頁', 'Home')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span></header>
+    <div class="hall-bot"><p class="hall-ded" id="hded" hidden>${T('願以此功德，普及於一切，我等與眾生，皆共成佛道。', 'May this merit reach every being, and may we and all beings together realize the Buddha way.')}<cite>${T('《法華經・化城喻品》', 'Lotus Sūtra, ch. 7')}</cite></p>
+      <p class="hall-msg" id="hmsg" role="status"></p><div class="hall-acts"><button class="glass" id="hlampbtn"><span>${T('殿前的燈', 'Lamps')}</span><b id="hlampn">…</b></button><button class="glass" id="hbow" disabled><span>${T('禮佛', 'Bow')}</span><b>${T('三拜', '×3')}</b></button></div></div></section>`;
+  const svg = app.querySelector('.hall svg'), me = app.querySelector('#hme');
+  me.innerHTML = hallMeSvg(); hallPlace();
+  svg.addEventListener('click', e => {
+    if (hallBusy) return;
+    const cu = e.target.closest('[data-cu]');
+    if (cu) { const c = HALL_CUSH[+cu.dataset.cu]; hallAt = null; hallStatus(); return hallWalk(c.x, c.y + 1, () => { hallAt = c.id; hallStatus(); }); }
+    if (e.target.closest('[data-lamp]')) return hallLampSheet();
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    if (p.y < HALL_FLOOR.top) return;
+    hallAt = null; hallWalk(p.x, p.y); hallStatus();
+  });
+  app.querySelector('#hback').onclick = () => go('home');
+  app.querySelector('#hbow').onclick = hallBow;
+  app.querySelector('#hlampbtn').onclick = hallLampSheet;
+  hallStatus(); hallLoadLamps();
+}
+async function hallLoadLamps() {
+  const own = shopS().lamp >= today();
+  let list = hallLamps;
+  if (!list) { list = PROFILE.lamps ? await PROFILE.lamps().catch(() => []) : []; hallLamps = list; }
+  if (own && !list.some(l => l.me)) list = [{ n: (S.lb && S.lb.name) || T('我', 'Me'), me: true }].concat(list);
+  if (view !== 'hall') return;
+  app.querySelector('#hlamps').innerHTML = hallLampsSvg(list);
+  app.querySelector('#hlampn').textContent = list.length;
+  hallLampSheet.list = list;
+}
+function hallLampSheet() {
+  const list = hallLampSheet.list || [];
+  const dlg = document.createElement('dialog'); dlg.className = 'lbdlg';
+  dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button><div class="lbph">${lampSvg(40)}<h2>${T('殿前的燈', 'Lamps before the Buddha')}</h2>
+    <p>${list.length ? T(`現在有 ${list.length} 盞燈亮著。`, `${list.length} lamp${list.length > 1 ? 's are' : ' is'} lit now.`) : T('現在還沒有人供燈。', 'No lamps are lit yet.')}</p></div>
+    ${list.length ? `<ul class="hlist">${list.map(l => `<li>${lampSvg(16)}<span>${esc(l.n)}${l.me ? T('（我）', ' (me)') : ''}</span></li>`).join('')}</ul>` : ''}
+    <p class="lbsoon">${PROFILE.board ? T('在福報商店供燈（10 點），燈會亮 7 天。上傳成績後，大家在殿裡都看得到你的燈。', 'Offer a lamp in the Merit Shop (10 points); it stays lit for 7 days and everyone sees it here after your next score upload.') : T('供燈在網頁版的福報商店；這個版本沒有排行榜，只看得到自己的燈。', 'Lamps are offered in the web version’s Merit Shop; this version has no leaderboard, so only your own lamp shows.')}</p>
+    ${PROFILE.board ? `<button class="lbjoybig" id="hgoshop">${T('到福報商店', 'Go to the Merit Shop')}</button>` : ''}`;
+  document.body.append(dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.querySelector('.lbx').onclick = close;
+  dlg.querySelector('#hgoshop')?.addEventListener('click', () => { close(); go('shop'); });
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dlg.showModal();
+}
+
+VIEWS.hall = hall;
+SUBVIEWS.push('hall');
+{
+  const css = document.createElement('style');
+  css.textContent = `body.onhall{padding-bottom:0;overflow:hidden;background:#1a0a06}
+.hall{position:fixed;inset:0;z-index:5;color:#fff;overflow:hidden;background:#1a0a06}
+.hall .scene{cursor:pointer}.hcu{cursor:pointer}.hcu:hover ellipse:nth-child(2){fill:#f0cc62}
+.hme-g{pointer-events:none}.hme-g .hbody{transform-box:fill-box;transform-origin:50% 100%}
+.hme-g.walk .hbody{animation:hwalk .5s ease-in-out infinite alternate}@keyframes hwalk{to{transform:translateY(-1.6px)}}
+.hme-g.bow .hbody{animation:hbow 1.6s ease-in-out 3}@keyframes hbow{0%,100%{transform:none}40%,62%{transform:translateY(6px) scaleY(.62)}}
+.hflame{animation:hflick 1.8s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}@keyframes hflick{to{transform:scale(.9,1.08);opacity:.85}}
+@media (prefers-reduced-motion:reduce){.hall *{animation:none!important;transition:none!important}}
+.hall-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(#1a0a06e6,#1a0a0600);pointer-events:none}
+.hall-top>*{pointer-events:auto}.hall-top div{flex:1;min-width:0}.hall-top h1{margin:0;font:600 20px/1.25 var(--serif);letter-spacing:.08em;color:#fff}
+.hall-top small{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hall-count{font-size:12.5px;opacity:.85;white-space:nowrap}
+.hall-back{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center}
+.hall-back:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
+.hall-bot{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);pointer-events:none}
+.hall-bot>*{pointer-events:auto}.hall-msg{margin:0 0 8px;text-align:center;font-size:13px;text-shadow:0 1px 4px #000}
+.hall-ded{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:rgba(26,10,6,.72);text-align:center;font:14px/1.6 var(--serif);color:#f6e2b0}
+.hall-ded cite{display:block;font:normal 11px/1.4 var(--sans);opacity:.7}
+.hall-acts{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.hlist{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.hlist li{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}`;
   document.head.append(css);
 }
 
@@ -2204,7 +2388,7 @@ function ranks() {
 
 if (LB_URL) {
   document.getElementById('tb-board-btn').hidden = false;
-  Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), mail: mailUnread, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
+  Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), avatarSvg: size => lbAvatar(lbLevel(lbPoints()), size), lamps: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp).map(r => ({ n: r.n, me: r.me })); }, mail: mailUnread, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
   VIEWS.board = () => { lbData = null; lbMsg = ''; board(); };
   SUBVIEWS.push('board');
   VIEWS.ranks = ranks;
