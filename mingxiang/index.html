@@ -240,6 +240,7 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .dtools button:hover,.dtools button:focus-visible,.utools button:hover,.utools button:focus-visible{border-color:var(--accent);color:var(--accent)}
 .utools{display:flex;justify-content:flex-end;margin:2px 0 4px}
 .bsec{border-top:1px solid var(--line)}
+.onbk{font-style:normal;font-size:11px;color:var(--accent);border:1px solid var(--accent-soft);border-radius:99px;padding:1px 7px;white-space:nowrap}
 .bsec:first-child{border-top:0}
 .bhead{width:100%;display:flex;align-items:center;gap:9px;border:0;background:none;text-align:start;padding:10px 2px 10px 6px;min-height:48px;color:var(--ink)}
 .bhead b{flex:1;font:600 15.5px/1.35 var(--serif)}
@@ -1573,7 +1574,13 @@ function xrGo(id, back) {
   const el = app.querySelector(`[data-e="${id}"]`);
   if (el) scrollTo(0, scrollY + el.getBoundingClientRect().top - 60); // 留出黏在上方的單元標題
 }
+// 預設：每次開 app 第一次進詞典時，打開在學的書（題庫和冊打開、單元收著）
+let dictInit = false;
+function openStudying() {
+  S.books.forEach(id => { const b = bookById[id]; if (!b) return; dictOpen.add(b.d); if (multiBk(b.d)) bookOpen.add(id); });
+}
 function dict(partial = false) {
+  if (!dictInit) { dictInit = true; if (!dictOpen.size && !bookOpen.size) openStudying(); }
   // 搜尋不分大小寫、不計梵文附加符號（alaya 也找得到 ālaya）
   const norm = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const q = norm(dictQ.trim());
@@ -1604,7 +1611,7 @@ function dict(partial = false) {
   const bookSec = (b, cs) => {
     if (!cs.length) return '';
     const open = !!q || bookOpen.has(b.id), m = mcount(cs);
-    return `<div class="bsec${open ? ' open' : ''}"><button class="bhead" data-b="${b.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(T(b.name, b.name_en || b.name))}</b><span>${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span></button>${open ? `<div class="bbody">${units(cs, b.id)}</div>` : ''}</div>`;
+    return `<div class="bsec${open ? ' open' : ''}"><button class="bhead" data-b="${b.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(T(b.name, b.name_en || b.name))}</b>${S.books.includes(b.id) ? `<em class="onbk">${T('在學', 'on')}</em>` : ''}<span>${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span></button>${open ? `<div class="bbody">${units(cs, b.id)}</div>` : ''}</div>`;
   };
   const single = DATA.decks.filter(d => inScope(d.id)).length === 1;
   const sec = d => {
@@ -1627,7 +1634,7 @@ function dict(partial = false) {
   const chip = (id, n, cls = '') => `<button class="${cls}${dictDeck === id ? ' on' : ''}" data-f="${id}">${esc(n)}</button>`;
   const body = `<div class="cats"><div class="filters">${chip('all', T('全部', 'All'))}${cats.map(c => chip('cat:' + c[0], T(c[1], c[2]))).join('')}</div>
     ${cats.map(c => dictDeck === 'cat:' + c[0] || c[3].includes(dictDeck) ? `<div class="filters sub">${c[3].map(id => chip(id, dname(DATA.decks.find(x => x.id === id)))).join('')}</div>` : '').join('')}</div>
-    ${secs && !q ? `<div class="dtools"><button id="dToc">${T('☰ 看目錄', '☰ Show outline')}</button><button id="dShut">${T('⊖ 全部收起', '⊖ Collapse all')}</button></div>` : ''}
+    ${secs && !q ? `<div class="dtools"><button id="dMine">${T('★ 在學的書', '★ My books')}</button><button id="dToc">${T('☰ 目錄', '☰ Outline')}</button><button id="dShut">${T('⊖ 全部收起', '⊖ Collapse')}</button></div>` : ''}
     <div id="list">${secs || `<p class="empty">${T('找不到符合的名相', 'No matching terms')}</p>`}</div>`;
   // 打字時只換下方結果、不重建搜尋框，注音／拼音選字才不會被打斷
   const dbody = app.querySelector('#dbody');
@@ -1656,6 +1663,8 @@ function dict(partial = false) {
   app.querySelector('#dToc')?.addEventListener('click', () => {
     scoped.forEach(d => { multiBk(d.id) ? dictOpen.add(d.id) : dictOpen.delete(d.id); BOOKS.filter(b => b.d === d.id).forEach(b => bookOpen.delete(b.id)); }); // 只打開多冊的題庫看冊目，其餘一行一部
     unitOpen.clear(); openEntry = null; dict(); });
+  app.querySelector('#dMine')?.addEventListener('click', () => {
+    dictOpen.clear(); bookOpen.clear(); unitOpen.clear(); openEntry = null; openStudying(); dict(); });
   app.querySelector('#dShut')?.addEventListener('click', () => {
     scoped.forEach(d => { dictOpen.delete(d.id); BOOKS.filter(b => b.d === d.id).forEach(b => bookOpen.delete(b.id)); });
     unitOpen.clear(); openEntry = null; dict(); });
