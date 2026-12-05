@@ -278,7 +278,11 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .rfirst{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font:500 11px/1.6 var(--sans);color:var(--ink-2);border:1px dashed currentColor;white-space:nowrap;vertical-align:2px}
 .bhead .rfirst,.dhead .rfirst{margin-right:6px}
 .fnote{display:block;margin-top:4px;font-size:12px;line-height:1.6;color:var(--accent)}.fnote .rfirst{margin-left:0}.fnote:has(.rfirst) .rfirst:not(:first-child){margin-left:6px}
-.hyao{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:4px 12px 4px 4px;border-radius:99px;border:1px solid rgba(255,230,160,.6);background:rgba(40,24,10,.45);color:#fff3c8;font:600 13px/1 var(--sans);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:hyao 2.6s ease-in-out infinite}
+.hgw{position:absolute;z-index:3;right:14px;display:flex;align-items:center;gap:8px}
+.hchant{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,230,160,.6);background:rgba(40,24,10,.45);color:#fff3c8;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hchant[aria-pressed="true"]{background:rgba(226,179,74,.85);color:#2a1606;border-color:#f2d27a}.hchant:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}.hchant:active{transform:scale(.94)}
+.yaon{font-size:13px;color:var(--accent);margin-top:-6px!important}
+.hyao{display:flex;align-items:center;gap:4px;padding:4px 12px 4px 4px;border-radius:99px;border:1px solid rgba(255,230,160,.6);background:rgba(40,24,10,.45);color:#fff3c8;font:600 13px/1 var(--sans);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:hyao 2.6s ease-in-out infinite}
 .hyao:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}.hyao:active{transform:scale(.95)}
 @keyframes hyao{50%{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.hyao{animation:none}}
@@ -395,10 +399,14 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .scene .bob{animation:bob .7s ease-in-out infinite alternate}
 .scene .drop{animation:drop 3.2s ease-in infinite;opacity:0}
 @keyframes drop{0%{transform:translateY(0);opacity:0}12%{opacity:1}100%{transform:translateY(170px);opacity:0}}
-.scene .rlm{opacity:0;animation:rlm 42s linear infinite}
-@keyframes rlm{0%,19%,100%{opacity:0}2.4%,16.7%{opacity:1}}
+.scene .sbird{animation:sbird 7s ease-in-out infinite}.scene .sfly{animation:sfly 6s ease-in-out infinite;transform-box:fill-box}@keyframes sbird{50%{translate:6px -4px}}@keyframes sfly{50%{translate:0 -5px}}@media (prefers-reduced-motion:reduce){.scene .sbird,.scene .sfly{animation:none}}
+.scene .rlm{opacity:0;transition:opacity .8s}.scene .rlm.on{opacity:1}
+.scene .rlm .bf{transition:opacity 1s,transform 1s}.scene .rlm.done .bf{opacity:0;transform:translateY(8px)}
+.scene .rlm .af,.scene .rlm .c2{opacity:0;transition:opacity 1.2s .4s}.scene .rlm.done .af,.scene .rlm.done .c2{opacity:1}
+.scene .rlm .fx{opacity:0;transform-box:fill-box;transform-origin:center}.scene .rlm.done .fx{animation:sixfx 1.3s ease-out}
+@keyframes sixfx{0%{opacity:.95;transform:scale(.15)}100%{opacity:0;transform:scale(2.6)}}
 @keyframes bob{to{transform:translateY(-.7px)}}
-@media (prefers-reduced-motion:reduce){.scene *{animation:none!important}.scene .rlm0{opacity:1}.scene .trek{transform:translateX(100px)}}
+@media (prefers-reduced-motion:reduce){.scene *{animation:none!important}.scene .trek{transform:translateX(100px)}}
 .hin{position:relative;height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;
  padding:calc(env(safe-area-inset-top) + 12px) 18px calc(env(safe-area-inset-bottom) + 10px)}
 .htop{display:flex;align-items:center;gap:10px}
@@ -1184,10 +1192,10 @@ const sceneBuddha = (id, o) => {
       <g transform="translate(-34 -100)"><path d="M0 0Q-2-6-8-9" stroke="#3f7a3a" stroke-width="1" fill="none"/><path d="M-8-9C-12-11-12-16-8-19C-5-16-5-11-8-9Z" fill="#eaa6b2"/><path d="M-8-10C-10-12-10-15-8-17" stroke="#fbe3e6" stroke-width=".7" fill="none"/></g>
       <g transform="translate(-46 -120)">${[-78, -58, 58, 78].map(a => `<path d="M0 0C-3.4-3-3.6-10 0-13C3.6-10 3.4-3 0 0Z" fill="#e79aa8" stroke="#fbe0e4" stroke-width=".4" transform="rotate(${a})"/>`).join('')}${[-40, -20, 20, 40].map(a => `<path d="M0 0C-4-4-4-12 0-16C4-12 4-4 0 0Z" fill="#f2b6c0" stroke="#fde8eb" stroke-width=".4" transform="rotate(${a})"/>`).join('')}${[-9, 9].map(a => `<path d="M0 0C-4-5-4-14 0-18C4-14 4-5 0 0Z" fill="#f8cdd4" stroke="#fff" stroke-width=".4" transform="rotate(${a})"/>`).join('')}<path d="M0 0C-4.4-6-4.4-15 0-19C4.4-15 4.4-6 0 0Z" fill="#fde6ea"/><ellipse cx="0" cy="-3" rx="4.6" ry="1.8" fill="#f2c94c"/><path d="M-8 1Q0 4 8 1" stroke="#c98a94" stroke-width=".8" fill="none"/></g></g>` : '';
   const rightArm = o.hands === 'mi' ? '' : `<path d="M-30-58Q-38-48-34-40Q-28-48-22-60Z" fill="${o.robe}"/><path d="M-34-41Q-30-52-23-63L-18-60Q-24-50-29-39Z" fill="${sk}"/>
-      <g fill="${sk}" stroke="${skd}" stroke-width=".5"><path d="M-24-60Q-26-68-22-73Q-19-74-18-70L-17-62Q-18-58-22-58Z"/><path d="M-19-71Q-18-77-16-76Q-15-72-16-67Z"/></g>${o.hands === 'yao' ? '<circle cx="-18" cy="-66" r="2" fill="none" stroke="#d9973a" stroke-width="1"/>' : ''}`;
-  const lap = o.hands === 'mi' ? `<path d="M-16-30Q0-24 16-30Q12-36 0-36Q-12-36-16-30Z" fill="${sk}" stroke="${skd}" stroke-width=".6"/><circle cx="0" cy="-34" r="2.4" fill="none" stroke="${skd}" stroke-width=".8"/>`
+      <g fill="${sk}" stroke="${skd}" stroke-width=".5"><path d="M-24-60Q-26-68-22-73Q-19-74-18-70L-17-62Q-18-58-22-58Z"/><path d="M-19-71Q-18-77-16-76Q-15-72-16-67Z"/></g>${o.hands === 'yao' ? '<circle cx="-18" cy="-66" r="2" fill="none" stroke="#d9973a" stroke-width="1"/>' : '<circle class="sga" cx="-20" cy="-72" r="3" fill="none"/>'}`;
+  const lap = o.hands === 'mi' ? `<path d="M-16-30Q0-24 16-30Q12-36 0-36Q-12-36-16-30Z" fill="${sk}" stroke="${skd}" stroke-width=".6"/><circle class="sga" cx="0" cy="-34" r="2.4" fill="none" stroke="${skd}" stroke-width=".8"/>`
     : `<path d="M30-46Q26-34 12-30Q2-28-4-30Q6-36 18-38Z" fill="${o.robe}"/><ellipse cx="0" cy="-30" rx="13" ry="3.4" fill="${sk}" stroke="${skd}" stroke-width=".6"/>`;
-  const bowl = o.hands === 'yao' ? `<g class="ysbowl" transform="translate(-10 0)"><ellipse class="glow" cx="10" cy="-50" rx="5" ry="10" fill="url(#${id('ybeam')})" opacity=".8"/><path d="M1-42Q1-30 10-30Q19-30 19-42Z" fill="#1b2240"/><ellipse cx="10" cy="-42" rx="9" ry="2.4" fill="#fff4c8"/><ellipse cx="10" cy="-42" rx="9" ry="2.4" fill="none" stroke="#e0b64a" stroke-width=".9"/><path d="M3-37Q10-34 17-37" stroke="#e0b64a" stroke-width=".6" fill="none"/></g>` : '';
+  const bowl = o.hands === 'yao' ? `<g class="ysbowl sga" transform="translate(-10 0)"><ellipse class="glow" cx="10" cy="-50" rx="5" ry="10" fill="url(#${id('ybeam')})" opacity=".8"/><path d="M1-42Q1-30 10-30Q19-30 19-42Z" fill="#1b2240"/><ellipse cx="10" cy="-42" rx="9" ry="2.4" fill="#fff4c8"/><ellipse cx="10" cy="-42" rx="9" ry="2.4" fill="none" stroke="#e0b64a" stroke-width=".9"/><path d="M3-37Q10-34 17-37" stroke="#e0b64a" stroke-width=".6" fill="none"/></g>` : '';
   return `<radialGradient id="${id('yhalo')}"><stop offset="0" stop-color="#fff8dc" stop-opacity=".95"/><stop offset=".6" stop-color="#ffe7a0" stop-opacity=".55"/><stop offset="1" stop-color="#ffd070" stop-opacity="0"/></radialGradient>
     <radialGradient id="${id('ypet')}" cx=".5" cy=".2"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#d9d4fa"/><stop offset="1" stop-color="#9f98e0"/></radialGradient>
     <linearGradient id="${id('ybeam')}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fffbe0" stop-opacity=".95"/><stop offset="1" stop-color="#fffbe0" stop-opacity="0"/></linearGradient>
@@ -1243,7 +1251,7 @@ const sceneGuanyin = id => {
     <path d="M-14-96Q-24-88-24-78L-18-76Q-18-86-10-90Z" fill="${wh}" stroke="${whd}" stroke-width=".6"/>
     <path d="M-22-78Q-24-90-18-100L-14-98Q-18-90-17-80Z" fill="${sk}"/>
     <g fill="${sk}" stroke="${skd}" stroke-width=".4"><ellipse cx="-16" cy="-101" rx="2.6" ry="3.6"/></g>
-    <path d="M-16-102Q-24-118-38-128" stroke="#5a7a3a" stroke-width="1" fill="none"/>
+    <path d="M-16-102Q-24-118-38-128" stroke="#5a7a3a" stroke-width="1" fill="none"/><circle class="sga" cx="-38" cy="-128" r="3" fill="none"/>
     <g stroke="#7aa848" stroke-width="1.6" stroke-linecap="round">${[[-22, -112, -26, -104], [-27, -117, -31, -108], [-32, -122, -37, -114], [-37, -126, -42, -119], [-20, -110, -16, -116], [-30, -120, -27, -126]].map(([a, b, c, d]) => `<path d="M${a} ${b}L${c} ${d}"/>`).join('')}</g>
     <path d="M-12-120Q-14-104-17-90Q-20-80-18-66L-14-66Q-15-84-9-108Z" fill="${wh}"/><path d="M12-120Q14-104 17-90Q20-80 18-66L14-66Q15-84 9-108Z" fill="${wh}"/>
     <ellipse cx="0" cy="-123" rx="8.6" ry="10.4" fill="${sk}"/>
@@ -1365,10 +1373,16 @@ const SCENES = {
   <circle class="glow" cx="200" cy="470" r="120" fill="url(#${id('aura')})"/>
   <g class="cloud c1" fill="#fff0d0" opacity=".35"><rect x="20" y="420" width="110" height="3" rx="1.5"/><rect x="280" y="440" width="100" height="3" rx="1.5"/></g>
   <g fill="#e8b860" opacity=".55"><path d="M40 600V560H70V548H90V560H120V600Z"/><path d="M280 600V560H310V548H330V560H360V600Z"/><path d="M49 548l31-18 31 18zM289 548l31-18 31 18z"/></g>
-  ${tree(20, 1)}${tree(380, 1)}${tree(100, .7)}${tree(300, .7)}
+  ${tree(20, 1)}${tree(380, 1)}${tree(-40, .85)}${tree(440, .85)}
+  <g fill="none" stroke="#f2d27a" stroke-width=".8" opacity=".85">${[[-40, 20], [20, 120], [280, 380], [380, 440]].map(([a, b]) => `<path d="M${a} 548Q${(a + b) / 2} 566 ${b} 548M${a} 540Q${(a + b) / 2} 556 ${b} 540"/>`).join('')}</g>
+  <g fill="#ffe08a">${[-10, 40, 70, 100, 300, 330, 360, 410].map((x, i) => `<g class="tw" style="animation-delay:${(i * .6).toFixed(1)}s"><circle cx="${x}" cy="${x < 200 ? 556 : 556}" r="1.6"/><path d="M${x} 557.6v3" stroke="#ffe08a" stroke-width=".6"/></g>`).join('')}</g>
+  <g class="sbird" fill="none" stroke="#fff6e0" stroke-width="1.3" stroke-linecap="round">${[[60, 488, 1], [92, 476, .8], [300, 470, 1], [330, 492, .7], [352, 478, .9]].map(([x, y, k]) => `<path d="M${x} ${y}q${5 * k}-${5 * k} ${10 * k} 0q${5 * k}-${5 * k} ${10 * k} 0"/>`).join('')}</g>
+  <g transform="translate(270 512)"><path d="M0 0q-6-4-12 0q4 1 6 4z" fill="#ffffff"/><path d="M-12 0l-8 3 7 0z" fill="#f2b8c8"/><circle cx="-1" cy="-1" r="2.2" fill="#ffffff"/><path d="M1-1l2 .6-2 .6z" fill="#f2b040"/></g>
   <rect x="-1300" y="604" width="3000" height="600" fill="#3a6a7a"/>
+  <g stroke="#e8b860" stroke-width="1.2" opacity=".9"><path d="M-1300 600H1700M-1300 594H1700" fill="none"/>${Array.from({ length: 22 }, (_, i) => `<path d="M${-20 + i * 20} 592v12"/><circle cx="${-20 + i * 20}" cy="591" r="1.4" fill="#ffe8a0" stroke="none"/>`).join('')}</g>
   <g fill="#fff3c0" opacity=".5">${Array.from({ length: 8 }, (_, i) => `<rect class="tw" style="animation-delay:${i * .5}s" x="${170 - i * 6}" y="${614 + i * 9}" width="${60 + i * 12}" height="1.6" rx=".8"/>`).join('')}</g>
   <g transform="translate(200 606) scale(1.02)">${sceneBuddha(id, { robe: '#b8432a', trim: '#f0c860', fold: '#8a2e1a', lining: '#f6c8a0', inner: '#d8603a', hands: 'mi' })}</g>
+  ${[[92, 1], [308, -1]].map(([x, f]) => `<g transform="translate(${x} 612) scale(${.56 * f} .56)">${sceneGuanyin(id).replace(/class="sga"/g, '')}</g>`).join('')}
   ${lotus(60, 660, 1.4, '#f08aa6')}${lotus(330, 650, 1.6, '#f4d060')}${lotus(140, 720, 1.8, '#9ac0f0')}${lotus(290, 740, 1.5, '#f6f2f0')}
   <g>${petals}</g>`;
     },
@@ -1418,7 +1432,10 @@ const SCENES = {
   <g class="cloud c1" fill="#fff0e8" opacity=".35"><ellipse cx="60" cy="430" rx="70" ry="6"/><ellipse cx="330" cy="420" rx="80" ry="6"/></g>
   <path d="M-1300 446H1700V436Q200 400-1300 436Z" fill="#7a2a24"/><path d="M-1300 440Q200 404 1700 440" stroke="#e0b050" stroke-width="3" fill="none"/>
   ${pillar(18)}${pillar(382)}${pillar(-150)}${pillar(550)}
-  ${banner(56, '#d8483a')}${banner(344, '#d8483a')}${banner(110, '#3a7a9a')}${banner(290, '#3a7a9a')}
+  ${banner(56, '#d8483a')}${banner(344, '#d8483a')}
+  <g transform="translate(200 446)"><path d="M-46 0h92l-6 9h-80z" fill="#c8483a"/><path d="M-40 9Q-30 15-20 9Q-10 15 0 9Q10 15 20 9Q30 15 40 9" fill="#e0b050"/>${[-40, -20, 0, 20, 40].map(x => `<path d="M${x} 10v10" stroke="#f2d27a" stroke-width=".8"/><circle cx="${x}" cy="21" r="1.6" fill="#f6dc8a"/>`).join('')}</g>
+  ${[[112, 492, 1, '#3a8a7a'], [288, 500, -1, '#c8603a']].map(([x, y, f, c]) => `<g class="sfly" transform="translate(${x} ${y}) scale(${f} 1)"><path d="M-28 6Q-10-6 8 2Q20 8 30-4" stroke="#f8c8d8" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M-22 12Q-4 4 10 8" stroke="#f6dc8a" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-14 2Q-2-6 10-2L12 6Q0 8-14 6Z" fill="${c}"/><circle cx="14" cy="-2" r="4" fill="#f2c27a"/><path d="M11-4Q14-8 17-4" fill="#2a2450"/><circle cx="14" cy="-3" r="7" fill="#fff2c0" opacity=".35"/><path d="M12 2L18-8" stroke="#f2c27a" stroke-width="1.8" stroke-linecap="round"/><g transform="translate(19 -10)" fill="#f8c8d8"><circle r="2"/><circle cx="2" cy="1" r="1.4" fill="#fff4e0"/></g></g>`).join('')}
+  <g fill="none" stroke="#f6dc8a" stroke-width=".9" opacity=".8" class="tw">${[[128, 470], [262, 474], [150, 520], [252, 528]].map(([x, y]) => `<path d="M${x} ${y}v-6l4-1v6"/><circle cx="${x - 1}" cy="${y}" r="1.4" fill="#f6dc8a"/><circle cx="${x + 3}" cy="${y - 1}" r="1.4" fill="#f6dc8a"/>`).join('')}</g>
   <rect x="-1300" y="626" width="3000" height="600" fill="#f4e4d8"/>
   <g fill="#ffffff" opacity=".8">${[[-20, 628, 60], [100, 634, 70], [240, 630, 80], [380, 636, 60], [40, 660, 90], [300, 664, 90]].map(([x, y, w]) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="10"/>`).join('')}</g>
   <g fill="#e8d0c8" opacity=".6">${[[160, 690, 120], [-60, 700, 110], [420, 700, 110]].map(([x, y, w]) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="14"/>`).join('')}</g>
@@ -1439,8 +1456,12 @@ const SCENES = {
       const deer = (x, f) => `<g transform="translate(${x} 640) scale(${f} 1)"><path d="M-12-8Q-12-15-2-15H8L12-22Q14-24 16-21L14-14Q12-8 8-8Z" fill="#c88a4a"/><path d="M-10-8V0M-6-8V0M4-8V0M8-8V0" stroke="#a86a3a" stroke-width="1.6"/><path d="M14-22L12-28M15-22L18-27" stroke="#8a5a2a" stroke-width="1"/></g>`;
       return `<ellipse class="glow" cx="200" cy="560" rx="420" ry="180" fill="url(#${id('glow')})"/>
   <g class="cloud c1" fill="#ffffff" opacity=".35"><ellipse cx="70" cy="470" rx="80" ry="7"/><ellipse cx="330" cy="450" rx="90" ry="7"/></g>
-  <path d="${sceneHills(600)}" fill="#6a9aa0" opacity=".55"/>
-  <rect x="-1300" y="626" width="3000" height="600" fill="#5a8a6a"/><path d="${sceneRidge(628, 3, 140)}" fill="#4a7a5a"/>
+  <path d="${sceneHills(600)}" fill="#6a9aa0" opacity=".45"/>
+  <rect x="-1300" y="590" width="3000" height="60" fill="#3a7a9a"/>
+  <g fill="none" stroke="#d8f0ff" stroke-width="1.1" opacity=".7" class="tw">${Array.from({ length: 7 }, (_, i) => `<path d="M${-30 + i * 70} ${598 + (i % 3) * 8}q8-5 16 0t16 0"/>`).join('')}</g>
+  ${[[-6, 1.1], [16, .9], [30, 1], [370, 1], [386, 1.15], [408, .9]].map(([x, k], i) => `<g transform="translate(${x} 632) scale(${k})"><path d="M0 0V-150" stroke="#6a3a6a" stroke-width="3.2"/>${[-30, -62, -94, -126].map(y => `<path d="M-2 ${y}h4" stroke="#3a1a3a" stroke-width="1.6"/>`).join('')}<g fill="#4a8a5a">${[-60, -92, -124, -146].map((y, j) => `<path d="M0 ${y}q${j % 2 ? 14 : -14} -2 ${j % 2 ? 22 : -22} 6q${j % 2 ? -12 : 12} 0 ${j % 2 ? -22 : 22} -6z"/><path d="M0 ${y + 4}q${j % 2 ? -10 : 10} 2 ${j % 2 ? -18 : 18} 8q${j % 2 ? 8 : -8} -4 ${j % 2 ? 18 : -18} -8z"/>`).join('')}</g></g>`).join('')}
+  <g transform="translate(290 486)" class="sbird"><path d="M0 0q-8-3-12 3q5 1 8 6z" fill="#ffffff" stroke="#c8d8e0" stroke-width=".5"/><path d="M-12 3l-12 7 4-6z" fill="#f0f4f6"/><circle cx="1" cy="-2" r="3" fill="#ffffff"/><path d="M3.4-2.4q2.4 0 1.6 2.4z" fill="#3a3a3a"/><circle cx="1.4" cy="-2.8" r=".6" fill="#1a1a1a"/></g>
+  <rect x="-1300" y="626" width="3000" height="600" fill="#7a8a6a"/><path d="${sceneRidge(628, 3, 140)}" fill="#6a7a5a"/>
   <g transform="translate(200 632) scale(.88)">${sceneGuanyin(id)}</g>
   <g>${drops}</g>
   ${person(40, 1.2, '#c8603a')}${person(62, .9, '#3a6aa8', 1)}${person(96, 1.15, '#8a5aa8')}${deer(130, -1)}
@@ -1451,30 +1472,53 @@ const SCENES = {
   sixpaths: {
     zh: '觀音遍入六道', en: 'Guanyin in the Six Paths', stars: .5, glow: '#ffcf8a',
     sky: [[0, '#140c1c'], [.35, '#2a1a30'], [.52, '#5a3040'], [.62, '#9a5a48'], [.7, '#d89a60']],
+    // 每一道分「之前」(.bf) 與「觀音到了之後」(.af)；首頁點「向刀山」等按鈕，加上 .done 就轉變，下半句經文浮現（sixStep）
     art: id => {
-      const cap = (zh, en) => `<text x="200" y="${isEn() ? 652 : 654}" text-anchor="middle" fill="#fff4d8" font-size="${isEn() ? 12 : 16}" font-family="'Noto Serif TC','Songti TC',serif" letter-spacing="${isEn() ? 0 : 2}" stroke="#1a0c10" stroke-width="3" paint-order="stroke">${T(zh, en)}</text>`;
       const sprout = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0V-8" stroke="#4a8a4a" stroke-width="1.2"/><path d="M0-8C-5-9-7-13-6-16C-3-14-1-12 0-8ZM0-8C5-9 7-13 6-16C3-14 1-12 0-8Z" fill="#f2a8b8"/><path d="M0-8C-3-11-3-16 0-19C3-16 3-11 0-8Z" fill="#fff0f2"/></g>`;
       const blade = (x, y, h, a) => `<path d="M${x - 3} ${y}L${x} ${y - h}L${x + 3} ${y}Z" transform="rotate(${a} ${x} ${y})"/>`;
+      const flame = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0Q-7-8-2-18Q0-10 4-14Q8-6 0 0Z" fill="#f26a2a"/><path d="M0-1Q-3-5-1-10Q1-6 2-8Q4-4 0-1Z" fill="#ffd35a"/></g>`;
+      const fx = (x, y) => `<circle class="fx" cx="${x}" cy="${y}" r="40" fill="none" stroke="#ffe9a8" stroke-width="3"/>`;
+      const ghost = (x, f, inner) => `<g transform="translate(${x} 632) scale(${f} 1)"><path d="M-14 0Q-20-18-8-26Q0-30 8-26Q20-18 14 0Z" fill="#8a9a7a"/><path d="M-1.5-28V-36H1.5V-28Z" fill="#8a9a7a"/><circle cx="0" cy="-40" r="6" fill="#8a9a7a"/><path d="M-3-41Q-2-39-1-41M1-41Q2-39 3-41" stroke="#3a3a30" stroke-width=".7" fill="none"/><path d="M6-20Q16-22 18-28" stroke="#8a9a7a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M12-30Q20-22 28-30Z" fill="#7a4a2a"/>${inner}</g>`;
       const v = [
-        // 刀山自摧折：刀刃一根根折斷倒下，山腳開出蓮花
-        `<path d="M90 630L150 560L200 590L250 548L310 630Z" fill="#4a3a44"/><g fill="#b8c0cc">${[[120, 600, 22, 0], [150, 585, 26, 0], [176, 598, 18, 0], [250, 572, 28, 0], [228, 594, 20, 0], [280, 606, 22, 0]].map(([x, y, h, a]) => blade(x, y, h * .45, a)).join('')}${[[110, 628, 24, 70], [140, 630, 26, -64], [214, 630, 22, 80], [262, 630, 26, -76], [300, 628, 20, 66]].map(([x, y, h, a]) => blade(x, y, h, a)).join('')}</g>${sprout(160, 630, 1.2)}${sprout(236, 630, 1.1)}${sprout(196, 628, 1.4)}${cap('我若向刀山，刀山自摧折', 'Facing the mountain of knives, it breaks of itself')}`,
-        // 火湯自消滅：鑊湯不再沸騰，成了清涼的蓮池
-        `<path d="M130 590H270Q268 632 200 634Q132 632 130 590Z" fill="#2a2228"/><ellipse cx="200" cy="590" rx="70" ry="9" fill="#6ab0c8"/><ellipse cx="200" cy="590" rx="70" ry="9" fill="none" stroke="#4a3a40" stroke-width="3"/><g fill="#8a8a90" opacity=".5"><path d="M150 636q4-6 0-12M200 638q4-6 0-12M250 636q4-6 0-12" stroke="#8a8a90" stroke-width="1.4" fill="none"/></g>${sprout(180, 590, 1.1)}${sprout(222, 590, 1)}<ellipse cx="160" cy="591" rx="7" ry="2" fill="#4a9a5a"/><ellipse cx="240" cy="590" rx="8" ry="2" fill="#4a9a5a"/>${cap('我若向火湯，火湯自消滅', 'Facing the boiling cauldron, it cools of itself')}`,
-        // 地獄自枯竭：鐵門打開，鎖鏈斷落，光照進來
-        `<path d="M120 632V570Q200 530 280 570V632Z" fill="#241a20"/><path d="M134 632V576Q166 560 192 556V632Z" fill="#3a2e36" transform="rotate(-8 134 632)"/><path d="M266 632V576Q234 560 208 556V632Z" fill="#3a2e36" transform="rotate(8 266 632)"/><path d="M180 632L200 560L220 632Z" fill="#ffe9a8" opacity=".8"/><g fill="none" stroke="#7a7078" stroke-width="2"><path d="M110 620q6 4 12 0q6-4 12 0"/><path d="M270 624q6 4 12 0q6-4 12 0"/></g><path d="M80 634L120 630M290 632L330 634" stroke="#5a4a40" stroke-width="1"/>${cap('我若向地獄，地獄自枯竭', 'Facing the hells, the hells dry up of themselves')}`,
-        // 餓鬼自飽滿：大肚細頸的餓鬼捧著滿缽飯食
-        [[150, 1], [250, -1]].map(([x, f]) => `<g transform="translate(${x} 632) scale(${f} 1)"><path d="M-14 0Q-20-18-8-26Q0-30 8-26Q20-18 14 0Z" fill="#8a9a7a"/><path d="M-1.5-28V-36H1.5V-28Z" fill="#8a9a7a"/><circle cx="0" cy="-40" r="6" fill="#8a9a7a"/><path d="M-3-41Q-2-39-1-41M1-41Q2-39 3-41M-2-37Q0-35.6 2-37" stroke="#3a3a30" stroke-width=".7" fill="none"/><path d="M6-20Q16-22 18-28" stroke="#8a9a7a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M12-30Q20-22 28-30Z" fill="#c8843a"/><ellipse cx="20" cy="-31" rx="8" ry="4" fill="#fff4dc"/></g>`).join('') + cap('我若向餓鬼，餓鬼自飽滿', 'Facing the hungry ghosts, they are filled of themselves'),
-        // 修羅惡心自調伏：放下刀劍，合掌
-        `<g transform="translate(200 632)"><path d="M-14 0Q-16-20-10-28Q0-34 10-28Q16-20 14 0Z" fill="#a83a2a"/><path d="M-12-26L-18-18M12-26L18-18" stroke="#6a2a20" stroke-width="5" stroke-linecap="round"/><circle cx="0" cy="-36" r="7" fill="#c8704a"/><path d="M-7-40Q0-48 7-40L6-44Q0-50-6-44Z" fill="#3a1a14"/><path d="M-3-37Q-1.6-36-.4-37M.4-37Q1.6-36 3-37" stroke="#3a1a14" stroke-width=".7" fill="none"/><path d="M-1-24L0-14L1-24Z" fill="#e8b888"/><path d="M-6-24Q0-18 6-24" stroke="#e8b888" stroke-width="2.4" fill="none" stroke-linecap="round"/></g><path d="M240 632L300 622" stroke="#c0c8d0" stroke-width="3" stroke-linecap="round"/><path d="M238 633l4-5" stroke="#6a4a2a" stroke-width="4"/>${cap('我若向修羅，惡心自調伏', 'Facing the asuras, their hostile minds are tamed')}`,
-        // 畜生自得大智慧：鹿、牛、鳥在樹下，頭上生光
-        `<path d="M200 632V586" stroke="#5a3a24" stroke-width="5"/><g fill="#3f7a4a"><circle cx="200" cy="576" r="20"/><circle cx="184" cy="586" r="12"/><circle cx="216" cy="586" r="12"/></g><g transform="translate(150 632)"><circle cx="16" cy="-26" r="6" fill="#fff2b0" opacity=".6"/><path d="M-12-8Q-12-15-2-15H8L12-22Q14-24 16-21L14-14Q12-8 8-8Z" fill="#c88a4a"/><path d="M-10-8V0M-6-8V0M4-8V0M8-8V0" stroke="#a86a3a" stroke-width="1.6"/></g><g transform="translate(250 632) scale(-1 1)"><circle cx="16" cy="-24" r="6" fill="#fff2b0" opacity=".6"/><path d="M-16-6Q-16-18-2-18H10Q16-18 18-12L20-8H10V0H6V-8H-6V0H-10V-6Z" fill="#6a5a4a"/><path d="M15-17L19-21" stroke="#e8e0cc" stroke-width="1.4"/></g><g transform="translate(214 596)"><circle cx="0" cy="-8" r="4" fill="#fff2b0" opacity=".6"/><ellipse cx="0" cy="0" rx="5" ry="3.4" fill="#3a6aa8"/><circle cx="4" cy="-2" r="2" fill="#3a6aa8"/></g>${cap('我若向畜生，自得大智慧', 'Facing the animals, they gain great wisdom')}`,
+        // 刀山：之前刀刃林立；之後刀刃折斷倒地、山腳開蓮
+        [`<path d="M90 630L150 560L200 590L250 548L310 630Z" fill="#4a3a44"/>`,
+          `<g fill="#c8d0dc">${[[110, 618, 30], [128, 600, 34], [150, 582, 40], [170, 594, 32], [192, 600, 30], [214, 590, 34], [236, 572, 38], [252, 560, 40], [272, 590, 34], [292, 614, 28]].map(([x, y, h]) => blade(x, y, h, 0)).join('')}</g>`,
+          `<g fill="#9aa2ae">${[[110, 628, 24, 70], [140, 630, 26, -64], [176, 630, 20, 80], [214, 630, 22, 80], [262, 630, 26, -76], [300, 628, 20, 66]].map(([x, y, h, a]) => blade(x, y, h, a)).join('')}</g>${sprout(150, 630, 1.3)}${sprout(196, 628, 1.6)}${sprout(240, 630, 1.3)}${sprout(124, 630, 1)}${sprout(276, 630, 1.1)}`,
+          ['我若向刀山，', 'Facing the mountain of knives,'], ['刀山自摧折', 'it breaks of itself'], 200, 590],
+        // 火湯：之前鑊湯沸騰、底下烈火；之後清涼蓮池
+        [`<path d="M130 590H270Q268 632 200 634Q132 632 130 590Z" fill="#2a2228"/>`,
+          `<ellipse cx="200" cy="590" rx="70" ry="9" fill="#c8402a"/><g fill="#ff9a5a">${[[170, 588], [196, 591], [226, 587], [246, 590]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}</g><g fill="none" stroke="#e8d0c8" stroke-width="1.4" opacity=".6"><path d="M180 578q-5-8 0-16q5-8 0-16M220 578q-5-8 0-16q5-8 0-16"/></g>${flame(160, 640, 1.2)}${flame(186, 642, 1.5)}${flame(214, 642, 1.5)}${flame(240, 640, 1.2)}`,
+          `<ellipse cx="200" cy="590" rx="70" ry="9" fill="#6ab0c8"/>${sprout(180, 590, 1.2)}${sprout(222, 590, 1.1)}<ellipse cx="160" cy="591" rx="7" ry="2" fill="#4a9a5a"/><ellipse cx="240" cy="590" rx="8" ry="2" fill="#4a9a5a"/>`,
+          ['我若向火湯，', 'Facing the boiling cauldron,'], ['火湯自消滅', 'it cools of itself'], 200, 600],
+        // 地獄：之前鐵門緊閉、鎖鏈、紅光；之後門開、光照進去、鎖鏈斷落
+        [`<path d="M120 632V570Q200 530 280 570V632Z" fill="#241a20"/>`,
+          `<path d="M134 632V576Q166 560 200 556V632Z" fill="#3a2e36"/><path d="M266 632V576Q234 560 200 556V632Z" fill="#33282f"/><path d="M200 556V632" stroke="#1a1216" stroke-width="2"/><g fill="none" stroke="#8a8088" stroke-width="2.4"><path d="M150 598q8 6 16 0q8-6 16 0q8 6 16 0q8-6 16 0q8 6 16 0q8-6 16 0"/></g><circle cx="200" cy="598" r="6" fill="#6a5a60"/><ellipse cx="200" cy="636" rx="90" ry="8" fill="#c8402a" opacity=".5"/>`,
+          `<path d="M134 632V576Q166 560 192 556V632Z" fill="#3a2e36" transform="rotate(-10 134 632)"/><path d="M266 632V576Q234 560 208 556V632Z" fill="#33282f" transform="rotate(10 266 632)"/><path d="M176 632L200 556L224 632Z" fill="#ffe9a8" opacity=".85"/><g fill="none" stroke="#7a7078" stroke-width="2"><path d="M100 622q6 4 12 0q6-4 12 0"/><path d="M276 624q6 4 12 0q6-4 12 0"/></g>`,
+          ['我若向地獄，', 'Facing the hells,'], ['地獄自枯竭', 'they dry up of themselves'], 200, 596],
+        // 餓鬼：之前缽空、口中出火；之後滿缽飯食
+        [`${ghost(150, 1, '')}${ghost(250, -1, '')}`,
+          `${[[150, 1], [250, -1]].map(([x, f]) => `<g transform="translate(${x} 632) scale(${f} 1)"><ellipse cx="20" cy="-30" rx="7" ry="2" fill="#3a2418"/>${flame(0, -48, .5)}</g>`).join('')}`,
+          `${[[150, 1], [250, -1]].map(([x, f]) => `<g transform="translate(${x} 632) scale(${f} 1)"><circle cx="0" cy="-40" r="9" fill="#fff2b0" opacity=".35"/><ellipse cx="20" cy="-31" rx="8" ry="4.2" fill="#fff4dc"/><path d="M-2.4-37Q0-35.4 2.4-37" stroke="#3a3a30" stroke-width=".7" fill="none"/></g>`).join('')}`,
+          ['我若向餓鬼，', 'Facing the hungry ghosts,'], ['餓鬼自飽滿', 'they are filled of themselves'], 200, 600],
+        // 修羅：之前舉刀、怒火；之後放下刀劍、合掌
+        [`<g transform="translate(200 632)"><path d="M-14 0Q-16-20-10-28Q0-34 10-28Q16-20 14 0Z" fill="#a83a2a"/><circle cx="0" cy="-36" r="7" fill="#c8704a"/><path d="M-7-40Q0-48 7-40L6-44Q0-50-6-44Z" fill="#3a1a14"/></g>`,
+          `<g transform="translate(200 632)"><ellipse cx="0" cy="-24" rx="30" ry="34" fill="#e8402a" opacity=".22"/><path d="M-12-26L-22-34M12-26L22-40" stroke="#6a2a20" stroke-width="5" stroke-linecap="round"/><path d="M22-40L36-78" stroke="#c0c8d0" stroke-width="3.4" stroke-linecap="round"/><path d="M19-38l7 4" stroke="#6a4a2a" stroke-width="4"/><path d="M-4-38l3 2M4-38l-3 2" stroke="#3a1a14" stroke-width="1"/><path d="M-3-31Q0-33 3-31" stroke="#3a1a14" stroke-width=".9" fill="none"/></g>`,
+          `<g transform="translate(200 632)"><path d="M-12-26L-18-18M12-26L18-18" stroke="#6a2a20" stroke-width="5" stroke-linecap="round"/><path d="M-1-24L0-14L1-24Z" fill="#e8b888"/><path d="M-6-24Q0-18 6-24" stroke="#e8b888" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M-3-37Q-1.6-36-.4-37M.4-37Q1.6-36 3-37" stroke="#3a1a14" stroke-width=".7" fill="none"/></g><path d="M240 632L300 622" stroke="#c0c8d0" stroke-width="3" stroke-linecap="round"/><path d="M238 633l4-5" stroke="#6a4a2a" stroke-width="4"/>`,
+          ['我若向修羅，', 'Facing the asuras,'], ['惡心自調伏', 'their hostile minds are tamed'], 200, 600],
+        // 畜生：之前昏暗；之後樹下生光、頭上圓光
+        [`<path d="M200 632V586" stroke="#5a3a24" stroke-width="5"/><g fill="#3f7a4a"><circle cx="200" cy="576" r="20"/><circle cx="184" cy="586" r="12"/><circle cx="216" cy="586" r="12"/></g><g transform="translate(150 632)"><path d="M-12-8Q-12-15-2-15H8L12-22Q14-24 16-21L14-14Q12-8 8-8Z" fill="#c88a4a"/><path d="M-10-8V0M-6-8V0M4-8V0M8-8V0" stroke="#a86a3a" stroke-width="1.6"/></g><g transform="translate(250 632) scale(-1 1)"><path d="M-16-6Q-16-18-2-18H10Q16-18 18-12L20-8H10V0H6V-8H-6V0H-10V-6Z" fill="#6a5a4a"/></g><g transform="translate(214 596)"><ellipse cx="0" cy="0" rx="5" ry="3.4" fill="#3a6aa8"/><circle cx="4" cy="-2" r="2" fill="#3a6aa8"/></g>`,
+          `<rect x="110" y="546" width="180" height="90" fill="#0e0810" opacity=".55"/>`,
+          `<g fill="#fff2b0" opacity=".75"><circle cx="166" cy="606" r="6"/><circle cx="236" cy="608" r="6"/><circle cx="214" cy="588" r="4"/></g><circle cx="200" cy="580" r="34" fill="#fff2b0" opacity=".16"/>`,
+          ['我若向畜生，', 'Facing the animals,'], ['自得大智慧', 'they gain great wisdom'], 200, 596],
       ];
+      const cap = (a, b) => { const fs = isEn() ? 12.5 : 16, st = `font-size="${fs}" font-family="'Noto Serif TC','Songti TC',serif" fill="#fff4d8" stroke="#1a0c10" stroke-width="3" paint-order="stroke"${isEn() ? '' : ' letter-spacing="2"'}`;
+        return `<text class="c1" x="${isEn() ? 230 : 232}" y="660" text-anchor="end" ${st}>${T(...a)}</text><text class="c2" x="${isEn() ? 234 : 234}" y="660" text-anchor="start" ${st}>${T(...b)}</text>`; };
       return `<ellipse class="glow" cx="200" cy="600" rx="420" ry="170" fill="url(#${id('glow')})"/>
   <path d="${sceneHills(588)}" fill="#4a2a34" opacity=".6"/>
   <rect x="-1300" y="630" width="3000" height="600" fill="#2a1a22"/>
-  <path d="M64 548L150 640H320Z" fill="#ffe9b0" opacity=".14"/>
-  <g transform="translate(52 628) scale(.5)">${sceneGuanyin(id)}</g>
-  <g transform="translate(22 0)">${v.map((g, i) => `<g class="rlm rlm${i}" style="animation-delay:${i * 7}s">${g}</g>`).join('')}</g>`;
+  <path class="sixbeam" d="M92 520L150 642H340L330 600Z" fill="#ffe9b0" opacity=".1"/>
+  <g transform="translate(66 640) scale(.8)">${sceneGuanyin(id)}</g>
+  <g transform="translate(-18 0)">${v.map(([base, bf, af, c1, c2, fxx, fxy], i) => `<g class="rlm${i ? '' : ' on'}" data-r="${i}"><g transform="translate(36 0)">${base}<g class="bf">${bf}</g><g class="af">${af}</g>${fx(fxx, fxy)}</g>${cap(c1, c2)}</g>`).join('')}</g>`;
     },
   },
 };
@@ -1495,61 +1539,135 @@ function sceneSvg(key = (S.shop && S.shop.scene) || 'desert', sid = '', vb = '0 
 }
 const sceneName = (key = (S.shop && S.shop.scene) || 'desert') => { const sc = SCENES[key] || SCENES.desert; return T(sc.zh, sc.en); };
 
-/* ---------- 藥師佛藥局：在首頁點藥師佛（或「領靈丹」），佛從藥缽裡拿出一顆靈丹，附一帖藥方＝十二大願之一（每天一願，可再領）。
-   經文逐字取自《藥師琉璃光如來本願功德經》（T0450），英文為本站自譯。 */
-const YAO_VOWS = [["第一大願", "願我來世得阿耨多羅三藐三菩提時，自身光明，熾然照曜無量無數無邊世界，以三十二大丈夫相、八十隨好，莊嚴其身；令一切有情，如我無異。", "The first great vow", "In a future life, when I attain unsurpassed, perfect awakening, may my body blaze with light that shines on countless, boundless worlds, adorned with the thirty-two marks of a great person and the eighty fine features; and may every being become just as I am."], ["第二大願", "願我來世得菩提時，身如琉璃，內外明徹，淨無瑕穢，光明廣大，功德巍巍，身善安住，焰網莊嚴，過於日月；幽冥眾生，悉蒙開曉，隨意所趣，作諸事業。", "The second great vow", "In a future life, when I attain awakening, may my body be like lapis lazuli, clear inside and out, pure and flawless, its light vast, its merit towering, my body at rest and adorned with a net of flames brighter than the sun and moon; may beings in darkness all be awakened by it and go wherever they wish to do their work."], ["第三大願", "願我來世得菩提時，以無量無邊智慧方便，令諸有情，皆得無盡所受用物，莫令眾生有所乏少。", "The third great vow", "In a future life, when I attain awakening, may I, with boundless wisdom and skillful means, let all beings have endless things to use, and let none of them lack anything."], ["第四大願", "願我來世得菩提時，若諸有情行邪道者，悉令安住菩提道中；若行聲聞獨覺乘者，皆以大乘而安立之。", "The fourth great vow", "In a future life, when I attain awakening, may I settle all beings who follow wrong paths on the path to awakening, and establish those on the hearer and solitary-realizer vehicles in the Great Vehicle."], ["第五大願", "願我來世得菩提時，若有無量無邊有情，於我法中修行梵行，一切皆令得不缺戒，具三聚戒。設有毀犯，聞我名已，還得清淨，不墮惡趣。", "The fifth great vow", "In a future life, when I attain awakening, may all the countless beings who practise pure conduct in my Dharma keep their precepts unbroken and fulfil the three clusters of precepts. Should any break them, on hearing my name they will be pure again and not fall into the evil paths."], ["第六大願", "願我來世得菩提時，若諸有情，其身下劣，諸根不具，醜陋、頑愚、盲、聾、瘖、瘂、攣、躄、背僂、白癩、癲狂、種種病苦；聞我名已，一切皆得端正黠慧。諸根完具，無諸疾苦。", "The sixth great vow", "In a future life, when I attain awakening, if beings have weak bodies or incomplete faculties, if they are ugly, dull, blind, deaf, mute, crippled, lame, hunchbacked, leprous or deranged, suffering every kind of illness, then on hearing my name may they all become well-formed and bright, with every faculty complete and free of all illness."], ["第七大願", "願我來世得菩提時，若諸有情，眾病逼切，無救無歸，無醫無藥，無親無家，貧窮多苦，我之名號，一經其耳，病悉得除，身心安樂，家屬資具，悉皆豐足，乃至證得無上菩提。", "The seventh great vow", "In a future life, when I attain awakening, if beings are pressed by many illnesses, with no rescue and no refuge, no doctor and no medicine, no family and no home, poor and suffering, then once my name passes their ears may their illnesses all be cured, body and mind at ease, family and goods in plenty, until they realize unsurpassed awakening."], ["第八大願", "願我來世得菩提時，若有女人，為女百惡之所逼惱，極生厭離，願捨女身；聞我名已，一切皆得轉女成男，具丈夫相，乃至證得無上菩提。", "The eighth great vow", "In a future life, when I attain awakening, if a woman, tormented by the hundred hardships of a woman’s life, grows weary of them and wishes to leave the female body, then on hearing my name may she be reborn as a man with the marks of a great man, until she realizes unsurpassed awakening."], ["第九大願", "願我來世得菩提時，令諸有情，出魔羂網，解脫一切外道纏縛；若墮種種惡見稠林，皆當引攝置於正見，漸令修習諸菩薩行，速證無上正等菩提。", "The ninth great vow", "In a future life, when I attain awakening, may I lead all beings out of Māra’s net and free them from the bonds of other paths; those who have fallen into the thicket of wrong views I will gather in and set in right view, and little by little have them train in the bodhisattva practices and swiftly realize unsurpassed, perfect awakening."], ["第十大願", "願我來世得菩提時，若諸有情，王法所錄，縲縛鞭撻，繫閉牢獄，或當刑戮，及餘無量災難凌辱，悲愁煎迫，身心受苦；若聞我名，以我福德威神力故，皆得解脫一切憂苦。", "The tenth great vow", "In a future life, when I attain awakening, if beings are seized by the king’s law, bound and whipped, locked in prison or about to be executed, or suffer countless other disasters and insults, tormented by grief, body and mind in pain, then if they hear my name, by the power of my merit and spiritual might may they be freed from every sorrow and pain."], ["第十一大願", "願我來世得菩提時，若諸有情，飢渴所惱，為求食故造諸惡業；得聞我名，專念受持，我當先以上妙飲食，飽足其身；後以法味，畢竟安樂而建立之。", "The eleventh great vow", "In a future life, when I attain awakening, if beings are tormented by hunger and thirst and do evil to get food, then if they hear my name and hold to it single-mindedly, I will first fill their bodies with the finest food and drink, and afterwards with the taste of the Dharma establish them in lasting peace and joy."], ["第十二大願", "願我來世得菩提時，若諸有情，貧無衣服，蚊虻寒熱，晝夜逼惱；若聞我名，專念受持，如其所好，即得種種上妙衣服，亦得一切寶莊嚴具，華鬘塗香，鼓樂眾伎，隨心所翫，皆令滿足。", "The twelfth great vow", "In a future life, when I attain awakening, if beings are poor and without clothing, troubled day and night by mosquitoes, flies, cold and heat, then if they hear my name and hold to it single-mindedly, may they receive whatever fine clothing they like, every kind of jeweled ornament, garlands and fragrant oils, music and entertainment, all to their heart’s content."]];
-let yaoN = null;
-const yaoPill = (sz = 64) => `<svg width="${sz}" height="${sz}" viewBox="-32 -32 64 64" aria-hidden="true"><defs><radialGradient id="yaopg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff6c8"/><stop offset=".45" stop-color="#f2b640"/><stop offset="1" stop-color="#b8571e"/></radialGradient><radialGradient id="yaopa"><stop offset=".3" stop-color="#ffe9a0" stop-opacity=".8"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient></defs><circle r="31" fill="url(#yaopa)"/><circle r="15" fill="url(#yaopg)"/><path d="M-8-6Q-3-12 4-11" stroke="#fffbe8" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/></svg>`;
-function yaoGive() {
-  if (yaoN == null) yaoN = today() % 12; else yaoN = (yaoN + 1) % 12;
-  const [zt, zv, et, ev] = YAO_VOWS[yaoN], from = document.querySelector('.hero .ysbowl');
+/* ---------- 首頁場景互動：佛菩薩給一份法寶（SCENE_GIFTS 由 scene_vows.py 產生，經文逐字核對大正藏）＋念佛音效 ----------
+   藥師佛給靈丹、阿彌陀佛種蓮花、彌勒散天花、觀音灑甘露；每天從第 (今天 % 願數) 條開始，「再領」換下一條。
+   念佛：引磬一聲＋木魚隨聖號四聲＋低音襯底，聖號用裝置的中文語音念（speechSynthesis），約 8 秒一輪。 */
+const giftIcon = (kind, sz = 64) => {
+  const id = 'gi' + kind, aura = `<radialGradient id="${id}a"><stop offset=".3" stop-color="#fff2c0" stop-opacity=".85"/><stop offset="1" stop-color="#fff2c0" stop-opacity="0"/></radialGradient><circle r="31" fill="url(#${id}a)"/>`;
+  const body = {
+    pill: `<radialGradient id="${id}g" cx=".35" cy=".3"><stop offset="0" stop-color="#fff6c8"/><stop offset=".45" stop-color="#f2b640"/><stop offset="1" stop-color="#b8571e"/></radialGradient><circle r="15" fill="url(#${id}g)"/><path d="M-8-6Q-3-12 4-11" stroke="#fffbe8" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/>`,
+    lotus: `<g transform="translate(0 8)">${[-70, -45, 45, 70].map(a => `<path d="M0 0C-5-5-5-16 0-21C5-16 5-5 0 0Z" fill="#ec9fb1" transform="rotate(${a})"/>`).join('')}${[-22, 22].map(a => `<path d="M0 0C-6-6-6-19 0-25C6-19 6-6 0 0Z" fill="#f5bfcb" transform="rotate(${a})"/>`).join('')}<path d="M0 0C-6-7-6-21 0-27C6-21 6-7 0 0Z" fill="#fde7ec"/><ellipse cx="0" cy="-3" rx="6" ry="2.2" fill="#f2c94c"/><path d="M-16 3Q0 8 16 3" stroke="#4a8a4a" stroke-width="2" fill="none" stroke-linecap="round"/></g>`,
+    flower: `${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="0" cy="-10" rx="6" ry="10" fill="#fbe4ec" stroke="#eab0c4" stroke-width=".8" transform="rotate(${a})"/>`).join('')}<circle r="5" fill="#f2c94c"/><g fill="#e09a3a">${[0, 72, 144, 216, 288].map(a => `<circle cx="0" cy="-3" r="1" transform="rotate(${a})"/>`).join('')}</g>`,
+    drop: `<linearGradient id="${id}d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8ccbf0"/></linearGradient><path d="M0-20Q-14 0-12 8Q-10 18 0 18Q10 18 12 8Q14 0 0-20Z" fill="url(#${id}d)" stroke="#5aa8d8" stroke-width="1"/><path d="M-5 2Q-6 10 0 12" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+  }[kind] || '';
+  return `<svg width="${sz}" height="${sz}" viewBox="-32 -32 64 64" aria-hidden="true"><defs></defs>${aura}${body}</svg>`;
+};
+const sceneKey = () => (S.shop && S.shop.scene) || 'desert';
+let giftN = {};
+function sceneGive(key) {
+  const g = SCENE_GIFTS[key]; if (!g) return;
+  giftN[key] = giftN[key] == null ? today() % g.items.length : (giftN[key] + 1) % g.items.length;
+  const [zt, zv, et, ev, sz, se] = g.items[giftN[key]], s = shopS();
+  if (!s.gifts || typeof s.gifts !== 'object' || Array.isArray(s.gifts)) s.gifts = {};
+  s.gifts[key] = (s.gifts[key] || 0) + 1; save();
+  const n = s.gifts[key], from = document.querySelector('.hero .sga');
   const show = () => {
     const box = document.createElement('div');
     box.className = 'hhint yaod'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'yaod-h');
-    box.innerHTML = `<div class="hhint-card yaoc"><div class="yaop">${yaoPill(72)}</div>
-      <p class="yaok">${T('藥師佛給你一顆靈丹', 'The Medicine Buddha hands you an elixir')}</p>
-      <h2 id="yaod-h">${T('藥方・' + zt, 'Prescription · ' + et)}</h2>
+    box.innerHTML = `<div class="hhint-card yaoc"><div class="yaop">${giftIcon(g.item, 72)}</div>
+      <p class="yaok">${T(...g.give)}</p>
+      <h2 id="yaod-h">${esc(T(g.head[0] + '・' + zt, g.head[1] + ' · ' + et))}</h2>
       ${isEn() ? `<p class="yaov">${esc(ev)}</p><p class="yaoz">${esc(zv)}</p>` : `<p class="yaov">${esc(zv)}</p>`}
-      <p class="yaos">${T('《藥師琉璃光如來本願功德經》', 'Sutra of the Medicine Buddha’s Original Vows (T450)')}</p>
-      <p class="yaof">${T('服法：一心稱念「南無藥師琉璃光如來」。', 'How to take it: recite with a whole heart, “Namo Medicine Buddha of Lapis Light.”')}</p>
-      <div class="hhint-btns"><button class="sbtn buy" id="yaook">${T('南無藥師琉璃光如來', 'Namo Medicine Buddha')}</button><button class="sbtn" id="yaomore">${T('再領一顆', 'Another one')}</button></div></div>`;
+      <p class="yaos">${esc(T(sz, se))}</p>
+      <p class="yaof">${T(...g.how)}</p>
+      <p class="yaon">${esc(T(...g.count).replace('{n}', n))}</p>
+      <div class="hhint-btns"><button class="sbtn buy" id="yaook">${T(...g.ok)}</button><button class="sbtn" id="yaomore">${T(...g.more)}</button></div></div>`;
     document.body.append(box);
-    const close = () => { box.remove(); document.removeEventListener('keydown', esc_); };
-    const esc_ = e => { if (e.key === 'Escape') close(); };
-    document.addEventListener('keydown', esc_);
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
     box.onclick = e => { if (e.target === box) close(); };
-    box.querySelector('#yaook').onclick = close;
-    box.querySelector('#yaomore').onclick = () => { close(); yaoGive(); };
+    box.querySelector('#yaook').onclick = () => { if (shopS().chant) chantSay(g.chant); close(); };
+    box.querySelector('#yaomore').onclick = () => { close(); sceneGive(key); };
     box.querySelector('#yaook').focus();
   };
   if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return show();
-  // 靈丹從藥缽飛出來，飛到畫面中央再打開藥方
+  // 法寶從佛菩薩手上飛出來，飛到畫面中央再打開
   const b = from.getBoundingClientRect(), fly = document.createElement('div');
-  fly.className = 'yaofly'; fly.innerHTML = yaoPill(64);
-  fly.style.left = (b.left + b.width / 2 - 32) + 'px'; fly.style.top = (b.top - 32) + 'px';
+  fly.className = 'yaofly'; fly.innerHTML = giftIcon(g.item, 64);
+  fly.style.left = (b.left + b.width / 2 - 32) + 'px'; fly.style.top = (b.top + b.height / 2 - 32) + 'px';
   document.body.append(fly);
-  const dx = innerWidth / 2 - (b.left + b.width / 2), dy = innerHeight * .32 - b.top;
+  const dx = innerWidth / 2 - (b.left + b.width / 2), dy = innerHeight * .32 - (b.top + b.height / 2);
   fly.animate([{ transform: 'translate(0,0) scale(.3)', opacity: 0 }, { transform: 'translate(0,-30px) scale(.7)', opacity: 1, offset: .3 }, { transform: `translate(${dx}px,${dy}px) scale(1.4)`, opacity: 1 }],
     { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)' }).onfinish = () => { fly.remove(); show(); };
 }
-// 首頁換成藥局時：在藥師佛身上放一顆可點的按鈕，上緣不蓋到法語卡、下緣不碰到學習按鈕
+
+/* 念佛音效 */
+let chantTimer = 0, chantAC = null;
+const chantVoice = () => { const vs = ('speechSynthesis' in window && speechSynthesis.getVoices()) || []; return vs.find(v => /zh[-_](TW|Hant)/i.test(v.lang)) || vs.find(v => /^(zh|cmn)/i.test(v.lang)) || null; };
+function chantSay(name) {
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(name), v = chantVoice();
+  u.lang = v ? v.lang : 'zh-TW'; if (v) u.voice = v; u.rate = .5; u.pitch = .8; u.volume = 1;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function chantBeat() {
+  const g = SCENE_GIFTS[sceneKey()];
+  if (!g || !shopS().chant || !document.querySelector('.hero .hchant')) return chantStop();
+  try { chantAC = chantAC || new (window.AudioContext || window.webkitAudioContext)(); if (chantAC.state === 'suspended') chantAC.resume(); } catch (e) { chantAC = null; }
+  if (chantAC) {
+    const ac = chantAC, t = ac.currentTime, out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
+    const tone = (f, at, dur, peak, type = 'sine') => { const o = ac.createOscillator(), g2 = ac.createGain(); o.type = type; o.frequency.value = f; g2.gain.setValueAtTime(.0001, t + at); g2.gain.exponentialRampToValueAtTime(peak, t + at + .01); g2.gain.exponentialRampToValueAtTime(.0001, t + at + dur); o.connect(g2); g2.connect(out); o.start(t + at); o.stop(t + at + dur + .05); return o; };
+    [[2093, 1.7, .22], [4186, 1.1, .05], [5780, .9, .06]].forEach(([f, d, p]) => tone(f, 0, d, p)); // 引磬
+    [...g.chant].forEach((_, k) => { const o = tone(880, 1.2 + k * .62, .14, .5); o.frequency.exponentialRampToValueAtTime(470, t + 1.32 + k * .62); }); // 木魚隨聖號
+    const pad = ac.createGain(); pad.gain.setValueAtTime(.0001, t); pad.gain.exponentialRampToValueAtTime(.05, t + 1.5); pad.gain.setValueAtTime(.05, t + 5); pad.gain.exponentialRampToValueAtTime(.0001, t + 7.6); pad.connect(out);
+    [146.8, 220, 293.7].forEach(f => { const o = ac.createOscillator(); o.frequency.value = f; o.connect(pad); o.start(t); o.stop(t + 7.7); }); // 低音襯底
+  }
+  setTimeout(() => chantSay(g.chant), 1100);
+}
+function chantStart() { if (chantTimer || !shopS().chant) return; chantBeat(); chantTimer = setInterval(chantBeat, 8000); }
+function chantStop() { clearInterval(chantTimer); chantTimer = 0; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+const chantIcon = on => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/>${on ? '<path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/>' : '<path d="M17 9.5l5 5M22 9.5l-5 5"/>'}</svg>`;
+
+// 首頁換成這幾幅場景時：右側放「領法寶」與「念佛音效」兩顆按鈕，上緣不蓋法語卡、下緣不碰備份提示與學習按鈕
 function sceneHook() {
-  if (((S.shop && S.shop.scene) || 'desert') !== 'yaoshi') return;
-  const hero = app.querySelector('.hero'), bowl = hero && hero.querySelector('.ysbowl');
-  if (!bowl) return;
-  const chip = document.createElement('button');
-  chip.className = 'hyao'; chip.innerHTML = `${yaoPill(22)}<span>${T('領靈丹', 'Elixir')}</span>`;
-  chip.setAttribute('aria-label', T('向藥師佛領一顆靈丹', 'Receive an elixir from the Medicine Buddha'));
-  chip.onclick = yaoGive; hero.append(chip);
+  const key = sceneKey(), g = SCENE_GIFTS[key];
+  if (!g) return chantStop();
+  const hero = app.querySelector('.hero'); if (!hero) return;
+  const wrap = document.createElement('div'); wrap.className = 'hgw';
+  wrap.innerHTML = `<button class="hyao" aria-label="${T(...g.aria)}">${giftIcon(g.item, 22)}<span>${T(...g.chip)}</span></button><button class="hchant" aria-pressed="${!!shopS().chant}" aria-label="${T('念佛音效：', 'Chanting sound: ') + g.chant}">${chantIcon(!!shopS().chant)}</button>`;
+  hero.append(wrap);
+  const chip = wrap.querySelector('.hyao');
+  if (key === 'sixpaths') {
+    sixShow(hero.querySelector('.scene'));
+    chip.querySelector('span').textContent = sixLabel(false); chip.setAttribute('aria-label', T('觀音菩薩走進這一道', 'Guanyin enters this path'));
+    chip.querySelector('svg').outerHTML = giftIcon('lotus', 22);
+    chip.onclick = () => sixStep(chip);
+  } else chip.onclick = () => sceneGive(key);
+  const tog = wrap.querySelector('.hchant');
+  tog.onclick = () => {
+    const s = shopS(); s.chant = !s.chant; save();
+    tog.setAttribute('aria-pressed', s.chant); tog.innerHTML = chantIcon(s.chant);
+    if (s.chant) chantStart(); else chantStop();
+    meritToast(s.chant ? T(`念佛音效開啟：${g.chant}`, `Chanting on: ${g.chant}`) : T('念佛音效關閉', 'Chanting off'));
+  };
+  // 瀏覽器要使用者先點一下才能出聲：音效開著時，第一次點畫面就開始
+  if (shopS().chant && !chantTimer) document.addEventListener('pointerdown', chantStart, { once: true });
+  const anchor = hero.querySelector('.sga');
   const place = () => {
-    if (!chip.isConnected) return removeEventListener('resize', place);
-    const b = bowl.getBoundingClientRect(), mid = hero.querySelector('.hmid'), acts = hero.querySelector('.hacts');
-    const top0 = mid ? mid.lastElementChild.getBoundingClientRect().bottom + 8 : 0, bot = acts ? acts.getBoundingClientRect().top - 46 : innerHeight;
-    chip.style.left = (b.left + b.width / 2 + 58) + 'px';
-    chip.style.top = Math.max(top0, Math.min(bot, b.top - 6)) + 'px';
+    if (!wrap.isConnected) return removeEventListener('resize', place);
+    const mid = hero.querySelector('.hmid'), low = hero.querySelector('.hbk') || hero.querySelector('.hacts');
+    const top0 = mid ? mid.lastElementChild.getBoundingClientRect().bottom + 8 : 0, bot = (low ? low.getBoundingClientRect().top : innerHeight) - wrap.offsetHeight - 8;
+    const want = top0; // 一律貼在法語卡下方的天空，不蓋到佛菩薩與脅侍
+    wrap.style.top = Math.max(top0, Math.min(bot, want)) + 'px';
   };
   place(); addEventListener('resize', place);
 }
+
+/* 觀音遍入六道：按一下「向刀山」，刀山摧折、蓮花冒出、下半句經文浮現；再按「下一道」換下一道 */
+let sixI = 0;
+const SIX_GO = [['向刀山', 'Face the knives'], ['向火湯', 'Face the cauldron'], ['向地獄', 'Face the hells'], ['向餓鬼', 'Face the ghosts'], ['向修羅', 'Face the asuras'], ['向畜生', 'Face the animals']];
+const sixLabel = done => (done ? T('下一道 ›', 'Next path ›') : T(...SIX_GO[sixI]));
+function sixShow(svg) { svg.querySelectorAll('.rlm').forEach((g, k) => { g.classList.toggle('on', k === sixI); g.classList.remove('done'); }); }
+function sixStep(btn) {
+  const svg = app.querySelector('.hero .scene'); if (!svg) return;
+  const cur = svg.querySelectorAll('.rlm')[sixI];
+  if (!cur.classList.contains('done')) cur.classList.add('done');
+  else { sixI = (sixI + 1) % SIX_GO.length; sixShow(svg); }
+  btn.querySelector('span').textContent = sixLabel(svg.querySelectorAll('.rlm')[sixI].classList.contains('done'));
+}
+
+const SCENE_GIFTS = {"yaoshi": {"item": "pill", "chant": "藥師琉璃光如來", "chip": ["領靈丹", "Elixir"], "aria": ["向藥師佛領一顆靈丹", "Receive an elixir from the Medicine Buddha"], "give": ["藥師佛給你一顆靈丹", "The Medicine Buddha hands you an elixir"], "head": ["藥方", "Prescription"], "how": ["服法：一心稱念「南無藥師琉璃光如來」。", "How to take it: recite with a whole heart, “Namo Medicine Buddha of Lapis Light.”"], "ok": ["南無藥師琉璃光如來", "Namo Medicine Buddha"], "more": ["再領一顆", "Another one"], "count": ["這是你領到的第 {n} 顆靈丹", "Elixir number {n}"], "items": [["第一大願", "願我來世得阿耨多羅三藐三菩提時，自身光明，熾然照曜無量無數無邊世界，以三十二大丈夫相、八十隨好，莊嚴其身；令一切有情，如我無異。", "The first great vow", "In a future life, when I attain unsurpassed, perfect awakening, may my body blaze with light that shines on countless, boundless worlds, adorned with the thirty-two marks of a great person and the eighty fine features; and may every being become just as I am.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第二大願", "願我來世得菩提時，身如琉璃，內外明徹，淨無瑕穢，光明廣大，功德巍巍，身善安住，焰網莊嚴，過於日月；幽冥眾生，悉蒙開曉，隨意所趣，作諸事業。", "The second great vow", "In a future life, when I attain awakening, may my body be like lapis lazuli, clear inside and out, pure and flawless, its light vast, its merit towering, my body at rest and adorned with a net of flames brighter than the sun and moon; may beings in darkness all be awakened by it and go wherever they wish to do their work.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第三大願", "願我來世得菩提時，以無量無邊智慧方便，令諸有情，皆得無盡所受用物，莫令眾生有所乏少。", "The third great vow", "In a future life, when I attain awakening, may I, with boundless wisdom and skillful means, let all beings have endless things to use, and let none of them lack anything.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第四大願", "願我來世得菩提時，若諸有情行邪道者，悉令安住菩提道中；若行聲聞獨覺乘者，皆以大乘而安立之。", "The fourth great vow", "In a future life, when I attain awakening, may I settle all beings who follow wrong paths on the path to awakening, and establish those on the hearer and solitary-realizer vehicles in the Great Vehicle.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第五大願", "願我來世得菩提時，若有無量無邊有情，於我法中修行梵行，一切皆令得不缺戒，具三聚戒。設有毀犯，聞我名已，還得清淨，不墮惡趣。", "The fifth great vow", "In a future life, when I attain awakening, may all the countless beings who practise pure conduct in my Dharma keep their precepts unbroken and fulfil the three clusters of precepts. Should any break them, on hearing my name they will be pure again and not fall into the evil paths.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第六大願", "願我來世得菩提時，若諸有情，其身下劣，諸根不具，醜陋、頑愚、盲、聾、瘖、瘂、攣、躄、背僂、白癩、癲狂、種種病苦；聞我名已，一切皆得端正黠慧。諸根完具，無諸疾苦。", "The sixth great vow", "In a future life, when I attain awakening, if beings have weak bodies or incomplete faculties, if they are ugly, dull, blind, deaf, mute, crippled, lame, hunchbacked, leprous or deranged, suffering every kind of illness, then on hearing my name may they all become well-formed and bright, with every faculty complete and free of all illness.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第七大願", "願我來世得菩提時，若諸有情，眾病逼切，無救無歸，無醫無藥，無親無家，貧窮多苦，我之名號，一經其耳，病悉得除，身心安樂，家屬資具，悉皆豐足，乃至證得無上菩提。", "The seventh great vow", "In a future life, when I attain awakening, if beings are pressed by many illnesses, with no rescue and no refuge, no doctor and no medicine, no family and no home, poor and suffering, then once my name passes their ears may their illnesses all be cured, body and mind at ease, family and goods in plenty, until they realize unsurpassed awakening.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第八大願", "願我來世得菩提時，若有女人，為女百惡之所逼惱，極生厭離，願捨女身；聞我名已，一切皆得轉女成男，具丈夫相，乃至證得無上菩提。", "The eighth great vow", "In a future life, when I attain awakening, if a woman, tormented by the hundred hardships of a woman’s life, grows weary of them and wishes to leave the female body, then on hearing my name may she be reborn as a man with the marks of a great man, until she realizes unsurpassed awakening.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第九大願", "願我來世得菩提時，令諸有情，出魔羂網，解脫一切外道纏縛；若墮種種惡見稠林，皆當引攝置於正見，漸令修習諸菩薩行，速證無上正等菩提。", "The ninth great vow", "In a future life, when I attain awakening, may I lead all beings out of Māra’s net and free them from the bonds of other paths; those who have fallen into the thicket of wrong views I will gather in and set in right view, and little by little have them train in the bodhisattva practices and swiftly realize unsurpassed, perfect awakening.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第十大願", "願我來世得菩提時，若諸有情，王法所錄，縲縛鞭撻，繫閉牢獄，或當刑戮，及餘無量災難凌辱，悲愁煎迫，身心受苦；若聞我名，以我福德威神力故，皆得解脫一切憂苦。", "The tenth great vow", "In a future life, when I attain awakening, if beings are seized by the king’s law, bound and whipped, locked in prison or about to be executed, or suffer countless other disasters and insults, tormented by grief, body and mind in pain, then if they hear my name, by the power of my merit and spiritual might may they be freed from every sorrow and pain.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第十一大願", "願我來世得菩提時，若諸有情，飢渴所惱，為求食故造諸惡業；得聞我名，專念受持，我當先以上妙飲食，飽足其身；後以法味，畢竟安樂而建立之。", "The eleventh great vow", "In a future life, when I attain awakening, if beings are tormented by hunger and thirst and do evil to get food, then if they hear my name and hold to it single-mindedly, I will first fill their bodies with the finest food and drink, and afterwards with the taste of the Dharma establish them in lasting peace and joy.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"], ["第十二大願", "願我來世得菩提時，若諸有情，貧無衣服，蚊虻寒熱，晝夜逼惱；若聞我名，專念受持，如其所好，即得種種上妙衣服，亦得一切寶莊嚴具，華鬘塗香，鼓樂眾伎，隨心所翫，皆令滿足。", "The twelfth great vow", "In a future life, when I attain awakening, if beings are poor and without clothing, troubled day and night by mosquitoes, flies, cold and heat, then if they hear my name and hold to it single-mindedly, may they receive whatever fine clothing they like, every kind of jeweled ornament, garlands and fragrant oils, music and entertainment, all to their heart’s content.", "《藥師琉璃光如來本願功德經》", "Sutra of the Medicine Buddha’s Original Vows (T450)"]]}, "sukhavati": {"item": "lotus", "chant": "阿彌陀佛", "chip": ["種蓮花", "Plant a lotus"], "aria": ["請阿彌陀佛在七寶池為你種一朵蓮花", "Ask Amitābha to plant a lotus for you in the jeweled pond"], "give": ["阿彌陀佛在七寶池為你種下一朵蓮花", "Amitābha plants a lotus for you in the jeweled pond"], "head": ["四十八願", "Forty-eight vows"], "how": ["一心稱念「南無阿彌陀佛」，蓮花日日增長。", "Recite “Namo Amitābha” with a whole heart, and the lotus grows day by day."], "ok": ["南無阿彌陀佛", "Namo Amitābha"], "more": ["再種一朵", "Plant another"], "count": ["你在七寶池已有 {n} 朵蓮花", "You now have {n} lotuses in the jeweled pond"], "items": [["第一願", "設我得佛，國有地獄、餓鬼、畜生者，不取正覺。", "The first vow", "If, when I become a Buddha, there should be hells, hungry ghosts or animals in my land, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第二願", "設我得佛，國中人天壽終之後復更三惡道者，不取正覺。", "The second vow", "If, when I become a Buddha, the humans and devas of my land should fall again into the three evil paths after their lives end, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第十一願", "設我得佛，國中人天不住定聚必至滅度者，不取正覺。", "The eleventh vow", "If, when I become a Buddha, the humans and devas of my land do not dwell among those assured of awakening and surely reach nirvāṇa, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第十二願", "設我得佛，光明有能限量，下至不照百千億那由他諸佛國者，不取正覺。", "The twelfth vow", "If, when I become a Buddha, my light should have a limit, failing to shine even on a hundred thousand koṭis of nayutas of Buddha-lands, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第十三願", "設我得佛，壽命有能限量，下至百千億那由他劫者，不取正覺。", "The thirteenth vow", "If, when I become a Buddha, my lifespan should have a limit, even of a hundred thousand koṭis of nayutas of kalpas, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第十七願", "設我得佛，十方世界無量諸佛不悉咨嗟稱我名者，不取正覺。", "The seventeenth vow", "If, when I become a Buddha, the countless Buddhas of the worlds in the ten directions do not all praise and proclaim my name, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第十八願", "設我得佛，十方眾生至心信樂欲生我國，乃至十念，若不生者，不取正覺，唯除五逆、誹謗正法。", "The eighteenth vow", "If, when I become a Buddha, beings of the ten directions who with sincere faith and joy wish to be born in my land, even with ten thoughts, are not born there, may I not attain perfect awakening; excepted only are those who commit the five grave offences or slander the true Dharma.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第十九願", "設我得佛，十方眾生發菩提心修諸功德，至心發願欲生我國，臨壽終時，假令不與大眾圍遶現其人前者，不取正覺。", "The nineteenth vow", "If, when I become a Buddha, beings of the ten directions who bring forth the mind of awakening, cultivate merit and sincerely vow to be born in my land should not, at the end of their lives, see me appear before them surrounded by a great assembly, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第二十願", "設我得佛，十方眾生聞我名號、係念我國，殖諸德本、至心迴向欲生我國，不果遂者，不取正覺。", "The twentieth vow", "If, when I become a Buddha, beings of the ten directions who hear my name, keep my land in mind, plant roots of virtue and sincerely dedicate them toward birth in my land do not have their wish fulfilled, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第三十三願", "設我得佛，十方無量不可思議諸佛世界眾生之類，蒙我光明觸其體者，身心柔軟超過人天；若不爾者，不取正覺。", "The thirty-third vow", "If, when I become a Buddha, beings in the countless, inconceivable Buddha-worlds of the ten directions whose bodies are touched by my light do not become gentle and supple in body and mind beyond humans and devas, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第三十八願", "設我得佛，國中人天欲得衣服隨念即至，如佛所讚應法妙服自然在身；若有裁縫、染治、浣濯者，不取正覺。", "The thirty-eighth vow", "If, when I become a Buddha, the humans and devas of my land do not receive clothing the moment they think of it, fine Dharma robes such as the Buddhas praise appearing on their bodies of themselves, so that any should need cutting, sewing, dyeing or washing, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"], ["第四十七願", "設我得佛，他方國土諸菩薩眾聞我名字，不即得至不退轉者，不取正覺。", "The forty-seventh vow", "If, when I become a Buddha, bodhisattvas of other lands who hear my name do not at once reach the stage of non-retreat, may I not attain perfect awakening.", "《佛說無量壽經》卷上", "Sutra of Immeasurable Life (T360), fascicle 1"]]}, "tusita": {"item": "flower", "chant": "彌勒菩薩", "chip": ["接天花", "Catch a flower"], "aria": ["接彌勒菩薩散下的曼陀羅花", "Catch a māndārava flower from Maitreya"], "give": ["彌勒菩薩為你散下一朵曼陀羅花", "Maitreya scatters a māndārava flower for you"], "head": ["兜率法語", "From Tuṣita"], "how": ["一心稱念「南無當來下生彌勒尊佛」。", "Recite with a whole heart, “Namo Maitreya, the Buddha who is to come.”"], "ok": ["南無當來下生彌勒尊佛", "Namo Maitreya"], "more": ["再接一朵", "Catch another"], "count": ["這是你接到的第 {n} 朵天花", "Flower number {n}"], "items": [["彌勒本願", "使其作佛時，令我國中人民，無有諸垢瑕穢，於婬怒癡不大，慇懃奉行十善，我爾乃取無上正覺。", "Maitreya’s original vow", "When I become a Buddha, may the people of my land be free of every stain and flaw, their lust, anger and delusion slight, diligently practising the ten wholesome deeds; only then will I take unsurpassed, perfect awakening.", "《彌勒菩薩所問本願經》", "Sutra of Maitreya’s Original Vow (T349)"], ["彌勒菩薩晝夜所誦偈", "我悔一切過，勸助眾道德，歸命禮諸佛，令得無上慧。", "The verse Maitreya recites day and night", "I repent of all my faults, rejoice in and encourage every virtue, take refuge in and bow to all Buddhas: may I gain unsurpassed wisdom.", "《彌勒菩薩所問本願經》", "Sutra of Maitreya’s Original Vow (T349)"], ["大歸依處", "彌勒菩薩於未來世，當為眾生作大歸依處。若有歸依彌勒菩薩者，當知是人於無上道得不退轉。", "The great refuge", "In the future, Maitreya Bodhisattva will be a great refuge for beings. Know that whoever takes refuge in Maitreya Bodhisattva will not turn back from the unsurpassed path.", "《佛說觀彌勒菩薩上生兜率天經》", "Sutra on Maitreya’s Ascent to Tuṣita (T452)"], ["聞名往生", "若有得聞彌勒菩薩摩訶薩名者，聞已歡喜恭敬禮拜，此人命終如彈指頃即得往生", "Rebirth on hearing the name", "Whoever hears the name of Maitreya Bodhisattva-mahāsattva and, having heard it, joyfully and reverently bows, will at the end of life be reborn there in the time of a finger-snap.", "《佛說觀彌勒菩薩上生兜率天經》", "Sutra on Maitreya’s Ascent to Tuṣita (T452)"], ["聞名不墮", "但得聞是彌勒名者，命終亦不墮黑闇處、邊地、邪見、諸惡律儀，恒生正見眷屬成就，不謗三寶。", "Merely hearing the name", "Even one who only hears Maitreya’s name will not, at life’s end, fall into dark places, border lands, wrong views or evil ways, but will always be born with right view among good companions, never slandering the Three Jewels.", "《佛說觀彌勒菩薩上生兜率天經》", "Sutra on Maitreya’s Ascent to Tuṣita (T452)"], ["懺悔清淨", "聞是菩薩大悲名字，五體投地誠心懺悔，是諸惡業速得清淨。", "Purified by repentance", "Hearing this bodhisattva’s name of great compassion, if one prostrates fully and repents with a sincere heart, all evil karma is quickly purified.", "《佛說觀彌勒菩薩上生兜率天經》", "Sutra on Maitreya’s Ascent to Tuṣita (T452)"], ["稱名除罪", "若一念頃稱彌勒名，此人除却千二百劫生死之罪；但聞彌勒名合掌恭敬，此人除却五十劫生死之罪", "Calling the name", "If for a single thought one calls Maitreya’s name, one is freed from the wrongs of twelve hundred kalpas of birth and death; if one only hears Maitreya’s name and joins palms in reverence, one is freed from the wrongs of fifty kalpas.", "《佛說觀彌勒菩薩上生兜率天經》", "Sutra on Maitreya’s Ascent to Tuṣita (T452)"], ["兜率說法", "與諸天子各坐花座，晝夜六時，常說不退轉地法輪之行", "Teaching in Tuṣita", "Seated on flower thrones with the devas, through the six periods of day and night he always teaches the Dharma-wheel practice of the stage of non-retreat.", "《佛說觀彌勒菩薩上生兜率天經》", "Sutra on Maitreya’s Ascent to Tuṣita (T452)"]]}, "guanyin": {"item": "drop", "chant": "觀音菩薩", "chip": ["求甘露", "Nectar"], "aria": ["請觀音菩薩為你灑一滴甘露", "Ask Guanyin to sprinkle nectar on you"], "give": ["觀音菩薩用楊枝為你灑一滴甘露", "Guanyin sprinkles a drop of nectar on you with her willow branch"], "head": ["大悲十願", "Ten vows of great compassion"], "how": ["一心稱念「南無大悲觀世音菩薩」。", "Recite with a whole heart, “Namo Avalokiteśvara of great compassion.”"], "ok": ["南無大悲觀世音菩薩", "Namo Avalokiteśvara"], "more": ["再求一滴", "Another drop"], "count": ["這是你得到的第 {n} 滴甘露", "Drop number {n}"], "items": [["十大願・第一", "南無大悲觀世音！願我速知一切法。", "The ten great vows · 1", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly know all dharmas.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第二", "南無大悲觀世音！願我早得智慧眼。", "The ten great vows · 2", "Homage to the greatly compassionate Avalokiteśvara! May I soon gain the eye of wisdom.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第三", "南無大悲觀世音！願我速度一切眾。", "The ten great vows · 3", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly ferry all beings across.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第四", "南無大悲觀世音！願我早得善方便。", "The ten great vows · 4", "Homage to the greatly compassionate Avalokiteśvara! May I soon gain skillful means.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第五", "南無大悲觀世音！願我速乘般若船。", "The ten great vows · 5", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly board the prajñā boat.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第六", "南無大悲觀世音！願我早得越苦海。", "The ten great vows · 6", "Homage to the greatly compassionate Avalokiteśvara! May I soon cross the sea of suffering.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第七", "南無大悲觀世音！願我速得戒定道。", "The ten great vows · 7", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly attain the path of precepts and samādhi.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第八", "南無大悲觀世音！願我早登涅槃山。", "The ten great vows · 8", "Homage to the greatly compassionate Avalokiteśvara! May I soon climb the mountain of nirvāṇa.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第九", "南無大悲觀世音！願我速會無為舍。", "The ten great vows · 9", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly reach the house of the unconditioned.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第十", "南無大悲觀世音！願我早同法性身。", "The ten great vows · 10", "Homage to the greatly compassionate Avalokiteśvara! May I soon be one with the Dharma-nature body.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"]]}, "sixpaths": {"item": "drop", "chant": "觀音菩薩", "chip": ["求甘露", "Nectar"], "aria": ["請觀音菩薩為你灑一滴甘露", "Ask Guanyin to sprinkle nectar on you"], "give": ["觀音菩薩用楊枝為你灑一滴甘露", "Guanyin sprinkles a drop of nectar on you with her willow branch"], "head": ["大悲十願", "Ten vows of great compassion"], "how": ["一心稱念「南無大悲觀世音菩薩」。", "Recite with a whole heart, “Namo Avalokiteśvara of great compassion.”"], "ok": ["南無大悲觀世音菩薩", "Namo Avalokiteśvara"], "more": ["再求一滴", "Another drop"], "count": ["這是你得到的第 {n} 滴甘露", "Drop number {n}"], "items": [["十大願・第一", "南無大悲觀世音！願我速知一切法。", "The ten great vows · 1", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly know all dharmas.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第二", "南無大悲觀世音！願我早得智慧眼。", "The ten great vows · 2", "Homage to the greatly compassionate Avalokiteśvara! May I soon gain the eye of wisdom.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第三", "南無大悲觀世音！願我速度一切眾。", "The ten great vows · 3", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly ferry all beings across.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第四", "南無大悲觀世音！願我早得善方便。", "The ten great vows · 4", "Homage to the greatly compassionate Avalokiteśvara! May I soon gain skillful means.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第五", "南無大悲觀世音！願我速乘般若船。", "The ten great vows · 5", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly board the prajñā boat.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第六", "南無大悲觀世音！願我早得越苦海。", "The ten great vows · 6", "Homage to the greatly compassionate Avalokiteśvara! May I soon cross the sea of suffering.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第七", "南無大悲觀世音！願我速得戒定道。", "The ten great vows · 7", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly attain the path of precepts and samādhi.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第八", "南無大悲觀世音！願我早登涅槃山。", "The ten great vows · 8", "Homage to the greatly compassionate Avalokiteśvara! May I soon climb the mountain of nirvāṇa.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第九", "南無大悲觀世音！願我速會無為舍。", "The ten great vows · 9", "Homage to the greatly compassionate Avalokiteśvara! May I swiftly reach the house of the unconditioned.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"], ["十大願・第十", "南無大悲觀世音！願我早同法性身。", "The ten great vows · 10", "Homage to the greatly compassionate Avalokiteśvara! May I soon be one with the Dharma-nature body.", "《千手千眼觀世音菩薩廣大圓滿無礙大悲心陀羅尼經》", "Great Compassion Dhāraṇī Sutra (T1060)"]]}};
 
 function setBooks(ids) {
   if (!ids.length) return;
@@ -2315,7 +2433,8 @@ function syncTabs() {
   const scene = ['hall', 'rebirth', 'garden'].includes(view);
   tabbar.classList.toggle('hide', view === 'study' || view === 'home' || scene);
   document.body.classList.toggle('onhall', scene);
-  if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop(); // 離開往生延生堂、禪園就停聲音
+  if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop();
+  if (typeof chantStop === 'function' && view !== 'home') chantStop(); // 離開首頁就停念佛音效 // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'wrong' || view === 'level' ? 'stats' : view)));
 }
