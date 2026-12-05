@@ -281,7 +281,8 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .hgw{position:absolute;z-index:3;right:14px;display:flex;align-items:center;gap:8px}
 .hgw.six{flex-wrap:nowrap;justify-content:flex-end}
 .hsix{flex:1 1 0;min-width:0;order:-1;margin:0;text-align:left;font:600 15px/1.4 'Noto Serif TC','Songti TC',serif;letter-spacing:.03em;color:#fff4d8;text-shadow:0 1px 3px #1a0c10,0 0 10px rgba(26,12,16,.8)}
-.hsix .c2{opacity:0;transition:opacity 1.2s .4s}.hsix.done .c2{opacity:1}
+.hsix{white-space:nowrap;min-height:21px}.hsix.en{white-space:normal;font-size:13px;line-height:18px;min-height:54px}
+.hsix .c2{opacity:0;transition:none}.hsix.shown .c2{opacity:1;transition:opacity 1.2s .3s}
 .scene{transition:transform .5s cubic-bezier(.3,.7,.3,1)}
 .hchant{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,230,160,.6);background:rgba(40,24,10,.45);color:#fff3c8;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .hchant[aria-pressed="true"]{background:rgba(226,179,74,.85);color:#2a1606;border-color:#f2d27a}.hchant:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}.hchant:active{transform:scale(.94)}
@@ -1683,7 +1684,7 @@ function sceneHook() {
   const hero = app.querySelector('.hero'); if (!hero) return;
   const wrap = document.createElement('div'); wrap.className = 'hgw';
   wrap.innerHTML = `<button class="hyao" aria-label="${T(...g.aria)}">${giftIcon(g.item, 22)}<span>${T(...g.chip)}</span></button><button class="hchant" aria-pressed="${!!shopS().chant}" aria-label="${T('念佛音效：', 'Chanting sound: ') + g.chant}">${chantIcon(!!shopS().chant)}</button>`;
-  if (key === 'sixpaths') { wrap.classList.add('six'); wrap.insertAdjacentHTML('beforeend', '<p class="hsix" aria-live="polite"><span class="c1"></span><span class="c2"></span></p>'); }
+  if (key === 'sixpaths') { wrap.classList.add('six'); wrap.insertAdjacentHTML('beforeend', `<p class="hsix${isEn() ? ' en' : ''}" aria-live="polite"><span class="c1"></span><span class="c2"></span></p>`); }
   hero.append(wrap);
   const chip = wrap.querySelector('.hyao');
   if (key === 'sixpaths') {
@@ -1737,8 +1738,8 @@ const sixLabel = done => (done ? T('下一道 ›', 'Next path ›') : T(...SIX_
 function sixCap(svg) {
   const p = app.querySelector('.hero .hsix'), g = svg.querySelectorAll('.rlm')[sixI]; if (!p || !g) return;
   p.querySelector('.c1').textContent = g.dataset.c1; p.querySelector('.c2').textContent = (isEn() ? ' ' : '') + g.dataset.c2;
-  p.classList.toggle('done', g.classList.contains('done'));
-  dispatchEvent(new Event('resize')); // 字幕變兩行時，重新排按鈕列與主尊位置
+  p.classList.toggle('shown', g.classList.contains('done')); // 不用 .done：跟練習完成頁的 .done 樣式撞名
+  const h = p.offsetHeight; if (h !== +p.dataset.h) { p.dataset.h = h; dispatchEvent(new Event('resize')); } // 只有字幕高度真的變了才重排
 }
 function sixShow(svg) { svg.querySelectorAll('.rlm').forEach((g, k) => { g.classList.toggle('on', k === sixI); g.classList.remove('done'); }); sixCap(svg); }
 function sixStep(btn) {
