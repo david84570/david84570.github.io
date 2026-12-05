@@ -312,6 +312,13 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .wqd{padding:0 0 14px}
 .wqd .lw{font-size:13.5px;color:var(--bad);margin:0 0 6px}
 .wqd .more{margin-top:8px}
+button.stat.lvbtn{font:inherit;color:inherit;cursor:pointer;width:100%;position:relative}
+button.stat.lvbtn i{position:absolute;right:8px;top:6px;font-style:normal;color:var(--muted);font-size:14px}
+button.stat.lvbtn:hover,button.stat.lvbtn:focus-visible{border-color:var(--accent);outline:none}
+.lvhint{font-size:12.5px;color:var(--muted);margin:8px 2px 0}
+.wqn small{display:block;color:var(--muted);font-size:12px}
+.wqn.due{color:var(--accent)}
+.lvbox{font-size:13.5px;color:var(--ink-2);margin:0 0 8px;line-height:1.6}
 .note{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:12px;padding:10px 14px;margin:18px 0}
 .empty{color:var(--muted);text-align:center;padding:30px 0}
 .zh2{font-size:13.5px;color:var(--muted);margin:6px 0}
@@ -1716,7 +1723,8 @@ function stats() {
   app.innerHTML = `<p class="eyebrow">${T('進度', 'Progress')}</p><h1>${T('修學紀錄', 'Study record')}</h1>
     <div class="stats3"><div class="stat"><b>${streak()}</b><small>${T('連續天數', 'day streak')}</small></div><div class="stat"><b>${Object.values(S.log).reduce((a, b) => a + b, 0)}</b><small>${T('累計答題', 'answered')}</small></div><div class="stat"><b>${Math.round(cnt[3] / cs.length * 100)}%</b><small>${T('已熟', 'mastered')}</small></div></div>
     <p class="h2">${T('名相狀態', 'Term status')}</p>
-    <div class="boxes">${[[T('未學', 'New'), 'var(--surface-2)'], [T('剛學', 'Just learned'), 'var(--bad)'], [T('熟悉中', 'Familiar'), 'var(--accent)'], [T('已熟', 'Mastered'), 'var(--ok)']].map(([n, c], i) => `<div class="stat"><b style="color:${i ? c : 'var(--muted)'}">${cnt[i]}</b><small>${n}</small></div>`).join('')}</div>
+    <div class="boxes">${[[T('未學', 'New'), 'var(--surface-2)'], [T('剛學', 'Just learned'), 'var(--bad)'], [T('熟悉中', 'Familiar'), 'var(--accent)'], [T('已熟', 'Mastered'), 'var(--ok)']].map(([n, c], i) => i ? `<button class="stat lvbtn" data-lv="${i}" aria-label="${T(`看${n}的 ${cnt[i]} 題和複習時間`, `See the ${cnt[i]} ${n.toLowerCase()} cards and when they come back`)}"><b style="color:${c}">${cnt[i]}</b><small>${n}</small><i aria-hidden="true">›</i></button>` : `<div class="stat"><b style="color:var(--muted)">${cnt[i]}</b><small>${n}</small></div>`).join('')}</div>
+    <p class="lvhint">${T('點「剛學」「熟悉中」「已熟」，可以看裡面有哪些題、什麼時候再出來複習。', 'Tap a status to see its cards and when each comes back for review.')}</p>
     <p class="h2">${T('近三十天', 'Last 30 days')}</p>
     <div class="heat" aria-label="${T('近三十天每日答題量', 'Questions answered per day, last 30 days')}">${days.map(d => { const v = S.log[d] || 0; return `<i title="${v} ${T('題', 'answered')}" style="${v ? `background:color-mix(in srgb,var(--accent) ${25 + 75 * v / max}%,transparent)` : ''}"></i>`; }).join('')}</div>
     <p class="h2">${T('錯題本', 'Missed questions')}</p>
@@ -1737,6 +1745,7 @@ function stats() {
     </details>
     ${isEn() ? '<p class="note">Source texts: Demonstration of Consciousness Only (Cheng weishi lun), Abhidharmakośa, Hundred Dharmas commentary, Thirty Verses, Zhonglun and Xiao zhiguan from the CBETA Taishō canon; Visuddhimagga from the CBETA Chinese Pāli canon (Yuanheng Temple translation), checked word for word. Theravāda English sentences in the Bodhi deck are from Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>. Yogācāra English terms follow Cook 1999. Śūraṅgama English terms follow the BTTS translation (2009); passages labelled BTTS are quoted from it. English explanations and verse translations in this app are written for study and are not quoted from published translations.</p>' : ''}<p class="note" ${isEn() ? 'hidden' : ''}>原文出處：《成唯識論》《阿毘達磨俱舍論》《大乘百法明門論解》《唯識三十論頌》《中論》《修習止觀坐禪法要》依 CBETA 大正藏，《清淨道論》依 CBETA 漢譯南傳大藏經（元亨寺），逐字核對；綜合問答中南傳的數目依 Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>。唯識英譯依 Cook 1999。楞嚴經英文名相依萬佛城佛經翻譯委員會（BTTS）2009 年譯本。</p>`;
   app.querySelector('#wgo')?.addEventListener('click', () => go('wrong'));
+  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lvl = +b.dataset.lv; lvOpen = null; go('level'); });
   bindBackup();
   if (openBackup) { openBackup = false; requestAnimationFrame(() => app.querySelector('#bkbox')?.scrollIntoView({ block: 'start' })); } // go() 會先捲回頂端，下一格再捲到備份區
 }
@@ -1796,6 +1805,60 @@ function wrong() {
   app.querySelectorAll('[data-wq]').forEach(b => b.onclick = () => { wOpen = wOpen === b.dataset.wq ? null : b.dataset.wq; wrong(); });
 }
 
+// 名相狀態清單：剛學（第 1–2 格）、熟悉中（3–4 格）、已熟（5 格以上），每題看下次複習是哪天
+let lvl = 1, lvSort = 'due', lvOpen = null;
+const lvBkOpen = new Set();
+const LV_RANGE = [null, [1, 3], [3, MASTER], [MASTER, 99]];
+const stName = i => [T('未學', 'New'), T('剛學', 'Just learned'), T('熟悉中', 'Familiar'), T('已熟', 'Mastered')][i];
+const inLv = (c, i) => { const b = st(c.id).b; return S.cards[c.id] && b >= LV_RANGE[i][0] && b < LV_RANGE[i][1]; };
+const daysLeft = c => st(c.id).due - today();
+const paused = c => !S.books.includes(bkOf(c));
+const dueDay = c => new Date(st(c.id).due * 864e5).toLocaleDateString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+const dueTxt = c => { const d = daysLeft(c); return d <= 0 ? T('今天複習', 'Due today') : d === 1 ? T('明天', 'Tomorrow') : T(`${d} 天後`, `In ${d} days`); };
+function level() {
+  const t = today(), cs = DATA.cards.filter(c => inLv(c, lvl));
+  const byDue = (a, b) => st(a.id).due - st(b.id).due || st(a.id).b - st(b.id).b;
+  const counts = [1, 2, 3].map(i => DATA.cards.filter(c => inLv(c, i)).length);
+  const todayIds = cs.filter(c => !paused(c) && daysLeft(c) <= 0).map(c => c.id);
+  const item = c => {
+    const s = st(c.id), open = lvOpen === c.id, pz = paused(c);
+    const right = pz ? `<span class="wqn">${T('暫停', 'Paused')}<small>${T('這本書沒在學', 'book not in study')}</small></span>`
+      : `<span class="wqn${daysLeft(c) <= 0 ? ' due' : ''}">${dueTxt(c)}<small>${dueDay(c)}</small></span>`;
+    const nxt = Math.min(IV.length - 1, s.b + 1);
+    const box = open ? `<p class="lvbox">${T(`在第 ${s.b} 格（間隔 ${IV[s.b]} 天）。下次答對升到第 ${nxt} 格，再隔 ${IV[nxt]} 天出來；答錯回到「剛學」第 1 格，隔天再出。`, `Box ${s.b} (every ${IV[s.b]} day${IV[s.b] > 1 ? 's' : ''}). Answer right next time and it moves to box ${nxt}, back in ${IV[nxt]} days; miss it and it drops to box 1, back tomorrow.`)}${pz ? T('這本書目前不在「在學的書」裡，到期也不會出來；在「我的書」打開它就會恢復。', ' Its book is not in your study list, so it will not come up until you turn the book back on in My books.') : ''}${s.w ? T(`　答錯過 ${s.w} 次。`, ` Missed ${s.w}×.`) : ''}</p>` : '';
+    return `<div class="wq${open ? ' open' : ''}"><button class="wqh" data-lq="${c.id}" aria-expanded="${open}"><span class="wqt">${esc(label(c))}</span>${right}</button>
+      ${open ? `<div class="wqd">${box}${detail(c, 'recall')}<button class="more" data-lone="${c.id}">${T('現在先練這一題', 'Practise this one now')}</button></div>` : ''}</div>`;
+  };
+  let body;
+  if (!cs.length) body = `<p class="empty">${T(`「${stName(lvl)}」裡還沒有題目`, `Nothing in "${stName(lvl)}" yet`)}</p>`;
+  else if (lvSort === 'due') {
+    const buckets = [[T('今天要複習', 'Due today'), c => daysLeft(c) <= 0], [T('明天', 'Tomorrow'), c => daysLeft(c) === 1], [T('一週內', 'Within a week'), c => daysLeft(c) <= 7], [T('一個月內', 'Within a month'), c => daysLeft(c) <= 30], [T('一個月以後', 'Later'), () => true]];
+    const left = cs.filter(c => !paused(c)).sort(byDue), out = [];
+    buckets.forEach(([name, f]) => { const g = left.filter(c => !out.includes(c) && f(c)); if (g.length) { out.push(...g); body = (body || '') + `<p class="wu">${name}・${g.length}</p>${g.map(item).join('')}`; } });
+    const pz = cs.filter(paused);
+    if (pz.length) body = (body || '') + `<p class="wu">${T('暫停中（書沒在學）', 'Paused (book not in study)')}・${pz.length}</p>${pz.map(item).join('')}`;
+  } else {
+    const groups = {};
+    cs.forEach(c => (groups[bkOf(c)] ||= []).push(c));
+    const ids = [...BOOKS.map(b => b.id).filter(id => groups[id]), ...Object.keys(groups).filter(id => !bookById[id])];
+    body = ids.map(id => `<details class="wbk" data-lb="${esc(id)}" ${ids.length <= 2 || lvBkOpen.has(id) ? 'open' : ''}><summary><span>${esc(bkName(id))}</span><small style="color:var(--muted)">${groups[id].length}</small></summary>${groups[id].sort(byDue).map(item).join('')}</details>`).join('');
+  }
+  const chip = (k, v, cur, n) => `<button class="${cur === v ? 'on' : ''}" data-${k}="${v}">${n}</button>`;
+  app.innerHTML = `<button class="wback" id="lback">‹ ${T('進度', 'Progress')}</button><h1>${stName(lvl)}</h1>
+    <div class="filters" role="group" aria-label="${T('名相狀態', 'Status')}">${[1, 2, 3].map(i => chip('lvf', i, lvl, `${stName(i)} ${counts[i - 1]}`)).join('')}</div>
+    <p class="note">${[T('剛學：第 1–2 格，隔 1–2 天就再出來。', 'Just learned: boxes 1–2, back in 1–2 days.'), T('熟悉中：第 3–4 格，隔 4–7 天出來。', 'Familiar: boxes 3–4, back in 4–7 days.'), T('已熟：第 5 格以上，隔 15、30、60，最長 120 天出來一次。', 'Mastered: box 5 and up, back every 15, 30, 60 and at most 120 days.')][lvl - 1]}${T('每答對一次升一格、間隔拉長；答錯就回到剛學。', ' Each right answer moves a card up a box and lengthens the gap; a miss sends it back to the start.')}</p>
+    ${todayIds.length ? `<button class="big" id="ltoday">${T(`先複習今天到期的（${Math.min(todayIds.length, ROUND)} 題）`, `Review what is due today (${Math.min(todayIds.length, ROUND)})`)}</button>` : ''}
+    <div class="filters sub" role="group" aria-label="${T('排列', 'Sort')}" style="margin-top:14px">${chip('lvs', 'due', lvSort, T('依複習時間', 'By review date'))}${chip('lvs', 'book', lvSort, T('依書分類', 'By book'))}</div>
+    ${body}`;
+  app.querySelector('#lback').onclick = () => go('stats');
+  app.querySelector('#ltoday')?.addEventListener('click', () => startDrill(todayIds));
+  app.querySelectorAll('[data-lvf]').forEach(b => b.onclick = () => { lvl = +b.dataset.lvf; lvOpen = null; level(); });
+  app.querySelectorAll('[data-lvs]').forEach(b => b.onclick = () => { lvSort = b.dataset.lvs; lvOpen = null; level(); });
+  app.querySelectorAll('[data-lb]').forEach(d => d.addEventListener('toggle', () => d.open ? lvBkOpen.add(d.dataset.lb) : lvBkOpen.delete(d.dataset.lb)));
+  app.querySelectorAll('[data-lone]').forEach(b => b.onclick = () => startDrill([b.dataset.lone]));
+  app.querySelectorAll('[data-lq]').forEach(b => b.onclick = () => { lvOpen = lvOpen === b.dataset.lq ? null : b.dataset.lq; level(); });
+}
+
 function toggleLang() { S.lang = isEn() ? 'zh' : 'en'; save(); }
 function syncTabs() {
   document.documentElement.lang = T('zh-Hant-TW', 'en');
@@ -1810,7 +1873,7 @@ function syncTabs() {
   document.body.classList.toggle('onhall', scene);
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop(); // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'wrong' ? 'stats' : view)));
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'wrong' || view === 'level' ? 'stats' : view)));
 }
 function render() {
   syncTabs();
@@ -1819,8 +1882,8 @@ function render() {
   VIEWS[view]();
 }
 // 分頁登記表：公開版會由 build 插入排行榜（lb.js），在這裡加上 board 分頁
-const VIEWS = { home, books, me, dict, stats, wrong };
-const SUBVIEWS = ['books', 'me', 'dict', 'stats', 'wrong'];
+const VIEWS = { home, books, me, dict, stats, wrong, level };
+const SUBVIEWS = ['books', 'me', 'dict', 'stats', 'wrong', 'level'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
