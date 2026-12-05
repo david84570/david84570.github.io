@@ -1721,8 +1721,10 @@ function syncTabs() {
   document.getElementById('tb-board').textContent = T('排行', 'Board');
   document.getElementById('tb-books').textContent = T('我的書', 'My books');
   if (view !== 'home' && typeof tourEnd === 'function') tourEnd();
-  tabbar.classList.toggle('hide', view === 'study' || view === 'home' || view === 'hall');
-  document.body.classList.toggle('onhall', view === 'hall');
+  const scene = ['hall', 'rebirth', 'garden'].includes(view);
+  tabbar.classList.toggle('hide', view === 'study' || view === 'home' || scene);
+  document.body.classList.toggle('onhall', scene);
+  if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop(); // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
 }
@@ -1755,7 +1757,7 @@ const DED_VERSE = ['願以此功德　莊嚴佛淨土', '上報四重恩　下�
 
 const SHOP_DEF = { gift: 0, scene: 'desert', frame: '', sound: '', lamp: 0, spent: 0, ded: 0, seenE: 0 };
 // 同一個物件一直用下去（只補缺的欄位），免得各處拿到不同的副本
-function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; return s; }
+function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; if (!s.of || typeof s.of !== 'object' || Array.isArray(s.of)) s.of = {}; if (!Array.isArray(s.tab)) s.tab = []; return s; }
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
 const meritEarned = () => (shopS().gift || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + ((S.hall && S.hall.days) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
@@ -1844,6 +1846,7 @@ function shop() {
     ${sec('sc', T('首頁場景', 'Home scenes'))}
     ${lb ? sec('fr', T('頭像外框', 'Avatar frames'), T('排行榜上大家都看得到。', 'Everyone on the leaderboard can see it.')) : ''}
     ${sec('so', T('答對音效', 'Sound for a right answer'), T('答對時響一聲。手機要打開聲音才聽得到。', 'Plays when you answer right. Your phone’s sound needs to be on.'))}
+    ${offerShopHtml()}
     ${lb ? `<p class="h2">${T('供燈', 'Offer a lamp')}</p><section class="slamp">${lampSvg(30)}<div><p>${lampOn ? T(`你的燈亮到 ${lampTill}。排行榜上名字旁有一盞燈。`, `Your lamp is lit until ${lampTill}; a lamp shows next to your name on the board.`) : T(`點一盞燈，${LAMP_DAYS} 天內排行榜上你的名字旁會亮著。`, `Light a lamp: for ${LAMP_DAYS} days it shines next to your name on the board.`)}</p>
       <button class="sbtn buy" id="slamp" ${meritBal() < LAMP_COST || s.lamp >= t + LAMP_MAX_AHEAD - LAMP_DAYS ? 'disabled' : ''}>${lampOn ? T(`再添 ${LAMP_DAYS} 天・${LAMP_COST} 點`, `Add ${LAMP_DAYS} days · ${LAMP_COST}`) : T(`供燈・${LAMP_COST} 點`, `Light it · ${LAMP_COST}`)}</button></div></section>
     <p class="h2">${T('迴向', 'Dedicate merit')}</p><section class="sded">
@@ -1852,6 +1855,7 @@ function shop() {
       <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section>` : ''}
     <details class="sgift"><summary>${T('輸入贈點代碼', 'Enter a gift code')}</summary><form id="sgiftf"><input id="sgifti" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('代碼', 'Code')}" aria-label="${T('贈點代碼', 'Gift code')}"><button class="sbtn">${T('兌換', 'Redeem')}</button></form></details>`;
   shopMsg = '';
+  offerShopBind();
   app.querySelector('#sgiftf').onsubmit = e => { e.preventDefault(); const v = app.querySelector('#sgifti').value; if (v.trim()) meritGift(v); };
   app.querySelectorAll('[data-try]').forEach(b => b.onclick = () => meritChime(b.dataset.try));
   app.querySelectorAll('[data-use]').forEach(b => b.onclick = () => shopUse(...b.dataset.use.split(':')));
@@ -1865,7 +1869,7 @@ function shop() {
   app.querySelector('#slamp')?.addEventListener('click', () => {
     if (!meritSpend(LAMP_COST)) return;
     s.lamp = Math.min(Math.max(s.lamp, t - 1) + LAMP_DAYS, t + LAMP_MAX_AHEAD); save();
-    shopMsg = T('燈點上了。', 'The lamp is lit.') + shopSyncNote(); PROFILE.sync && PROFILE.sync(); shop();
+    shopMsg = T('燈點上了。', 'The lamp is lit.') + shopSyncNote(); PROFILE.sync && PROFILE.sync(); shop(); offerDlgOf(OFFER_LAMP);
   });
   app.querySelectorAll('[data-ded]').forEach(b => b.onclick = async () => {
     const n = +b.dataset.ded; if (meritBal() < n) return;
@@ -1947,6 +1951,326 @@ shopS();
   document.head.append(css);
 }
 
+/* ---------- 供養：香、花、果、幢幡、寶蓋＋往生蓮位、延生祿位 ----------
+   在福報商店兌換；供品擺在萬佛殿與往生延生堂的佛前（OFFER_DAYS 天），牌位放在往生延生堂（TAB_DAYS 天，七七四十九日）。
+   兌換後跳出一段經論，說明這種供養的功德。引文全部依 CBETA 逐字核對（大正藏，卷、品見 cite）；英文是本 app 自譯。
+   牌位上的名字只存在使用者自己的進度裡（S.shop.tab），不上傳排行榜。build 插在 merit.js 之後。 */
+const OFFER_DAYS = 7, OFFER_MAX_AHEAD = 30, TAB_COST = 10, TAB_DAYS = 49, TAB_MAX = 8, TAB_NAME_MAX = 12;
+// [鍵, 點數, 中文, English, 經文, 英譯, 出處, 出處（英）]
+const OFFER = [
+  ['incense', 5, '香', 'Incense', '最勝衣服最勝香，末香燒香與燈燭，一一皆如妙高聚，我悉供養諸如來。',
+    'The finest robes and the finest incense, powdered incense, burning incense, lamps and candles, each heaped as high as Mount Sumeru: all these I offer to the Tathāgatas.',
+    '《華嚴經》卷四十・普賢行願品', 'Avataṃsaka Sūtra, fasc. 40, Samantabhadra’s Vows'],
+  ['flower', 5, '花', 'Flowers', '若人散亂心，乃至以一華，供養於畫像，漸見無數佛。',
+    'If someone, even with a scattered mind, offers just one flower to a painted image, they will gradually see countless Buddhas.',
+    '《法華經》卷一・方便品', 'Lotus Sūtra, fasc. 1, ch. 2 “Skilful Means”'],
+  ['fruit', 5, '果', 'Fruit', '具飯、百味五果、汲灌盆器、香油錠爥、床敷臥具，盡世甘美以著盆中，供養十方大德眾僧。',
+    'Prepare rice, food of a hundred flavours and the five kinds of fruit, basins for washing, fragrant oil, lamps and candles, beds and bedding; put the best the world has into the bowl and offer it to the virtuous Saṅgha of the ten directions.',
+    '《佛說盂蘭盆經》', 'Ullambana Sūtra'],
+  ['banner', 15, '幢幡', 'Banners', '若人於塔廟、寶像及畫像，以華香幡蓋，敬心而供養……皆已成佛道。',
+    'If people, at stupas and shrines, before jewelled or painted images, reverently offer flowers, incense, banners and canopies … all of them have already attained the Buddha way.',
+    '《法華經》卷一・方便品', 'Lotus Sūtra, fasc. 1, ch. 2 “Skilful Means”'],
+  ['canopy', 20, '寶蓋', 'Canopy', '以諸最勝妙華鬘，妓樂塗香及傘蓋，如是最勝莊嚴具，我以供養諸如來。',
+    'With the finest garlands of flowers, music, scented ointments and parasols, with all such supreme adornments, I make offerings to the Tathāgatas.',
+    '《華嚴經》卷四十・普賢行願品', 'Avataṃsaka Sūtra, fasc. 40, Samantabhadra’s Vows'],
+];
+const OFFER_LAMP = ['lamp', 10, '燈', 'Lamp', '彼施燈者，所得福聚無量無邊，不可算數，唯有如來乃能了知。',
+  'The merit gathered by one who offers lamps is measureless and boundless, beyond counting; only the Tathāgata can know it fully.',
+  '《佛說施燈功德經》', 'Sūtra on the Merit of Offering Lamps'];
+// 往生蓮位（黃）、延生祿位（紅）
+const TABLET = {
+  w: ['往生蓮位', 'Rebirth tablet', '佛力超薦', 'For the departed', '若能更為身死之後，七七日內，廣造眾善，能使是諸眾生，永離惡趣，得生人天，受勝妙樂，現在眷屬，利益無量。',
+    'If, after someone has died, their family does many good deeds for them within the forty-nine days, those beings can leave the evil paths forever and be born among humans and gods, enjoying sublime happiness; and the living family benefits without measure.',
+    '《地藏菩薩本願經》卷下・利益存亡品', 'Sūtra of the Past Vows of Earth Store Bodhisattva, fasc. 3, ch. 7'],
+  y: ['延生祿位', 'Long-life tablet', '佛光注照', 'For the living', '隨所樂願，一切皆遂：求長壽得長壽，求富饒得富饒，求官位得官位，求男女得男女。',
+    'Whatever they wish for is fulfilled: those who seek long life gain long life, those who seek wealth gain wealth, those who seek office gain office, those who seek a son or daughter gain one.',
+    '《藥師琉璃光如來本願功德經》', 'Sūtra of the Medicine Master Buddha'],
+};
+const OFFER_DHARMA = ['諸供養中，法供養最。', 'Of all offerings, the offering of the Dharma is supreme.', '《華嚴經》卷四十・普賢行願品', 'Avataṃsaka Sūtra, fasc. 40'];
+
+/* 24×24 小圖（商店與通知用）；殿裡另外畫大的 */
+const OFFER_ICON = {
+  incense: '<path d="M9.6 12V4.5M12 12V3.5M14.4 12V4.5" stroke="#8a4a22" stroke-width=".9"/><circle cx="9.6" cy="4.4" r=".8" fill="#ff7a3a"/><circle cx="12" cy="3.4" r=".8" fill="#ff7a3a"/><circle cx="14.4" cy="4.4" r=".8" fill="#ff7a3a"/><path class="ofsm" d="M12 3Q10 1.5 12.4 0" stroke="#bbb" stroke-width=".7" fill="none"/><rect x="4" y="11.5" width="16" height="2.2" rx="1.1" fill="#e0b24a"/><path d="M5 13.6h14l-1.8 5.4H6.8z" fill="#b8862c"/><path d="M8 19l-1.2 2.6M16 19l1.2 2.6" stroke="#8a5a1a" stroke-width="1.4"/>',
+  flower: '<path d="M8.6 13h6.8l-.8 8.5H9.4z" fill="#3b6f9a"/><path d="M9.6 13h4.8" stroke="#d9a93a"/><path d="M12 13V8M12 10l-3-3M12 10l3-3" stroke="#4f8a3a" stroke-width=".9"/><g fill="#f3a3b8" stroke="#c0577a" stroke-width=".4"><ellipse cx="12" cy="6" rx="2" ry="3"/><ellipse cx="8.4" cy="6.8" rx="1.6" ry="2.4" transform="rotate(-35 8.4 6.8)"/><ellipse cx="15.6" cy="6.8" rx="1.6" ry="2.4" transform="rotate(35 15.6 6.8)"/></g>',
+  fruit: '<ellipse cx="12" cy="19" rx="9" ry="2.2" fill="#d9a93a"/><path d="M8 19.5h8l-1 2.5H9z" fill="#b8862c"/><g fill="#f08a24" stroke="#b5561a" stroke-width=".4"><circle cx="8.6" cy="16.2" r="2.6"/><circle cx="15.4" cy="16.2" r="2.6"/><circle cx="12" cy="16.6" r="2.7"/><circle cx="10.3" cy="12.6" r="2.5"/><circle cx="13.7" cy="12.6" r="2.5"/><circle cx="12" cy="9" r="2.4"/></g><path d="M12 6.6l1.2-1.2" stroke="#4f8a3a"/>',
+  banner: '<rect x="5" y="2" width="14" height="1.6" rx=".8" fill="#d9a93a"/><path d="M7 3.6h10v4H7z" fill="#b23a2a"/><path d="M7 7.6h10v4H7z" fill="#d9a93a"/><path d="M7 11.6h10v4H7z" fill="#2e5a8a"/><path d="M7 15.6h10v3l-2.5 3-2.5-2.2-2.5 2.2-2.5-3z" fill="#b23a2a"/><path d="M6 4v14M18 4v14" stroke="#e8c071" stroke-width=".6"/>',
+  canopy: '<path d="M12 2.5v3" stroke="#d9a93a" stroke-width="1.2"/><circle cx="12" cy="2.3" r="1.1" fill="#f2cf6a"/><path d="M3 11Q4 5 12 5t9 6z" fill="#c23a2a"/><path d="M3 11h18v2.2H3z" fill="#d9a93a"/><path d="M4 13.2v5M8 13.2v6M12 13.2v6.5M16 13.2v6M20 13.2v5" stroke="#e2a0a8" stroke-width=".9"/><g fill="#f2cf6a"><circle cx="4" cy="18.4" r=".9"/><circle cx="8" cy="19.4" r=".9"/><circle cx="12" cy="19.9" r=".9"/><circle cx="16" cy="19.4" r=".9"/><circle cx="20" cy="18.4" r=".9"/></g>',
+  lamp: '<path d="M12 2.5C14.6 6 15 8.6 12 11.5 9 8.6 9.4 6 12 2.5Z" fill="#f6b33c"/><path d="M12 5.6c1 1.5 1.1 2.7 0 3.9-1.1-1.2-1-2.4 0-3.9Z" fill="#fff1b8"/><path d="M4 13h16c-.6 3.6-3.8 6-8 6s-7.4-2.4-8-6Z" fill="#c9822f"/><path d="M8.5 19h7l1 2.5h-9Z" fill="#9a5d1f"/>',
+  w: '<path d="M7 5q5-4 10 0v16H7z" fill="#e9c24a" stroke="#9a7420" stroke-width=".6"/><path d="M5.5 21h13v1.6h-13z" fill="#9a7420"/><path d="M12 7v11" stroke="#6a4a10" stroke-width=".8" stroke-dasharray="1.6 1"/>',
+  y: '<path d="M7 5q5-4 10 0v16H7z" fill="#c8322a" stroke="#7a1c14" stroke-width=".6"/><path d="M5.5 21h13v1.6h-13z" fill="#7a1c14"/><path d="M12 7v11" stroke="#f2cf6a" stroke-width=".8" stroke-dasharray="1.6 1"/>',
+};
+const offerSvg = (k, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" class="ofi">${OFFER_ICON[k]}</svg>`;
+// 哪些供品現在擺著（到期日 ≥ 今天）
+const offerOn = k => (shopS().of[k] || 0) >= today();
+const tabsOn = () => shopS().tab.filter(x => x.till >= today());
+const dayStr = d => new Date(d * 864e5).toLocaleDateString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+
+/* 兌換後的功德說明 */
+function offerDlg(icon, title, q, en, cite, citeEn, extra = '') {
+  const dlg = document.createElement('dialog'); dlg.className = 'ofdlg';
+  dlg.innerHTML = `<button class="ofx" aria-label="${T('關閉', 'Close')}">×</button>
+    <div class="ofhd">${offerSvg(icon, 56)}<h2>${esc(title)}</h2></div>
+    <blockquote lang="zh-Hant" class="${isEn() ? 'sub' : ''}">${esc(q)}</blockquote>
+    ${isEn() ? `<blockquote lang="en">${esc(en)}</blockquote>` : `<p class="ofen" lang="en">${esc(en)}</p>`}
+    <cite>${esc(T(cite, citeEn))}</cite>
+    ${extra}
+    <p class="ofnote">${T('在 app 裡的供養是表法，功德在恭敬心。有機會也到道場親自供養。', 'An offering in the app is a gesture; its merit lies in the reverent mind. When you can, make offerings at a monastery in person too.')}</p>
+    <button class="ofok">${T('隨喜', 'Rejoice')}</button>`;
+  document.body.append(dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.querySelector('.ofx').onclick = close; dlg.querySelector('.ofok').onclick = close;
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dlg.showModal();
+  meritChime(shopS().sound || 'inkin');
+}
+const offerDlgOf = (o, extra) => offerDlg(o[0], T(`供${o[2]}・功德`, `Offering ${o[3].toLowerCase()} · its merit`), o[4], o[5], o[6], o[7], extra);
+
+/* ----- 商店裡的兩段 ----- */
+let tabDraft = { k: 'w', n: '' };
+function offerShopHtml() {
+  const bal = meritBal(), s = shopS(), t = today();
+  const item = o => {
+    const [k, cost, zh, en] = o, on = offerOn(k), full = (s.of[k] || 0) >= t + OFFER_MAX_AHEAD - OFFER_DAYS;
+    return `<li class="ofitem${on ? ' on' : ''}">${offerSvg(k, 40)}<b>${T(zh, en)}</b><small>${on ? T(`供到 ${dayStr(s.of[k])}`, `Until ${dayStr(s.of[k])}`) : T(`擺 ${OFFER_DAYS} 天`, `${OFFER_DAYS} days`)}</small>
+      <button class="sbtn buy" data-of="${k}" ${bal < cost || full ? 'disabled' : ''}>${bal < cost ? T(`還差 ${cost - bal} 點`, `${cost - bal} more`) : on ? T(`再供・${cost} 點`, `Add · ${cost}`) : T(`供養・${cost} 點`, `Offer · ${cost}`)}</button></li>`;
+  };
+  const list = tabsOn(), room = list.filter(x => x.k === tabDraft.k).length < TAB_MAX;
+  return `<p class="h2" id="soffer">${T('供養', 'Offerings')}</p>
+    <p class="snote">${T(`供品會擺在萬佛殿和往生延生堂的佛前 ${OFFER_DAYS} 天。兌換後會看到經論裡說的功德。`, `Offerings stand before the Buddhas in the Hall and the Rebirth & Long-Life Hall for ${OFFER_DAYS} days. After offering, you will see what the scriptures say of its merit.`)}</p>
+    <ul class="ofgrid">${OFFER.map(item).join('')}</ul>
+    <p class="ofdh"><b>${esc(T(OFFER_DHARMA[0], OFFER_DHARMA[1]))}</b><span>${esc(T(OFFER_DHARMA[2], OFFER_DHARMA[3]))}<br>${T('每天如說修行地學名相，也是法供養。', 'Studying the teachings each day and putting them into practice is itself an offering of Dharma.')}</span></p>
+    <p class="h2" id="stab">${T('牌位', 'Memorial and blessing tablets')}</p>
+    <section class="tabbox">
+      <p class="snote">${T(`為往生的親友立往生蓮位，為在世的親友立延生祿位，放在往生延生堂 ${TAB_DAYS} 天（七七四十九日），堂裡會念佛迴向。名字只存在你自己的裝置，不會上傳。`, `Set up a rebirth tablet for someone who has passed away, or a long-life tablet for someone living. It stays in the Rebirth & Long-Life Hall for ${TAB_DAYS} days, with Amitābha’s name recited there. The name stays on your own device and is never uploaded.`)}</p>
+      <div class="seg" role="radiogroup" aria-label="${T('牌位種類', 'Tablet type')}">${['w', 'y'].map(k => `<button role="radio" aria-checked="${tabDraft.k === k}" class="${tabDraft.k === k ? 'on' : ''}" data-tk="${k}">${T(TABLET[k][0], TABLET[k][1])}</button>`).join('')}</div>
+      <form id="tabf" class="tabf"><label><span>${T(TABLET[tabDraft.k][2], TABLET[tabDraft.k][3])}</span>
+        <input id="tabn" maxlength="${TAB_NAME_MAX}" autocomplete="off" value="${esc(tabDraft.n)}" placeholder="${T('名字，例如：張大明', 'Name, e.g. Mary Chen')}" aria-label="${T('牌位上的名字', 'Name on the tablet')}"></label>
+        <button class="sbtn buy" id="tabgo" ${bal < TAB_COST || !room || !tabDraft.n.trim() ? 'disabled' : ''}>${!room ? T(`這一種最多 ${TAB_MAX} 個`, `Up to ${TAB_MAX} of this kind`) : bal < TAB_COST ? T(`還差 ${TAB_COST - bal} 點`, `${TAB_COST - bal} more`) : T(`立牌位・${TAB_COST} 點`, `Set up · ${TAB_COST}`)}</button></form>
+      ${list.length ? `<ul class="tablist">${list.map(x => `<li>${offerSvg(x.k, 26)}<span><b>${esc(x.n)}</b><small>${T(TABLET[x.k][0], TABLET[x.k][1])}・${T(`到 ${dayStr(x.till)}`, `until ${dayStr(x.till)}`)}</small></span><button class="sbtn" data-tdel="${x.id}">${T('撤下', 'Remove')}</button></li>`).join('')}</ul>` : ''}
+    </section>`;
+}
+function offerShopBind() {
+  const s = shopS(), t = today();
+  app.querySelectorAll('[data-of]').forEach(b => b.onclick = () => {
+    const o = OFFER.find(x => x[0] === b.dataset.of); if (!o || !meritSpend(o[1])) return;
+    s.of[o[0]] = Math.min(Math.max(s.of[o[0]] || 0, t - 1) + OFFER_DAYS, t + OFFER_MAX_AHEAD); save();
+    shop(); app.querySelector('#soffer')?.scrollIntoView({ block: 'start' });
+    offerDlgOf(o);
+  });
+  app.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { tabDraft.k = b.dataset.tk; shop(); app.querySelector('#stab')?.scrollIntoView({ block: 'start' }); });
+  const inp = app.querySelector('#tabn'), go1 = app.querySelector('#tabgo');
+  if (inp) inp.oninput = () => { tabDraft.n = inp.value; const room = tabsOn().filter(x => x.k === tabDraft.k).length < TAB_MAX; go1.disabled = meritBal() < TAB_COST || !room || !inp.value.trim(); };
+  const f = app.querySelector('#tabf');
+  if (f) f.onsubmit = e => {
+    e.preventDefault();
+    const n = Array.from(inp.value.replace(/[\u0000-\u001f<>]/g, '').trim()).slice(0, TAB_NAME_MAX).join('');
+    if (!n || tabsOn().filter(x => x.k === tabDraft.k).length >= TAB_MAX || !meritSpend(TAB_COST)) return;
+    s.tab = tabsOn().concat([{ id: Date.now().toString(36), k: tabDraft.k, n, till: t + TAB_DAYS - 1 }]); save();
+    const k = tabDraft.k; tabDraft = { k, n: '' };
+    shop(); app.querySelector('#stab')?.scrollIntoView({ block: 'start' });
+    const tb = TABLET[k];
+    offerDlg(k, T(`${tb[0]}・${n}`, `${tb[1]} · ${n}`), tb[4], tb[5], tb[6], tb[7],
+      `<p class="ofgo"><button class="sbtn" id="ofgoh">${T('到往生延生堂', 'Go to the hall')}</button></p>`);
+    document.querySelector('#ofgoh')?.addEventListener('click', () => { document.querySelector('.ofdlg')?.remove(); go('rebirth'); });
+  };
+  app.querySelectorAll('[data-tdel]').forEach(b => b.onclick = () => { s.tab = s.tab.filter(x => x.id !== b.dataset.tdel); save(); shop(); app.querySelector('#stab')?.scrollIntoView({ block: 'start' }); });
+}
+{
+  const css = document.createElement('style');
+  css.textContent = `.ofgrid{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.ofitem{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-align:center}
+.ofitem.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.ofitem small{font-size:12px;color:var(--muted)}.ofitem .sbtn{margin-top:4px;width:100%}
+.ofsm{animation:ofsm 3s ease-in-out infinite}@keyframes ofsm{50%{transform:translateY(-1px);opacity:.4}}
+.ofdh{margin:4px 0 18px;padding:12px 14px;border-radius:14px;background:var(--surface-2);font-size:13.5px;line-height:1.6}.ofdh b{display:block;font:600 15px/1.5 var(--serif)}.ofdh span{color:var(--muted)}
+.tabbox{padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}.tabbox .snote{margin-top:0}
+.tabf{display:flex;gap:8px;align-items:flex-end;margin:12px 0 0;flex-wrap:wrap}.tabf label{flex:1;min-width:160px;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.tabf input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);min-height:44px;box-sizing:border-box}
+.tabf input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tablist{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.tablist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2)}.tablist span{flex:1;min-width:0;display:flex;flex-direction:column}.tablist .sbtn{flex:none;width:auto;padding:0 14px}.tablist .ofi{flex:none}.tablist small{font-size:12px;color:var(--muted)}
+.ofdlg{border:0;border-radius:22px;padding:22px 20px 18px;width:min(92vw,420px);max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.ofdlg::backdrop{background:rgba(0,0,0,.45)}
+.ofx{position:absolute;top:10px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:var(--surface-2);font-size:22px;line-height:1;color:var(--ink-2)}
+.ofhd{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}.ofhd h2{margin:6px 0 4px;font:700 21px/1.35 var(--serif)}
+.ofdlg blockquote{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:var(--surface);font:16px/1.8 var(--serif)}
+.ofdlg blockquote.sub{font-size:14px;margin-bottom:0;color:var(--ink-2)}
+.ofen{margin:6px 2px 0;font-size:13px;line-height:1.55;color:var(--ink-2)}
+.ofdlg cite{display:block;margin:6px 2px 0;font-size:12.5px;font-style:normal;color:var(--muted);text-align:right}
+.ofnote{margin:14px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}.ofgo{margin:10px 0 0;text-align:center}
+.ofok{display:block;width:100%;margin:14px 0 0;min-height:46px;border:0;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:700 15px/1 var(--sans)}
+.ofx:focus-visible,.ofok:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;
+  document.head.append(css);
+}
+
+/* ---------- 殿堂與禪園的聲音：全部 WebAudio 即時合成，不載入音檔 ----------
+   念佛：印光大師《南無阿彌陀佛》聖號旋律（公有領域；旋律取自 Wikimedia Commons「Amitabha by Yinguang.mid」），
+         人聲以共振峰合成（南無阿彌陀佛六字的母音），配木魚、引磬。
+   禪園：自然（溪水、風、偶爾鳥鳴與水滴）／輕音樂（五聲音階慢速鐘音，隨機生成）／靜默。
+   只要離開 rebirth、garden 兩頁就停（app.html syncTabs 呼叫 ambStop）。 */
+const AMB_BPM = 100;
+// [拍位, 長度(拍), MIDI 音高]；每句八拍，四句一輪
+const AMB_TUNE = [[0, 1, 67], [1, 1, 69], [2, 1, 67], [3, .5, 67], [3.5, .5, 64], [4, 2, 62], [6, 1, 62],
+  [8, 1, 62], [9, .5, 64], [9.5, .5, 67], [10, .5, 62], [10.5, .5, 60], [11, 1, 57], [12, 2, 60], [14, 1, 60],
+  [16, 1, 60], [17, .5, 60], [17.5, .5, 57], [18, .5, 60], [18.5, .5, 62], [19, 1, 64], [20, 2, 62], [22, 1, 62],
+  [24, .5, 62], [24.5, .5, 64], [25, 1, 67], [26, .5, 67], [26.5, .5, 64], [27, .5, 64], [27.5, .5, 62], [28, 2, 60], [30, 1, 60]];
+const AMB_LOOP = 32;
+// 每句六字落在第 0,1,2,3,4,6 拍；母音：na mo a mi tuo fo
+const AMB_SYL = [[0, 'a'], [1, 'o'], [2, 'a'], [3, 'i'], [4, 'o'], [6, 'o']];
+const AMB_FORMANT = { a: [[800, 1], [1150, .5], [2900, .25]], o: [[450, 1], [800, .35], [2830, .12]], i: [[300, 1], [2300, .3], [3000, .2]] };
+
+let ambCtx = null, ambOut = null, ambKind = '', ambTimer = 0, ambNodes = [], ambNext = 0, ambVol = .8;
+function ambAC() {
+  try {
+    if (!ambCtx) { ambCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    if (ambCtx.state === 'suspended') ambCtx.resume();
+    return ambCtx;
+  } catch (e) { console.warn('聲音無法播放', e); return null; }
+}
+function ambNoise(ac, sec = 2) {
+  const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), d = b.getChannelData(0);
+  let last = 0; // 粉紅一點的噪音（低頻多一些，比白噪音柔和）
+  for (let i = 0; i < d.length; i++) { last = .97 * last + .03 * (Math.random() * 2 - 1); d[i] = last * 6 + (Math.random() * 2 - 1) * .08; }
+  return b;
+}
+// 簡單的殘響：合成一段衰減噪音當脈衝響應
+function ambReverb(ac, sec = 3.2) {
+  const n = ac.sampleRate * sec, b = ac.createBuffer(2, n, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); }
+  const cv = ac.createConvolver(); cv.buffer = b; return cv;
+}
+function ambStop() {
+  clearInterval(ambTimer); ambTimer = 0; ambKind = '';
+  if (!ambOut) return;
+  const out = ambOut, nodes = ambNodes, ac = ambCtx;
+  ambOut = null; ambNodes = [];
+  try { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(0, ac.currentTime, .25); } catch (e) {}
+  setTimeout(() => { nodes.forEach(n => { try { n.stop(); } catch (e) {} }); try { out.disconnect(); } catch (e) {} }, 1500);
+}
+function ambSetVol(v) { ambVol = v; if (ambOut && ambCtx) ambOut.gain.setTargetAtTime(v, ambCtx.currentTime, .1); }
+function ambStart(kind) {
+  ambStop();
+  if (!kind || kind === 'silence') return;
+  const ac = ambAC(); if (!ac) return;
+  ambKind = kind;
+  ambOut = ac.createGain(); ambOut.gain.value = 0; ambOut.gain.setTargetAtTime(ambVol, ac.currentTime, .6);
+  const rv = ambReverb(ac), wet = ac.createGain(); wet.gain.value = kind === 'chant' ? .35 : .5;
+  ambOut.connect(ac.destination); ambOut.connect(wet); wet.connect(rv); rv.connect(ac.destination);
+  ambNext = ac.currentTime + .15;
+  if (kind === 'chant') { ambChantSched(); ambTimer = setInterval(ambChantSched, 1000); }
+  else if (kind === 'nature') ambNature(ac);
+  else if (kind === 'music') { ambMusicSched(); ambTimer = setInterval(ambMusicSched, 1000); }
+}
+
+/* ----- 木魚、引磬（與答對音效同一套合成法） ----- */
+function ambHit(t, kind, vol = 1) {
+  const ac = ambCtx, out = ambOut; if (!out) return;
+  const tone = (f, dur, peak, type = 'sine') => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak * vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05); return o;
+  };
+  if (kind === 'wood') { const o = tone(820, .16, .5); o.frequency.exponentialRampToValueAtTime(430, t + .12); tone(1600, .05, .1, 'triangle'); }
+  else if (kind === 'inkin') [[2093, 2.4, .16], [4186, 1.4, .04], [5780, 1.1, .05]].forEach(([f, d, p]) => tone(f, d, p));
+  else if (kind === 'bowl') [[262, 6, .12], [263.4, 6, .08], [524, 4, .05], [786, 2.8, .03], [1310, 1.6, .015]].forEach(([f, d, p]) => tone(f, d, p));
+}
+
+/* ----- 念佛：共振峰人聲 ----- */
+const ambHz = m => 440 * Math.pow(2, (m - 69) / 12);
+function ambVoice(t, notes, vowel, oct, vol) {
+  // notes：[[開始秒, 長度秒, midi], …] 同一個字（可能一字兩音）
+  const ac = ambCtx, out = ambOut; if (!out) return;
+  const start = notes[0][0], end = notes[notes.length - 1][0] + notes[notes.length - 1][1];
+  const o = ac.createOscillator(); o.type = 'sawtooth';
+  const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 5.2; vg.gain.value = 3.5; vib.connect(vg); vg.connect(o.frequency);
+  notes.forEach(([s, , m], i) => { const f = ambHz(m + oct * 12); if (i === 0) o.frequency.setValueAtTime(f, t + s); else o.frequency.setTargetAtTime(f, t + s - .03, .035); });
+  const env = ac.createGain(), dur = end - start;
+  env.gain.setValueAtTime(.0001, t + start);
+  env.gain.exponentialRampToValueAtTime(vol, t + start + Math.min(.12, dur * .3));
+  env.gain.setTargetAtTime(vol * .7, t + start + .2, .3);
+  env.gain.setTargetAtTime(.0001, t + end - .12, .09);
+  AMB_FORMANT[vowel].forEach(([f, a]) => {
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = f < 1000 ? 7 : 11;
+    const g = ac.createGain(); g.gain.value = a * 1.6; o.connect(bp); bp.connect(g); g.connect(env);
+  });
+  env.connect(out);
+  o.start(t + start); vib.start(t + start); o.stop(t + end + .3); vib.stop(t + end + .3);
+  ambNodes.push(o, vib); if (ambNodes.length > 200) ambNodes.splice(0, 100);
+}
+function ambChantSched() {
+  const ac = ambCtx; if (!ac || ambKind !== 'chant') return;
+  const beat = 60 / AMB_BPM, loopSec = AMB_LOOP * beat;
+  while (ambNext < ac.currentTime + 4) {
+    const t = ambNext;
+    ambHit(t, 'inkin', .9);
+    for (let ph = 0; ph < 4; ph++) {
+      const base = ph * 8;
+      AMB_SYL.forEach(([b, vowel], k) => {
+        const nextB = k + 1 < AMB_SYL.length ? AMB_SYL[k + 1][0] : 8;
+        const notes = AMB_TUNE.filter(([s]) => s >= base + b && s < base + nextB).map(([s, d, m]) => [s * beat, d * beat * .96, m]);
+        if (!notes.length) return;
+        ambVoice(t, notes, vowel, 0, .16);   // 主唱
+        ambVoice(t, notes, vowel, -1, .12);  // 低八度，像大眾一起念
+        ambHit(t + (base + b) * beat, 'wood', .8);
+      });
+    }
+    ambNext += loopSec;
+  }
+}
+
+/* ----- 自然：溪水＋風＋偶爾鳥鳴、水滴 ----- */
+function ambNature(ac) {
+  const out = ambOut, nb = ambNoise(ac, 4);
+  const layer = (type, f, q, gain, lfoHz, lfoAmt) => {
+    const src = ac.createBufferSource(); src.buffer = nb; src.loop = true; src.playbackRate.value = .9 + Math.random() * .2;
+    const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const g = ac.createGain(); g.gain.value = gain;
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = lfoHz; lg.gain.value = lfoAmt; lfo.connect(lg); lg.connect(g.gain);
+    src.connect(fl); fl.connect(g); g.connect(out); src.start(); lfo.start(); ambNodes.push(src, lfo);
+  };
+  layer('bandpass', 1400, .7, .05, .23, .02);   // 溪水的嘩嘩聲
+  layer('bandpass', 3200, 1.2, .018, .51, .01); // 水面細碎的聲音
+  layer('lowpass', 380, .5, .07, .07, .045);    // 風
+  const bird = t => {
+    const n = 2 + Math.floor(Math.random() * 4), f0 = 2600 + Math.random() * 1800;
+    for (let i = 0; i < n; i++) {
+      const s = t + i * (.12 + Math.random() * .08), o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(f0 * (1.25 + Math.random() * .3), s + .07);
+      g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.035, s + .015); g.gain.exponentialRampToValueAtTime(.0001, s + .1);
+      o.connect(g); g.connect(out); o.start(s); o.stop(s + .12);
+    }
+  };
+  const drip = t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(1100 + Math.random() * 500, t); o.frequency.exponentialRampToValueAtTime(2100, t + .05); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.06, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + .09); o.connect(g); g.connect(out); o.start(t); o.stop(t + .1); };
+  ambTimer = setInterval(() => {
+    if (ambKind !== 'nature') return;
+    const t = ac.currentTime + .1;
+    if (Math.random() < .16) bird(t);
+    if (Math.random() < .12) drip(t + Math.random() * .8);
+  }, 1000);
+}
+
+/* ----- 輕音樂：五聲音階（D 宮）慢速鐘音＋持續低音 ----- */
+const AMB_PENTA = [62, 64, 66, 69, 71, 74, 76, 78, 81];
+function ambMusicSched() {
+  const ac = ambCtx; if (!ac || ambKind !== 'music') return;
+  const out = ambOut;
+  if (!ambOut.drone) {
+    ambOut.drone = true;
+    [[38, .035], [45, .025], [50, .02]].forEach(([m, a]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = ambHz(m); g.gain.value = a; o.connect(g); g.connect(out); o.start(); ambNodes.push(o); });
+  }
+  while (ambNext < ac.currentTime + 4) {
+    const t = ambNext, m = AMB_PENTA[Math.floor(Math.random() * AMB_PENTA.length)], f = ambHz(m);
+    [[1, .07, 5], [2.01, .02, 3], [3.02, .008, 2]].forEach(([mul, a, d]) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = mul === 1 ? 'triangle' : 'sine'; o.frequency.value = f * mul;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(a, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .1);
+    });
+    if (Math.random() < .25) ambNext += .5; // 偶爾兩音靠近
+    ambNext += 1.4 + Math.random() * 2.6;
+  }
+}
+
 /* ---------- 萬佛殿：依萬佛聖城萬佛寶殿意境繪製（自繪 SVG，非官方）。走到拜墊前禮佛三拜；殿前的燈是排行榜上正在供燈的人 ----------
    只有恭敬的動作：走路、禮佛、看燈。一天第一次禮佛三拜得 1 點福報（S.hall）。build 插在 merit.js 後面。 */
 const HALL_FLOOR = { top: 480, bot: 860, l0: 60, l1: -120 };   // 地板梯形：後緣 y480 寬 60–340，前緣 y860 寬 -120–520
@@ -1988,6 +2312,7 @@ function hallScene() {
   <path d="M${fl.l0 + 26} ${fl.top}H${400 - fl.l0 - 26}L${400 - cl - 70} ${fl.bot + 300}H${cl + 70}Z" fill="url(#hfloor)" class="hfloor"/>
   <path d="M${fl.l0 + 26} ${fl.top}L${cl + 70} ${fl.bot + 300}M${400 - fl.l0 - 26} ${fl.top}L${400 - cl - 70} ${fl.bot + 300}" stroke="#d9a93a" stroke-width="2"/>
   <rect x="96" y="452" width="208" height="8" rx="2" fill="#6a3014"/><rect x="104" y="460" width="192" height="26" fill="#4a200c"/><rect x="96" y="484" width="208" height="5" rx="2" fill="#d9a93a"/>
+  ${hallOfferSvg()}
   <g id="hlamps" data-lamp="1"></g>
   <g>${cush}</g>
   <g id="hme" class="hme-g"></g>
@@ -1995,6 +2320,19 @@ function hallScene() {
   <g fill="#d9a93a"><rect x="14" y="60" width="22" height="10"/><rect x="364" y="60" width="22" height="10"/></g>
   <rect x="-500" y="54" width="1400" height="8" fill="#d9a93a" opacity=".8"/>
 </svg>`;
+}
+// 福報商店供的香、花、果、幢幡、寶蓋（offerings.js），擺 7 天
+const HALL_DOOR = '<svg class="i" viewBox="0 0 24 24"><path d="M5 21V10a7 7 0 0 1 14 0v11M3 21h18M12 3v18M10 13h.01M14 13h.01"/></svg>';
+function hallOfferSvg() {
+  const on = k => typeof offerOn === 'function' && offerOn(k);
+  const ic = (k, x, y, sc = 1) => `<g transform="translate(${x} ${y}) scale(${sc})">${OFFER_ICON[k]}</g>`;
+  const fringe = Array.from({ length: 9 }, (_, i) => { const x = -44 + i * 11; return `<path d="M${x} 24v${14 + (i % 2) * 5}" stroke="#e2a0a8" stroke-width="1.4"/><circle cx="${x}" cy="${39 + (i % 2) * 5}" r="1.8" fill="#f2cf6a"/>`; }).join('');
+  const ban = x => `<g transform="translate(${x} 176)"><rect x="-12" y="-6" width="24" height="5" rx="2" fill="#d9a93a"/>${['#b23a2a', '#d9a93a', '#2e5a8a', '#3d8a5a', '#b23a2a'].map((c, i) => `<rect x="-9" y="${i * 40}" width="18" height="40" fill="${c}"/><circle cx="0" cy="${i * 40 + 20}" r="3.4" fill="#f6e2b0" opacity=".75"/>`).join('')}<path d="M-9 200h18v8l-4.5 10-4.5-7-4.5 7-4.5-10z" fill="#b23a2a"/><path d="M-12 0v206M12 0v206" stroke="#e8c071" stroke-width="1"/></g>`;
+  return (on('banner') ? ban(142) + ban(258) : '')
+    + (on('canopy') ? `<g transform="translate(200 206)"><path d="M0-22v12" stroke="#d9a93a" stroke-width="2.2"/><circle cx="0" cy="-24" r="4" fill="#f2cf6a"/><path d="M-52 18Q-46-12 0-12T52 18z" fill="#b8322a"/><path d="M-30 6Q0-14 30 6" stroke="#f2cf6a" stroke-width="1" fill="none" opacity=".7"/><rect x="-54" y="17" width="108" height="8" rx="2" fill="#d9a93a"/>${fringe}</g>` : '')
+    + (on('flower') ? ic('flower', 120, 414, 1.3) + ic('flower', 249, 414, 1.3) : '')
+    + (on('fruit') ? ic('fruit', 148, 426, 1.05) + ic('fruit', 228, 426, 1.05) : '')
+    + (on('incense') ? `${ic('incense', 186, 424, 1.15)}<path class="hsmoke" d="M200 426q-9-12 1-24t-3-28" stroke="#e8e2d8" stroke-width="1.6" fill="none" opacity=".5"/>` : '');
 }
 // 殿前供燈台：兩排各 12 盞，點亮的是正在供燈的人
 function hallLampsSvg(list) {
@@ -2053,6 +2391,8 @@ function hall() {
   app.innerHTML = `<section class="hall" aria-label="${T('萬佛殿', 'Hall of Ten Thousand Buddhas')}">${hallScene()}
     <header class="hall-top"><button class="hall-back" id="hback" aria-label="${T('回首頁', 'Home')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
       <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span></header>
+    <button class="hdoor l" id="hdoorl">${HALL_DOOR}<span>${T('往生延生堂', 'Rebirth & Long-Life Hall')}</span></button>
+    <button class="hdoor r" id="hdoorr">${HALL_DOOR}<span>${T('禪園', 'Zen Garden')}</span></button>
     <div class="hall-bot"><p class="hall-ded" id="hded" hidden>${T('願以此功德，普及於一切，我等與眾生，皆共成佛道。', 'May this merit reach every being, and may we and all beings together realize the Buddha way.')}<cite>${T('《法華經・化城喻品》', 'Lotus Sūtra, ch. 7')}</cite></p>
       <p class="hall-msg" id="hmsg" role="status"></p><div class="hall-acts"><button class="glass" id="hlampbtn"><span>${T('殿前的燈', 'Lamps')}</span><b id="hlampn">…</b></button><button class="glass" id="hbow" disabled><span>${T('禮佛', 'Bow')}</span><b>${T('三拜', '×3')}</b></button></div></div></section>`;
   const svg = app.querySelector('.hall svg'), me = app.querySelector('#hme');
@@ -2067,6 +2407,8 @@ function hall() {
     hallAt = null; hallWalk(p.x, p.y); hallStatus();
   });
   app.querySelector('#hback').onclick = () => go('home');
+  app.querySelector('#hdoorl').onclick = () => go('rebirth');
+  app.querySelector('#hdoorr').onclick = () => go('garden');
   app.querySelector('#hbow').onclick = hallBow;
   app.querySelector('#hlampbtn').onclick = hallLampSheet;
   hallStatus(); hallLoadLamps();
@@ -2120,8 +2462,243 @@ SUBVIEWS.push('hall');
 .hall-ded{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:rgba(26,10,6,.72);text-align:center;font:14px/1.6 var(--serif);color:#f6e2b0}
 .hall-ded cite{display:block;font:normal 11px/1.4 var(--sans);opacity:.7}
 .hall-acts{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.hdoor{position:absolute;top:40%;z-index:2;display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;padding:10px 4px;border-radius:34px 34px 14px 14px;border:1px solid rgba(242,207,106,.55);background:rgba(26,10,6,.62);color:#f6e2b0;font:600 11.5px/1.3 var(--sans);text-align:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hdoor.l{left:8px}.hdoor.r{right:8px}.hdoor .i{width:26px;height:26px;stroke:#f2cf6a}.hdoor:hover{background:rgba(60,24,12,.8)}.hdoor:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
+.hsmoke{animation:hsmoke 4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}@keyframes hsmoke{50%{transform:translateX(3px) scaleY(1.06);opacity:.25}}
 .hlist{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
 .hlist li{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}`;
+  document.head.append(css);
+}
+
+/* ---------- 往生延生堂：中阿彌陀佛、左地藏菩薩、右藥師佛（自繪 SVG）。左架往生蓮位（黃），右架延生祿位（紅）；堂內念佛 ----------
+   從萬佛殿左邊的門進來。牌位、供品來自福報商店（offerings.js）；念佛聲在 ambient.js。build 插在 hall.js 之後。 */
+const RB_RACK = { w: 6, y: 326 }, RB_RACK_Y = 500; // 兩個牌位架（放在供桌兩側的地上）
+const rbPref = () => (S.rebirth = Object.assign({ chant: true, vol: .8 }, S.rebirth));
+
+// 一尊坐佛／菩薩：cx 中心、base 蓮座底、sc 縮放；kind：amita 阿彌陀佛、ksiti 地藏、bhaisajya 藥師
+function rbFigure(cx, base, sc, kind) {
+  const halo = { amita: '#ffd27a', ksiti: '#f2cf6a', bhaisajya: '#7fb0e8' }[kind];
+  const robe = { amita: '#b8322a', ksiti: '#8a3a1a', bhaisajya: '#c9822f' }[kind];
+  const petals = Array.from({ length: 9 }, (_, k) => `<ellipse cx="${-26 + k * 6.5}" cy="-12" rx="5" ry="10" transform="rotate(${(k - 4) * 9} ${-26 + k * 6.5} -4)"/>`).join('');
+  const hair = kind === 'ksiti' ? '' : `<path d="M-13-153a13 13 0 0 1 26 0z" fill="${kind === 'bhaisajya' ? '#1f3f7a' : '#2a3a6a'}"/><circle cx="0" cy="-166" r="6" fill="${kind === 'bhaisajya' ? '#1f3f7a' : '#2a3a6a'}"/>`;
+  const extra = kind === 'ksiti'
+    ? `<path d="M24-190V-26" stroke="#d9a93a" stroke-width="3"/><circle cx="24" cy="-196" r="8" fill="none" stroke="#d9a93a" stroke-width="2.4"/><circle cx="18" cy="-192" r="2.6" fill="none" stroke="#d9a93a" stroke-width="1.4"/><circle cx="30" cy="-192" r="2.6" fill="none" stroke="#d9a93a" stroke-width="1.4"/>
+       <circle cx="-8" cy="-62" r="7" fill="#ff8a4a" class="rbjewel"/><circle cx="-8" cy="-62" r="12" fill="#ffb070" opacity=".3"/>`
+    : kind === 'bhaisajya'
+      ? `<path d="M-8-70h16v4l3 3v12a4 4 0 0 1-4 4H-5a4 4 0 0 1-4-4v-12l3-3z" fill="#2e6ab0" stroke="#d9a93a" stroke-width="1.2"/><rect x="-5" y="-76" width="10" height="6" rx="1.5" fill="#d9a93a"/>`
+      : `<ellipse cx="0" cy="-58" rx="13" ry="5" fill="#e8c071"/>`;
+  return `<g transform="translate(${cx} ${base}) scale(${sc})">
+    <circle cx="0" cy="-150" r="${kind === 'amita' ? 66 : 54}" fill="url(#rbglow-${kind})"/>
+    <circle cx="0" cy="-150" r="${kind === 'amita' ? 48 : 40}" fill="none" stroke="${halo}" stroke-opacity=".6" stroke-width="2"/>
+    <circle cx="0" cy="-150" r="22" fill="none" stroke="${halo}" stroke-width="2.4" opacity=".85"/>
+    <path d="M-20-128Q0-136 20-128L40-32Q0-20-40-32Z" fill="${robe}"/>
+    <path d="M-20-128Q-6-110 4-30" stroke="#f2cf6a" stroke-width="1.6" fill="none" opacity=".8"/>
+    <path d="M-42-34Q0-46 42-34L44-24Q0-14-44-24Z" fill="${robe}" opacity=".9"/>
+    <rect x="-5" y="-136" width="10" height="9" fill="#e8c071"/>
+    <circle cx="0" cy="-150" r="14" fill="#e8c071"/>${hair}
+    <path d="M-5-150q2 1.6 4 0M1-150q2 1.6 4 0" stroke="#7a4a1a" stroke-width=".9" fill="none"/><circle cx="0" cy="-157" r="1.2" fill="#ffefb0"/>
+    ${extra}
+    <g fill="#e2a0a8" stroke="#a8566a" stroke-width=".7">${petals}</g>
+    <rect x="-34" y="-4" width="68" height="10" rx="2" fill="#7a3a16"/><rect x="-38" y="4" width="76" height="5" fill="#d9a93a"/>
+  </g>`;
+}
+function rbRack(k) {
+  const x0 = RB_RACK[k], list = tabsOn().filter(t => t.k === k);
+  const slot = i => { const r = Math.floor(i / 4), c = i % 4, x = x0 + 4 + c * 16.5, y = RB_RACK_Y + 18 + r * 54; const t = list[i];
+    return t ? `<g transform="translate(${x} ${y})"><path d="M0 6q6.5-7 13 0v34H0z" fill="${k === 'w' ? '#e9c24a' : '#c8322a'}" stroke="${k === 'w' ? '#9a7420' : '#7a1c14'}" stroke-width=".7"/><path d="M6.5 10v24" stroke="${k === 'w' ? '#6a4a10' : '#f2cf6a'}" stroke-width="1.1" stroke-dasharray="2 1.4"/><rect x="-1" y="39" width="15" height="3" fill="#4a2410"/></g>`
+      : `<rect x="${x}" y="${y + 39}" width="13" height="3" fill="#3a1c0c" opacity=".7"/>`; };
+  const Y = RB_RACK_Y;
+  return `<g data-rack="${k}" class="rbrack"><rect x="${x0}" y="${Y}" width="68" height="132" rx="4" fill="#3a1c0c"/><rect x="${x0}" y="${Y}" width="68" height="132" rx="4" fill="none" stroke="#d9a93a" stroke-opacity=".6"/>
+    <rect x="${x0 + 2}" y="${Y + 56}" width="64" height="5" fill="#5a2c12"/><rect x="${x0 + 2}" y="${Y + 110}" width="64" height="5" fill="#5a2c12"/>
+    ${Array.from({ length: TAB_MAX }, (_, i) => slot(i)).join('')}
+    <rect x="${x0 + 4}" y="${Y - 20}" width="60" height="16" rx="3" fill="${k === 'w' ? '#e9c24a' : '#c8322a'}"/>
+    <text x="${x0 + 34}" y="${Y - 8.5}" text-anchor="middle" font-size="${isEn() ? 9 : 10}" fill="${k === 'w' ? '#4a2a08' : '#fff3d0'}" letter-spacing="${isEn() ? 0 : 1}">${T(TABLET[k][0], k === 'w' ? 'Rebirth' : 'Long life')}</text></g>`;
+}
+function rbScene() {
+  const lattice = Array.from({ length: 14 }, (_, i) => `<path d="M${-20 + i * 32} 40v100M${-36 + i * 32} 90h32"/>`).join('');
+  const glow = k => `<radialGradient id="rbglow-${k}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${{ amita: '#ffd27a', ksiti: '#ffe0a0', bhaisajya: '#9cc8ff' }[k]}" stop-opacity=".6"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>`;
+  const on = k => offerOn(k);
+  const ic = (k, x, y, sc) => `<g transform="translate(${x} ${y}) scale(${sc})">${OFFER_ICON[k]}</g>`;
+  const label = (x, zh, en) => `<text x="${x}" y="463" text-anchor="middle" font-size="${isEn() ? 10 : 11}" fill="#f6e2b0" letter-spacing="${isEn() ? 0 : 2}">${T(zh, en)}</text>`;
+  return `<svg class="scene" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${T('往生延生堂：中間阿彌陀佛，左邊地藏菩薩，右邊藥師佛', 'Rebirth & Long-Life Hall: Amitābha in the centre, Kṣitigarbha on the left, the Medicine Buddha on the right')}">
+  <defs>${glow('amita')}${glow('ksiti')}${glow('bhaisajya')}
+    <linearGradient id="rbfloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1e10"/><stop offset="1" stop-color="#5a3018"/></linearGradient></defs>
+  <rect x="-500" y="-300" width="1400" height="1200" fill="#1c0e07"/>
+  <g stroke="#3a1e10" stroke-width="3" fill="none">${lattice}</g>
+  <rect x="-500" y="138" width="1400" height="6" fill="#d9a93a" opacity=".7"/>
+  <rect x="16" y="150" width="368" height="320" rx="8" fill="#3e140c"/><rect x="16" y="150" width="368" height="320" rx="8" fill="none" stroke="#d9a93a" stroke-opacity=".55" stroke-width="2"/>
+  ${rbFigure(82, 444, .86, 'ksiti')}${rbFigure(318, 444, .86, 'bhaisajya')}${rbFigure(200, 444, 1.16, 'amita')}
+  ${label(82, '地藏菩薩', 'Kṣitigarbha')}${label(200, '阿彌陀佛', 'Amitābha')}${label(318, '藥師佛', 'Medicine Buddha')}
+  <path d="M-500 470H900V1200H-500Z" fill="url(#rbfloor)"/>
+  <g stroke="#2a1408" stroke-width="1.2">${Array.from({ length: 11 }, (_, i) => `<path d="M-500 ${490 + i * 34}H900"/>`).join('')}</g>
+  <rect x="86" y="512" width="228" height="8" rx="2" fill="#6a3014"/><path d="M90 520h220v48H90z" fill="#9a2a1c"/><path d="M90 520h220v6H90zM90 562h220v6H90z" fill="#d9a93a"/>
+  <text x="200" y="552" text-anchor="middle" font-size="14" fill="#d9a93a" opacity=".8">卍</text>
+  <g transform="translate(96 490)">${OFFER_ICON.lamp}</g><g transform="translate(280 490)">${OFFER_ICON.lamp}</g>
+  ${on('flower') ? ic('flower', 118, 482, 1.25) + ic('flower', 252, 482, 1.25) : ''}
+  ${on('fruit') ? ic('fruit', 150, 492, 1) + ic('fruit', 226, 492, 1) : ''}
+  ${on('incense') ? `${ic('incense', 187, 488, 1.1)}<path class="hsmoke" d="M200 490q-8-11 1-22t-3-26" stroke="#e8e2d8" stroke-width="1.5" fill="none" opacity=".5"/>` : ''}
+  ${rbRack('w')}${rbRack('y')}
+  <ellipse cx="200" cy="640" rx="30" ry="10" fill="#7a5a12"/><ellipse cx="200" cy="636" rx="28" ry="9" fill="#e0b84a"/>
+</svg>`;
+}
+function rbSheet(k) {
+  const list = tabsOn().filter(t => t.k === k), tb = TABLET[k];
+  const dlg = document.createElement('dialog'); dlg.className = 'ofdlg';
+  dlg.innerHTML = `<button class="ofx" aria-label="${T('關閉', 'Close')}">×</button><div class="ofhd">${offerSvg(k, 48)}<h2>${T(tb[0], tb[1])}</h2></div>
+    ${list.length ? `<ul class="tablist">${list.map(t => `<li>${offerSvg(k, 24)}<span><b>${esc(t.n)}</b><small>${T(tb[2], tb[3])}・${T(`到 ${dayStr(t.till)}`, `until ${dayStr(t.till)}`)}</small></span></li>`).join('')}</ul>`
+      : `<p class="ofnote">${T('還沒有牌位。可以在福報商店為親友立一個。', 'No tablets yet. You can set one up for a loved one in the Merit Shop.')}</p>`}
+    <blockquote lang="zh-Hant" class="sub">${esc(tb[4])}</blockquote>${isEn() ? `<p class="ofen" lang="en">${esc(tb[5])}</p>` : ''}<cite>${esc(T(tb[6], tb[7]))}</cite>
+    <button class="ofok" id="rbgo">${T('到福報商店立牌位', 'Set up a tablet in the Merit Shop')}</button>`;
+  document.body.append(dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.querySelector('.ofx').onclick = close;
+  dlg.querySelector('#rbgo').onclick = () => { close(); tabDraft.k = k; go('shop'); setTimeout(() => app.querySelector('#stab')?.scrollIntoView({ block: 'start' }), 50); };
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dlg.showModal();
+}
+function rbChantUi() {
+  const b = app.querySelector('#rbchant'); if (!b) return;
+  const on = ambKind === 'chant';
+  b.setAttribute('aria-pressed', on);
+  b.innerHTML = `<span>${on ? T('念佛中', 'Reciting') : T('念佛', 'Recite')}</span><b>${on ? T('■ 停', '■ Stop') : T('▶ 南無阿彌陀佛', '▶ Namo Amitābha')}</b>`;
+}
+function rebirth() {
+  const p = rbPref(), w = tabsOn().filter(t => t.k === 'w').length, y = tabsOn().filter(t => t.k === 'y').length;
+  app.innerHTML = `<section class="hall rbhall" aria-label="${T('往生延生堂', 'Rebirth & Long-Life Hall')}">${rbScene()}
+    <header class="hall-top"><button class="hall-back" id="rbback" aria-label="${T('回萬佛殿', 'Back to the Buddha Hall')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div><h1>${T('往生延生堂', 'Rebirth & Long-Life Hall')}</h1><small>${T(`往生蓮位 ${w}・延生祿位 ${y}・點牌位架看名字`, `${w} rebirth · ${y} long-life tablets · tap a rack to see names`)}</small></div></header>
+    <div class="hall-bot"><details class="rbded"><summary>${T('迴向偈', 'Dedication verse')}</summary><p>${T('願消三障諸煩惱，願得智慧真明了，普願災障悉消除，世世常行菩薩道。', 'May the three obstacles and all afflictions be dispelled; may true wisdom shine clear; may all calamities and obstacles be cleared away, and life after life may we walk the bodhisattva path.')}</p></details>
+      <label class="rbvol"><span>${T('音量', 'Volume')}</span><input type="range" id="rbvol" min="0" max="1" step=".05" value="${p.vol}" aria-label="${T('念佛音量', 'Chant volume')}"></label>
+      <div class="hall-acts"><button class="glass" id="rbtab"><span>${T('立牌位', 'Tablets')}</span><b>${T('福報商店', 'Merit Shop')}</b></button><button class="glass" id="rbchant" aria-pressed="false"></button></div></div></section>`;
+  app.querySelector('#rbback').onclick = () => go('hall');
+  app.querySelector('#rbtab').onclick = () => { go('shop'); setTimeout(() => app.querySelector('#stab')?.scrollIntoView({ block: 'start' }), 50); };
+  app.querySelectorAll('[data-rack]').forEach(g => g.addEventListener('click', () => rbSheet(g.dataset.rack)));
+  app.querySelector('#rbvol').oninput = e => { p.vol = +e.target.value; ambSetVol(p.vol); save(); };
+  app.querySelector('#rbchant').onclick = () => { if (ambKind === 'chant') { ambStop(); p.chant = false; } else { ambVol = p.vol; ambStart('chant'); p.chant = true; } save(); rbChantUi(); };
+  // 從門走進來（使用者剛點過）就直接開始念佛；網址直接打開的話瀏覽器不准自動出聲，等使用者點
+  if (p.chant && ambKind !== 'chant') { ambVol = p.vol; ambStart('chant'); setTimeout(() => { if (ambCtx && ambCtx.state !== 'running') ambStop(); rbChantUi(); }, 400); }
+  rbChantUi();
+}
+VIEWS.rebirth = rebirth;
+SUBVIEWS.push('rebirth');
+{
+  const css = document.createElement('style');
+  css.textContent = `.rbhall,body.onhall .rbhall{background:#1c0e07}.rbrack{cursor:pointer}.rbrack:hover rect:first-child{fill:#4a2410}
+.rbjewel{animation:rbj 3s ease-in-out infinite alternate}@keyframes rbj{to{opacity:.7}}
+.rbded{margin:0 0 8px;padding:8px 14px;border-radius:14px;background:rgba(26,10,6,.72);color:#f6e2b0;font-size:12.5px}.rbded summary{cursor:pointer;text-align:center}.rbded p{margin:6px 0 2px;font:14px/1.6 var(--serif);text-align:center}
+.rbvol{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:6px 14px;border-radius:99px;background:rgba(26,10,6,.6);font-size:12.5px;color:#f6e2b0}
+.rbvol input{flex:1;accent-color:#e0b84a}
+#rbchant[aria-pressed=true]{border-color:#f2cf6a;box-shadow:0 0 0 1px #f2cf6a inset}`;
+  document.head.append(css);
+}
+
+/* ---------- 禪園：休息用。枯山水、楓樹、石燈籠、竹筒水缽（自繪 SVG） ----------
+   從萬佛殿右邊的門進來。聲音三選一：自然／輕音樂／靜默（ambient.js）；可設休息計時，時間到敲三聲磬；可開呼吸引導。
+   不給福報（休息不該變成刷點數）。build 插在 rebirth.js 之後。 */
+const GD_SOUNDS = [['nature', '自然', 'Nature'], ['music', '輕音樂', 'Light music'], ['silence', '靜默', 'Silence']];
+const GD_MINS = [0, 5, 10, 20];
+const gdPref = () => (S.garden = Object.assign({ snd: 'nature', vol: .8, breath: false }, S.garden));
+let gdEnd = 0, gdTick = 0, gdBr = 0;
+const GD_CYCLE = 10000, GD_IN = 4000; // 吸四秒、呼六秒，與 .gdbreath 動畫同步
+
+function gdScene() {
+  const rake = Array.from({ length: 16 }, (_, i) => { const y = 520 + i * 22; return `<path d="M-500 ${y}Q-100 ${y - 6} 200 ${y}T900 ${y}"/>`; }).join('');
+  const rings = (x, y, n) => Array.from({ length: n }, (_, i) => `<ellipse cx="${x}" cy="${y}" rx="${46 + i * 16}" ry="${16 + i * 6}"/>`).join('');
+  const leaves = Array.from({ length: 7 }, (_, i) => `<path class="gdleaf" style="--d:${(i * 2.3).toFixed(1)}s;--x:${(20 + i * 55) % 380}px" d="M0-4l1.4 2.6 2.6-.6-1 2.6 2 1.8-2.8.4L2 5.6 0 3.8-2 5.6l-.2-2.8-2.8-.4 2-1.8-1-2.6 2.6.6z" fill="${['#d4502a', '#e07a2a', '#c23a2a'][i % 3]}"/>`).join('');
+  const maple = Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, r = 18 + (i * 7) % 46; return `<circle cx="${(70 + Math.cos(a) * r * 1.3).toFixed(1)}" cy="${(250 + Math.sin(a) * r * .8).toFixed(1)}" r="${14 + (i % 4) * 4}" fill="${['#c23a2a', '#d4502a', '#e07a2a', '#a8301f'][i % 4]}" opacity=".92"/>`; }).join('');
+  return `<svg class="scene" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${T('禪園：枯山水、楓樹、石燈籠和竹筒水缽', 'Zen garden: raked gravel, a maple, a stone lantern and a bamboo water basin')}">
+  <defs><linearGradient id="gdsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb8c8"/><stop offset=".6" stop-color="#e8d8c0"/><stop offset="1" stop-color="#f2e2c8"/></linearGradient>
+    <linearGradient id="gdsand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2dccb"/><stop offset="1" stop-color="#cfc6b0"/></linearGradient></defs>
+  <rect x="-500" y="-300" width="1400" height="760" fill="url(#gdsky)"/>
+  <path d="M-500 330Q-200 250 60 300T420 280T900 320V420H-500Z" fill="#8aa39a" opacity=".55"/>
+  <path d="M-500 360Q-100 320 200 350T900 340V430H-500Z" fill="#6f8f7f" opacity=".6"/>
+  <rect x="-500" y="372" width="1400" height="64" fill="#efe8da"/><rect x="-500" y="362" width="1400" height="12" fill="#3a3a40"/><path d="M-500 362h1400l-12-10H-488z" fill="#4a4a52"/>
+  <rect x="-500" y="430" width="1400" height="8" fill="#6a5a48"/>
+  <g transform="translate(330 0)"><path d="M0 436V250" stroke="#4a3a2a" stroke-width="8"/><g fill="#3f6a4a">${[[0, 240, 44], [-26, 276, 34], [24, 300, 36], [-14, 330, 30]].map(([x, y, w]) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w * .42}"/>`).join('')}</g></g>
+  <path d="M70 438Q64 360 74 300Q60 280 50 262M74 330Q90 300 104 284" stroke="#4a2a1a" stroke-width="7" fill="none" stroke-linecap="round"/>${maple}
+  <rect x="-500" y="436" width="1400" height="500" fill="url(#gdsand)"/>
+  <g stroke="#b9b09a" stroke-width="1.6" fill="none" opacity=".8">${rake}</g>
+  <g stroke="#b9b09a" stroke-width="1.6" fill="url(#gdsand)">${rings(128, 600, 3)}${rings(292, 700, 2)}</g>
+  <path d="M100 604Q104 566 128 560Q156 562 160 600Q132 612 100 604Z" fill="#6a6660"/><path d="M110 590Q120 570 134 568" stroke="#8a867e" stroke-width="3" fill="none"/>
+  <path d="M276 704Q280 680 298 676Q318 680 316 704Q296 712 276 704Z" fill="#76726a"/>
+  <ellipse cx="74" cy="452" rx="62" ry="14" fill="#5f7f4a"/><ellipse cx="360" cy="474" rx="70" ry="16" fill="#5f7f4a"/>
+  <g transform="translate(232 452)"><rect x="-6" y="-8" width="12" height="20" fill="#8a867e"/><path d="M-20-8h40l-6-8h-28z" fill="#9a968e"/><rect x="-11" y="-34" width="22" height="18" fill="#8a867e"/><rect x="-6" y="-30" width="12" height="10" fill="#ffd27a" class="gdlamp"/><path d="M-22-34h44l-14-14h-16z" fill="#7a766e"/><circle cx="0" cy="-50" r="3.4" fill="#7a766e"/><rect x="-14" y="12" width="28" height="6" fill="#7a766e"/></g>
+  <g transform="translate(330 560)"><ellipse cx="0" cy="18" rx="40" ry="12" fill="#5f5b54"/><ellipse cx="0" cy="8" rx="34" ry="12" fill="#77736b"/><ellipse cx="0" cy="6" rx="24" ry="7" fill="#4a6a7a"/>
+    <ellipse class="gdripple" cx="-8" cy="6" rx="4" ry="1.3" fill="none" stroke="#cfe2ea" stroke-width=".8"/><ellipse class="gdripple" style="animation-delay:1.6s" cx="-8" cy="6" rx="4" ry="1.3" fill="none" stroke="#cfe2ea" stroke-width=".8"/>
+    <path d="M-66-28l52 22" stroke="#6f8f3a" stroke-width="6" stroke-linecap="round"/><path d="M-66-28l52 22" stroke="#a8c060" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+    <path class="gdwater" d="M-13-5q-1 5 5 11" stroke="#cfe2ea" stroke-width="1.6" fill="none"/><path d="M-60-36v40" stroke="#5a4a32" stroke-width="3"/></g>
+  <g class="gdleaves">${leaves}</g>
+</svg>`;
+}
+function gdStatus() {
+  const el = app.querySelector('#gdtime'); if (!el || view !== 'garden') { if (view !== 'garden') clearInterval(gdTick); return; }
+  if (!gdEnd) { el.textContent = T('坐下來，休息一下。', 'Sit down and rest a while.'); return; }
+  const left = Math.max(0, Math.round((gdEnd - Date.now()) / 1000));
+  el.textContent = T(`還有 ${Math.floor(left / 60)} 分 ${String(left % 60).padStart(2, '0')} 秒`, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
+  if (left === 0) {
+    gdEnd = 0; clearInterval(gdTick);
+    ambAC(); if (!ambOut) { ambKind = 'bell'; ambOut = ambCtx.createGain(); ambOut.gain.value = ambVol; ambOut.connect(ambCtx.destination); }
+    [0, 3.2, 6.4].forEach(d => ambHit(ambCtx.currentTime + .1 + d, 'bowl', 1.4));
+    if (ambKind === 'bell') setTimeout(() => { if (ambKind === 'bell') ambStop(); }, 12000);
+    el.textContent = T('休息好了。慢慢起身。', 'Rest is over. Get up slowly.');
+    app.querySelectorAll('[data-gm]').forEach(b => b.setAttribute('aria-checked', b.dataset.gm === '0'));
+  }
+}
+function garden() {
+  const p = gdPref();
+  clearInterval(gdTick); clearInterval(gdBr); gdEnd = 0;
+  app.innerHTML = `<section class="hall gdgarden" aria-label="${T('禪園', 'Zen Garden')}">${gdScene()}
+    <header class="hall-top gdtop"><button class="hall-back" id="gdback" aria-label="${T('回萬佛殿', 'Back to the Buddha Hall')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div><h1>${T('禪園', 'Zen Garden')}</h1><small id="gdtime"></small></div></header>
+    <div class="gdbreath" id="gdbreath" ${p.breath ? '' : 'hidden'} aria-hidden="true"><span></span><b></b></div>
+    <div class="hall-bot gdbot">
+      <div class="gdrow"><span>${T('聲音', 'Sound')}</span><div class="seg" role="radiogroup" aria-label="${T('聲音', 'Sound')}">${GD_SOUNDS.map(([k, zh, en]) => `<button role="radio" data-gs="${k}" aria-checked="${p.snd === k}" class="${p.snd === k ? 'on' : ''}">${T(zh, en)}</button>`).join('')}</div></div>
+      <div class="gdrow"><span>${T('休息', 'Rest')}</span><div class="seg" role="radiogroup" aria-label="${T('休息計時', 'Rest timer')}">${GD_MINS.map(m => `<button role="radio" data-gm="${m}" aria-checked="${m === 0}" class="${m === 0 ? 'on' : ''}">${m ? T(`${m} 分`, `${m} min`) : T('不計時', 'Off')}</button>`).join('')}</div></div>
+      <div class="gdrow gdlast"><label class="gdvol"><span>${T('音量', 'Volume')}</span><input type="range" id="gdvol" min="0" max="1" step=".05" value="${p.vol}" aria-label="${T('音量', 'Volume')}"></label>
+        <button class="gdbtn" id="gdbr" aria-pressed="${p.breath}">${T('呼吸引導', 'Breathing guide')}</button></div></div></section>`;
+  const setSnd = k => { p.snd = k; save(); ambVol = p.vol; ambStart(k); app.querySelectorAll('[data-gs]').forEach(b => { const on = b.dataset.gs === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
+  app.querySelector('#gdback').onclick = () => go('hall');
+  app.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => setSnd(b.dataset.gs));
+  app.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => {
+    const m = +b.dataset.gm; clearInterval(gdTick);
+    gdEnd = m ? Date.now() + m * 60000 : 0;
+    if (m) { ambAC(); gdTick = setInterval(gdStatus, 1000); }
+    app.querySelectorAll('[data-gm]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    gdStatus();
+  });
+  app.querySelector('#gdvol').oninput = e => { p.vol = +e.target.value; ambSetVol(p.vol); save(); };
+  app.querySelector('#gdbr').onclick = e => { p.breath = !p.breath; save(); e.currentTarget.setAttribute('aria-pressed', p.breath); app.querySelector('#gdbreath').hidden = !p.breath; };
+  if (p.snd !== 'silence' && ambKind !== p.snd) { setSnd(p.snd); setTimeout(() => { if (ambCtx && ambCtx.state !== 'running') ambStop(); }, 400); }
+  else if (p.snd === 'silence') ambStop();
+  const t0 = Date.now(), lbl = app.querySelector('#gdbreath b');
+  const br = () => { if (view !== 'garden') return clearInterval(gdBr); lbl.textContent = (Date.now() - t0) % GD_CYCLE < GD_IN ? T('吸', 'Breathe in') : T('呼', 'Breathe out'); };
+  br(); gdBr = setInterval(br, 250);
+  gdStatus();
+}
+VIEWS.garden = garden;
+SUBVIEWS.push('garden');
+{
+  const css = document.createElement('style');
+  css.textContent = `.gdgarden,body.onhall .gdgarden{background:#e2dccb;color:#2a2620}
+.gdtop{background:linear-gradient(#f2e2c8e6,#f2e2c800)}.gdtop h1,.gdgarden .hall-top h1{color:#2a2620}.gdtop small{opacity:.8}
+.gdgarden .hall-back{color:#2a2620;border-color:rgba(42,38,32,.35);background:rgba(255,255,255,.45)}
+.gdbot{display:flex;flex-direction:column;gap:8px;background:linear-gradient(#cfc6b000,#cfc6b0f0 30%);padding-top:28px}
+.gdrow{display:flex;align-items:center;gap:10px}.gdrow>span{flex:none;width:3.4em;font-size:12.5px;font-weight:600}.gdrow .seg{flex:1;background:rgba(255,255,255,.55)}
+.gdgarden .seg button{color:#5a5448}.gdgarden .seg button.on{background:#fff;color:#2a2620}
+.gdlast{justify-content:space-between}.gdvol{flex:1;display:flex;align-items:center;gap:10px;font-size:12.5px}.gdvol input{flex:1;accent-color:#6f8f3a}
+.gdbtn{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid rgba(42,38,32,.3);background:rgba(255,255,255,.55);color:#2a2620;font:600 13px/1 var(--sans)}
+.gdbtn[aria-pressed=true]{background:#6f8f3a;border-color:#6f8f3a;color:#fff}
+.gdbtn:focus-visible,.gdgarden .seg button:focus-visible{outline:2px solid #6f8f3a;outline-offset:2px}
+.gdbreath{position:absolute;left:50%;top:34%;width:150px;height:150px;margin:-75px 0 0 -75px;display:grid;place-items:center;pointer-events:none}
+.gdbreath span{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#fffaf0cc,#fffaf033 70%);border:2px solid #fffaf0aa;animation:gdbr 10s ease-in-out infinite}
+.gdbreath b{position:relative;font:600 17px/1 var(--serif);color:#3a3428;letter-spacing:.2em;text-align:center}
+@keyframes gdbr{0%{transform:scale(.55)}40%{transform:scale(1)}100%{transform:scale(.55)}}
+.gdleaf{transform:translate(var(--x),-20px);animation:gdfall 16s linear infinite;animation-delay:var(--d)}
+@keyframes gdfall{0%{transform:translate(var(--x),330px) rotate(0)}100%{transform:translate(calc(var(--x) + 60px),860px) rotate(540deg)}}
+.gdripple{animation:gdrip 3.2s ease-out infinite;transform-box:fill-box;transform-origin:50% 50%}@keyframes gdrip{0%{transform:scale(1);opacity:.9}100%{transform:scale(5);opacity:0}}
+.gdwater{animation:gdw 1.2s linear infinite}@keyframes gdw{50%{opacity:.5}}
+.gdlamp{animation:hflick 2.4s ease-in-out infinite alternate}`;
   document.head.append(css);
 }
 
