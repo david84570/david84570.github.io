@@ -2529,7 +2529,7 @@ if (LB_URL) {
   SUBVIEWS.push('board');
   VIEWS.ranks = ranks;
   VIEWS.mail = mail;
-  if (false) { // 後端 Code.gs v4 部署後才打開（lb_config.FEEDBACK）
+  if (true) { // 後端 Code.gs v4 部署後才打開（lb_config.FEEDBACK）
     VIEWS.feedback = () => { fbMsg = ''; feedback(); };
     SUBVIEWS.push('feedback');
     PROFILE.feedback = true;
