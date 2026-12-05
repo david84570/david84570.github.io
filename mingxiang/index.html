@@ -2096,7 +2096,8 @@ function meritSync(d) {
   if (!d) return;
   if (d.me) S.msrv = { g: d.me.mg || 0, r: d.me.mr || 0 };
   if (d.ded != null) S.dedTotal = d.ded;
-  if (d.letters || d.me) lbMail = { letters: d.letters || [], joy: (d.me && d.me.joy) || [] };
+  // 同一天寫好幾封時日期一樣：加上列號（毫秒），後寫的那封才會亮「新」
+  if (d.letters || d.me) lbMail = { letters: (d.letters || []).map(l => Object.assign({}, l, { t: l.t ? l.t + (l.k || 0) : 0 })), joy: (d.me && d.me.joy) || [] };
   save();
 }
 async function lbPeek() { // 打開時悄悄抓一次：更新信箱紅點與福報
