@@ -235,23 +235,45 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .dhead i{font-style:normal;color:var(--muted);font-size:20px;transition:transform .2s}
 .dsec.open .dhead i{transform:rotate(90deg)}
 .dsec.open .dhead b{color:var(--accent)}
-.ugh{display:flex;justify-content:space-between;gap:8px;margin:16px 0 2px;padding:0 2px 4px;font-size:12.5px;font-weight:600;letter-spacing:.04em;color:var(--accent);border-bottom:1px solid var(--accent-soft)}
-.ugh span{color:var(--muted);font-weight:400}
-.dsec .ugh:first-of-type{margin-top:4px}
-.utp-h{margin:22px 0 0}
-.dsec .utp-h:first-of-type{margin-top:8px}
-.utp{width:100%;display:flex;align-items:baseline;gap:8px;padding:9px 10px;border:0;text-align:start;font:600 16px/1.35 var(--serif);color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,transparent);border-left:3px solid var(--accent);border-radius:2px}
-.utp b{flex:1;font:inherit}
-.utp span{font:400 12px/1 var(--sans,inherit);color:var(--muted)}
-.utp i{font-style:normal;color:var(--accent);transition:transform .2s;display:inline-block}
-.utp.open i{transform:rotate(90deg)}
-.utp:hover,.utp:focus-visible{background:color-mix(in srgb,var(--accent) 20%,transparent)}
-.utp-h + .ugh{margin-top:8px}
-.dtools{display:flex;justify-content:flex-end;margin:10px 0 -4px}
-#tglAll{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13px;min-height:36px}
-#tglAll:hover,#tglAll:focus-visible{border-color:var(--accent);color:var(--accent)}
-@media (prefers-reduced-motion:reduce){.utp i{transition:none}}
-@media (prefers-reduced-motion:reduce){.dhead i{transition:none}}
+.dtools{display:flex;justify-content:flex-end;gap:8px;margin:10px 0 -2px;flex-wrap:wrap}
+.dtools button,.utools button{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:0 13px;font-size:12.5px;min-height:34px}
+.dtools button:hover,.dtools button:focus-visible,.utools button:hover,.utools button:focus-visible{border-color:var(--accent);color:var(--accent)}
+.utools{display:flex;justify-content:flex-end;margin:2px 0 4px}
+.bsec{border-top:1px solid var(--line)}
+.bsec:first-child{border-top:0}
+.bhead{width:100%;display:flex;align-items:center;gap:9px;border:0;background:none;text-align:start;padding:10px 2px 10px 6px;min-height:48px;color:var(--ink)}
+.bhead b{flex:1;font:600 15.5px/1.35 var(--serif)}
+.bhead span,.ugh span{font-size:12px;color:var(--muted);white-space:nowrap;font-weight:400}
+.bhead i,.ugh i{font-style:normal;color:var(--accent);display:inline-block;width:10px;transition:transform .2s}
+.bsec.open>.bhead i,.ugh.open i{transform:rotate(90deg)}
+.bsec.open>.bhead b{color:var(--accent)}
+.dbody,.bbody{margin:0 0 12px 7px;padding-left:12px;border-left:2px solid var(--accent-soft)}
+.ugh-h{margin:0;position:sticky;top:0;z-index:2;background:var(--bg)}
+.ugh{width:100%;display:flex;align-items:baseline;gap:8px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start;padding:9px 2px;min-height:44px;font:600 14px/1.4 inherit;color:var(--ink-2)}
+.ugh b{flex:1;font:inherit}
+.ugh.open{color:var(--accent)}
+.ugh:hover,.ugh:focus-visible,.bhead:hover,.bhead:focus-visible{color:var(--accent)}
+.ulist{padding:2px 0 10px}
+@media (prefers-reduced-motion:reduce){.dhead i,.bhead i,.ugh i,.sopen i{transition:none}}
+.shelftabs{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 0 8px;margin:0 0 6px}
+.shelftabs button small{margin-left:6px;opacity:.7;font-size:11.5px}
+.series{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:10px;box-shadow:var(--shadow)}
+.shead{display:flex;align-items:center;gap:10px;padding:4px 14px 4px 4px}
+.sopen{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;border:0;background:none;text-align:start;padding:10px 8px;min-height:52px;color:var(--ink)}
+.sopen b{font-size:16px}
+.sopen small{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;padding-left:19px}
+.sopen small .diff{margin:0}
+.drange{font-size:12px;color:var(--ink-2)}
+.mini-row .meta b{font-size:15px}
+.mini-row .sub{font-size:12px}
+.mini-row .bar{margin-top:6px}
+.sopen>i{font-style:normal;color:var(--accent);display:inline-block;transition:transform .2s}
+.series.open .sopen>i{transform:rotate(90deg)}
+.slist{padding:0 10px 4px}
+.slist .deck{box-shadow:none;padding:9px 10px;margin-bottom:6px}
+.diffnote summary{cursor:pointer;color:var(--ink-2);line-height:2}
+.sw[aria-checked=mixed]{background:color-mix(in srgb,var(--accent) 45%,var(--surface-2))}
+.sw[aria-checked=mixed]::after{transform:translateX(10px)}
 .entry{border-bottom:1px solid var(--line)}
 .entry>button{width:100%;display:flex;align-items:center;gap:10px;border:0;background:none;text-align:start;padding:12px 2px;min-height:52px}
 .entry .et{font:700 19px/1.3 var(--serif);flex:none}
@@ -344,7 +366,8 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hdock button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:rgba(255,255,255,.82);font-size:11px;min-width:56px;min-height:44px;padding:4px}
 .hdock button:active{color:#fff}
 /* 我的書：線裝書封面（題簽在左上、右側裝訂線） */
-.covers{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;margin:4px 0 6px}
+.covers{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 28px) / 3.3);gap:14px;margin:4px 0 6px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}
+.covers>.cover{scroll-snap-align:start}
 .cover{border:0;background:none;padding:0;display:flex;flex-direction:column;gap:7px;text-align:left;color:inherit}
 .cover small{font-size:12px;color:var(--muted)}
 .bk{position:relative;display:block;aspect-ratio:3/4.2;border-radius:3px 8px 8px 3px;overflow:hidden;
@@ -799,15 +822,15 @@ function coverHtml(b, small = false) {
 function books() {
   const on = BOOKS.filter(b => S.books.includes(b.id));
   app.innerHTML = `<p class="eyebrow">${T('我的內容', 'My content')}</p><h1>${T('在學的書', 'Books in progress')}</h1>
-  <p class="lead">${T(`${on.length} 本在學。點封面翻到詞典；下面的書架可以開關。`, `${on.length} books on. Tap a cover to open it in the dictionary; switch books on or off on the shelves below.`)}</p>
+  <p class="lead">${T(`${on.length} 本在學（左右滑）。點封面翻到詞典；下面的書架一次看一架，同一部的多冊收在一起，可以整套開關。`, `${on.length} books on (swipe sideways). Tap a cover to open it in the dictionary. Below, pick a shelf; books of one series are grouped and can be switched on as a set.`)}</p>
   <div class="covers">${on.map(b => coverHtml(b)).join('')}</div>
   <p class="h2">${T('每天目標（新名相；達成後仍可繼續學）', 'Daily goal (new terms; you can keep going after it)')}</p>
   <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${[10, 20, 30, 50, UNLIMITED].map(n => `<button role="radio" aria-checked="${S.daily === n}" class="${S.daily === n ? 'on' : ''}" data-daily="${n}">${n === UNLIMITED ? T('不限', 'No limit') : n}</button>`).join('')}</div>
   <p class="h2">${T('書架（點開關選要背哪幾本）', 'Bookshelves (switch books on or off)')}</p>
-  <p class="note">${T('每本書旁邊標了難度：', 'Each book shows its difficulty: ')}${[1, 2, 3, 4].map(diffHtml).join(' ')}<br>${T('入門不需要先備知識；初階要先懂基本名相；中階是經論原文或一宗的體系；進階是論典的細部論證。', 'Beginner needs no background; Elementary assumes the basic terms; Intermediate is sūtra or treatise text, or a school’s system; Advanced is detailed argument in the treatises.')}</p>
   ${shelvesHtml()}
+  <details class="note diffnote"><summary>${T('難度怎麼分？', 'What do the difficulty levels mean?')} ${[1, 2, 3, 4].map(diffHtml).join(' ')}</summary>${T('入門不需要先備知識；初階要先懂基本名相；中階是經論原文或一宗的體系；進階是論典的細部論證。', 'Beginner needs no background; Elementary assumes the basic terms; Intermediate is sūtra or treatise text, or a school’s system; Advanced is detailed argument in the treatises.')}</details>
   <p class="note">${T('綠色是已熟（連續答對、間隔 15 天以上），紅色是學習中。答錯的名相會在同一回合再出現，之後隔天、兩天、四天、一週……逐步拉長。', 'Green means mastered (answered right repeatedly, interval of 15+ days); red means learning. A missed term comes back in the same round, then after a day, two days, four days, a week, and so on.')}${T('新名相先用選擇題；新學和第一次複習都答對後，改成先自己回想、再翻答案自評。', ' New terms start as multiple choice; once you have answered a term right when new and at its first review, it switches to recall: think of the answer, reveal it, and rate yourself.')}</p>`;
-  app.querySelectorAll('[data-cover]').forEach(b => b.onclick = () => { dictDeck = bookById[b.dataset.cover].d; dictQ = ''; go('dict'); });
+  app.querySelectorAll('[data-cover]').forEach(b => b.onclick = () => { const bk = bookById[b.dataset.cover]; dictDeck = bk.d; dictQ = ''; bookOpen.add(bk.id); go('dict'); });
   app.querySelectorAll('[data-daily]').forEach(b => b.onclick = () => { S.daily = +b.dataset.daily; save(); books(); });
   bindShelves(books);
 }
@@ -1166,17 +1189,22 @@ function sceneSvg(key = (S.shop && S.shop.scene) || 'desert', sid = '', vb = '0 
 }
 const sceneName = (key = (S.shop && S.shop.scene) || 'desert') => { const sc = SCENES[key] || SCENES.desert; return T(sc.zh, sc.en); };
 
+function setBooks(ids) {
+  if (!ids.length) return;
+  S.books = BOOKS.map(x => x.id).filter(x => ids.includes(x)); S.decks = [...new Set(S.books.map(x => bookById[x].d))]; save();
+}
 function bindShelves(rerender) {
   app.querySelectorAll('[data-book]').forEach(b => b.onclick = () => {
-    const id = b.dataset.book; shelfOpen.add(bookById[id].shelf); S.books = S.books.includes(id) ? S.books.filter(x => x !== id) : S.books.concat(id);
-    if (!S.books.length) S.books = [id];
-    S.books = BOOKS.map(x => x.id).filter(x => S.books.includes(x)); S.decks = [...new Set(S.books.map(x => bookById[x].d))];
-    save(); rerender(); });
-  app.querySelectorAll('details.shelf').forEach(el => el.ontoggle = () => { if (el.open) shelfOpen.add(el.dataset.shelf); else shelfOpen.delete(el.dataset.shelf); });
+    const id = b.dataset.book; setBooks(S.books.includes(id) ? S.books.filter(x => x !== id) : S.books.concat(id)); rerender(); });
+  app.querySelectorAll('[data-series]').forEach(b => b.onclick = () => {
+    const ids = BOOKS.filter(x => x.d === b.dataset.series).map(x => x.id), all = ids.every(i => S.books.includes(i));
+    setBooks(all ? S.books.filter(x => !ids.includes(x)) : S.books.concat(ids)); rerender(); });
+  app.querySelectorAll('[data-sopen]').forEach(b => b.onclick = () => { const d = b.dataset.sopen; seriesOpen.has(d) ? seriesOpen.delete(d) : seriesOpen.add(d); rerender(); });
+  app.querySelectorAll('[data-shelftab]').forEach(b => b.onclick = () => { shelfTab = b.dataset.shelftab; rerender(); });
 }
-// 書架：有書在學的書架預設打開；使用者手動開關的狀態在這次使用中保留
-const shelfOpen = new Set();
-let shelfInit = false;
+// 書架：一次看一個書架（分頁）；同一部的多冊書收成一列，可整套開關、點開看各冊
+let shelfTab = null;
+const seriesOpen = new Set();
 const SHELF_SOON = { vinaya: ['即將推出：在家五戒、十善業道、菩薩戒', 'Coming soon: the five precepts, the ten wholesome deeds, the bodhisattva precepts'] };
 function lockNote(d) {
   if (unlocked(d)) return '';
@@ -1192,22 +1220,35 @@ function bookSub(b) {
 // 書的難度（books.py DIFFICULTY）：四格刻度＋文字
 const DIFF = [null, ['入門', 'Beginner'], ['初階', 'Elementary'], ['中階', 'Intermediate'], ['進階', 'Advanced']];
 const diffHtml = lv => DIFF[lv] ? `<span class="diff d${lv}" title="${T('難度', 'Difficulty')}"><span aria-hidden="true">${'<i></i>'.repeat(4)}</span>${T(DIFF[lv][0], DIFF[lv][1])}</span>` : '';
+const diffRange = lv => lv.length ? `<span class="drange">${T(DIFF[Math.min(...lv)][0] + '～' + DIFF[Math.max(...lv)][0], DIFF[Math.min(...lv)][1] + '–' + DIFF[Math.max(...lv)][1])}</span>` : '';
 function shelvesHtml() {
-  if (!shelfInit) { SHELVES.forEach(sh => { if (BOOKS.some(b => b.shelf === sh.id && S.books.includes(b.id))) shelfOpen.add(sh.id); }); shelfInit = true; }
-  return SHELVES.map(sh => {
-    const bs = BOOKS.filter(b => b.shelf === sh.id);
-    const soon = SHELF_SOON[sh.id];
-    if (!bs.length && !soon) return '';
-    const on = bs.filter(b => S.books.includes(b.id)).length;
-    const rows = bs.map(b => {
-      const d = DATA.decks.find(x => x.id === b.d); const bb = deckBar(b.d, b.id); const isOn = S.books.includes(b.id);
-      const title = T(b.name, b.name_en || b.name);
-      return `<div class="deck ${isOn ? '' : 'off'}">${coverHtml(b, true)}<div class="meta">${b.dn ? `<span class="bkof">${esc(T(b.dn, b.dn_en || b.dn))}</span>` : ''}<span class="bkt"><b>${esc(title)}</b>${diffHtml(b.lv)}</span><span class="sub">${esc(bookSub(b))}${T('・', ' · ')}${bb.m}/${bb.n} ${T('已熟', 'mastered')}${lockNote(d)}</span>${bb.html}</div>
+  const shs = SHELVES.filter(sh => BOOKS.some(b => b.shelf === sh.id) || SHELF_SOON[sh.id]);
+  if (!shs.some(sh => sh.id === shelfTab)) shelfTab = (shs.find(sh => BOOKS.some(b => b.shelf === sh.id && S.books.includes(b.id))) || shs[0]).id;
+  const tabs = `<div class="filters shelftabs" role="tablist" aria-label="${T('書架', 'Shelves')}">${shs.map(sh => {
+    const bs = BOOKS.filter(b => b.shelf === sh.id), on = bs.filter(b => S.books.includes(b.id)).length;
+    return `<button role="tab" aria-selected="${sh.id === shelfTab}" class="${sh.id === shelfTab ? 'on' : ''}" data-shelftab="${sh.id}">${esc(T(sh.name, sh.name_en))}${bs.length ? `<small>${on}/${bs.length}</small>` : ''}</button>`;
+  }).join('')}</div>`;
+  const bs = BOOKS.filter(b => b.shelf === shelfTab), soon = SHELF_SOON[shelfTab];
+  const row = (b, inSet) => {
+    const d = DATA.decks.find(x => x.id === b.d); const bb = deckBar(b.d, b.id); const isOn = S.books.includes(b.id);
+    const title = T(b.name, b.name_en || b.name);
+    if (inSet) return `<div class="deck mini-row ${isOn ? '' : 'off'}"><div class="meta"><span class="bkt"><b>${esc(title)}</b>${inSet === 'mixed' ? diffHtml(b.lv) : ''}</span><span class="sub">${bb.m}/${bb.n} ${T('已熟', 'mastered')}${lockNote(d)}</span>${bb.html}</div>
       <button class="sw" role="switch" aria-checked="${isOn}" aria-label="${esc((b.dn ? T(b.dn, b.dn_en) + ' ' : '') + title)}" data-book="${b.id}"></button></div>`;
-    }).join('');
-    return `<details class="shelf" data-shelf="${sh.id}" ${shelfOpen.has(sh.id) ? 'open' : ''}><summary><span>${esc(T(sh.name, sh.name_en))}</span><small>${bs.length ? T(`${on} / ${bs.length} 本在學`, `${on} of ${bs.length} on`) : ''}</small></summary>
-    ${rows}${soon ? `<p class="soon">${esc(T(soon[0], soon[1]))}</p>` : ''}</details>`;
+    return `<div class="deck ${isOn ? '' : 'off'}">${coverHtml(b, true)}<div class="meta">${b.dn ? `<span class="bkof">${esc(T(b.dn, b.dn_en || b.dn))}</span>` : ''}<span class="bkt"><b>${esc(title)}</b>${diffHtml(b.lv)}</span><span class="sub">${esc(bookSub(b))}${T('・', ' · ')}${bb.m}/${bb.n} ${T('已熟', 'mastered')}${lockNote(d)}</span>${bb.html}</div>
+      <button class="sw" role="switch" aria-checked="${isOn}" aria-label="${esc((b.dn ? T(b.dn, b.dn_en) + ' ' : '') + title)}" data-book="${b.id}"></button></div>`;
+  };
+  const groups = [];
+  bs.forEach(b => { let g = groups.find(x => x.d === b.d); if (!g) groups.push(g = { d: b.d, list: [] }); g.list.push(b); });
+  const body = groups.map(g => {
+    if (g.list.length === 1) return row(g.list[0]);
+    const on = g.list.filter(b => S.books.includes(b.id)).length, open = seriesOpen.has(g.d);
+    const name = dname(DATA.decks.find(x => x.id === g.d));
+    const lv = g.list.map(b => b.lv).filter(Boolean), lvTxt = lv.length ? (Math.min(...lv) === Math.max(...lv) ? diffHtml(lv[0]) : '') : '';
+    return `<div class="series${open ? ' open' : ''}"><div class="shead"><button class="sopen" data-sopen="${g.d}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(name)}</b><small>${lvTxt || diffRange(lv)}<span>${T(`${g.list.length} 冊・${on} 冊在學`, `${g.list.length} books · ${on} on`)}</span></small></button>
+      <button class="sw" role="switch" aria-checked="${on === 0 ? 'false' : on === g.list.length ? 'true' : 'mixed'}" aria-label="${esc(T('整套', 'Whole set') + ' ' + name)}" data-series="${g.d}"></button></div>
+      ${open ? `<div class="slist">${g.list.map(b => row(b, lvTxt ? 'same' : 'mixed')).join('')}</div>` : ''}</div>`;
   }).join('');
+  return tabs + body + (soon ? `<p class="soon">${esc(T(soon[0], soon[1]))}</p>` : '');
 }
 
 /* ---------- 第一次使用：推薦題庫問卷 ---------- */
@@ -1484,7 +1525,12 @@ function bindBackup() {
 // 詞典分類：跟書架同一套分類；「全部」時每個題庫可展開，題庫內依單元分小標題
 const CATS = SHELVES.map(sh => [sh.id, sh.name, sh.name_en, [...new Set(BOOKS.filter(b => b.shelf === sh.id).map(b => b.d))]]);
 const dictOpen = new Set();
-const topicShut = new Set(); // 收起的大類，鍵為「牌組|大類」
+const bookOpen = new Set(); // 打開的冊（只用在多冊的題庫）
+const unitOpen = new Set(); // 打開的單元，鍵為「冊或題庫|單元」
+// 詞典四層：書架（分頁）→ 題庫 → 冊（多冊才有）→ 單元 → 名相；每層都能單獨開關
+const multiBk = d => BOOKS.filter(b => b.d === d).length > 1;
+const ukey = c => c.dg || c.g || (c.type === 'qa' ? '__qa' : '__etc');
+const upfx = c => multiBk(c.d) ? bkOf(c) : c.d;
 function catsOf() {
   const known = new Set(CATS.flatMap(c => c[3]));
   const cats = CATS.map(([id, zh, en, ds]) => [id, zh, en, ds.filter(d => DATA.decks.some(x => x.id === d))]).filter(c => c[3].length);
@@ -1522,10 +1568,10 @@ function xrefHTML(c) {
 function xrGo(id, back) {
   const c = byId[id]; if (!c) return;
   if (!back && openEntry) xrStack.push(openEntry);
-  dictDeck = 'all'; dictQ = ''; dictOpen.clear(); dictOpen.add(c.d); // 只展開目標那本，頁面才不會越拉越長 if (c.tp) topicShut.delete(c.d + '|' + c.tp);
+  dictDeck = 'all'; dictQ = ''; dictOpen.clear(); dictOpen.add(c.d); bookOpen.add(bkOf(c)); unitOpen.add(upfx(c) + '|' + ukey(c)); // 只展開目標所在的那一條路
   openEntry = id; dict();
   const el = app.querySelector(`[data-e="${id}"]`);
-  if (el) scrollTo(0, scrollY + el.getBoundingClientRect().top - 12);
+  if (el) scrollTo(0, scrollY + el.getBoundingClientRect().top - 60); // 留出黏在上方的單元標題
 }
 function dict(partial = false) {
   // 搜尋不分大小寫、不計梵文附加符號（alaya 也找得到 ālaya）
@@ -1540,47 +1586,48 @@ function dict(partial = false) {
   const entry = c => `<div class="entry"><button${c.type === 'qa' ? ' class="qa"' : ''} data-e="${c.id}" aria-expanded="${openEntry === c.id}">
       <span class="dot" style="${color(c) ? `background:${color(c)};border-color:${color(c)}` : ''}"></span>
       <span class="et${isEn() ? ' en' : ''}">${esc(c.type === 'qa' ? T('問', 'Q') : (isEn() && c.type === 'song' ? shortVerse(c) : label(c)))}</span><span class="em">${esc(c.type === 'qa' ? T(c.ask, qShort(c.ask_en)) : gloss(c))}</span></button>${openEntry === c.id ? (xrStack.length ? `<button class="xback" id="xback">‹ ${T('回到', 'Back to')} ${esc(xrName(byId[xrStack[xrStack.length - 1]]))}</button>` : '') + detail(c).replace(/<\/section>$/, xrefHTML(c) + '</section>') : ''}</div>`;
-  // 題庫內兩層分類：大類（tp，依 decks.tps 排）→ 小單元（dg 或 g，保留出題順序）；每張自成一組的（如三十頌）就不分
-  const ukey = c => c.dg || c.g || (c.type === 'qa' ? '__qa' : '__etc');
   const ulabel = u => u.k === '__qa' ? T('問答', 'Questions') : u.k === '__etc' ? T('其他', 'Other') : isEn() ? (u.c.dg ? u.c.dg_en : u.c.g_en) || u.k : u.k;
-  const units = cs => {
+  const uaMap = {}; // 冊或題庫 → 它的所有單元鍵（「展開這裡的全部單元」用）
+  const units = (cs, pfx) => {
     const gs = [];
     cs.forEach(c => { const k = ukey(c); let u = gs.find(x => x.k === k); if (!u) gs.push(u = { k, c, list: [] }); u.list.push(c); });
-    if (gs.length <= 1 || gs.length > cs.length / 1.5) return cs.map(entry).join('');
-    return gs.map(u => `<h4 class="ugh">${esc(ulabel(u))}<span>${u.list.length}</span></h4>${u.list.map(entry).join('')}`).join('');
+    if (gs.length <= 1 || gs.length > cs.length / 1.5) return cs.map(entry).join(''); // 每張自成一組（如三十頌）就不分單元
+    const keys = gs.map(u => pfx + '|' + u.k); uaMap[pfx] = keys;
+    const allU = keys.every(k => unitOpen.has(k));
+    return (q ? '' : `<div class="utools"><button data-ua="${esc(pfx)}" aria-pressed="${allU}">${allU ? T('收起這裡的單元', 'Collapse these units') : T(`展開這裡的 ${gs.length} 個單元`, `Open all ${gs.length} units here`)}</button></div>`) +
+      gs.map(u => {
+        const k = pfx + '|' + u.k, open = !!q || unitOpen.has(k);
+        return `<h4 class="ugh-h"><button class="ugh${open ? ' open' : ''}" data-u="${esc(k)}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(ulabel(u))}</b><span>${u.list.length}</span></button></h4>${open ? `<div class="ulist">${u.list.map(entry).join('')}</div>` : ''}`;
+      }).join('');
   };
-  const topics = (cs, d) => {
-    if (!d.tps || !d.tps.length) return units(cs);
-    return d.tps.map(([zh, en]) => {
-      const list = cs.filter(c => c.tp === zh);
-      if (!list.length) return '';
-      const k = d.id + '|' + zh, shut = topicShut.has(k);
-      return `<h3 class="utp-h"><button class="utp${shut ? '' : ' open'}" data-t="${esc(k)}" aria-expanded="${!shut}"><i aria-hidden="true">›</i><b>${esc(T(zh, en))}</b><span>${list.length}</span></button></h3>${shut ? '' : units(list)}`;
-    }).join('');
+  const mcount = cs => cs.filter(c => st(c.id).b >= MASTER).length;
+  const bookSec = (b, cs) => {
+    if (!cs.length) return '';
+    const open = !!q || bookOpen.has(b.id), m = mcount(cs);
+    return `<div class="bsec${open ? ' open' : ''}"><button class="bhead" data-b="${b.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(T(b.name, b.name_en || b.name))}</b><span>${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span></button>${open ? `<div class="bbody">${units(cs, b.id)}</div>` : ''}</div>`;
   };
   const single = DATA.decks.filter(d => inScope(d.id)).length === 1;
   const sec = d => {
     const cs = DATA.cards.filter(c => c.d === d.id && hit(c));
     if (!cs.length) return '';
-    const open = single || !!q || dictOpen.has(d.id);
-    const m = cs.filter(c => st(c.id).b >= MASTER).length;
+    const open = single || !!q || dictOpen.has(d.id), m = mcount(cs);
+    const bks = BOOKS.filter(b => b.d === d.id), multi = bks.length > 1;
+    const inner = multi ? bks.map(b => bookSec(b, cs.filter(c => bkOf(c) === b.id))).join('') : units(cs, d.id);
     return `<section class="dsec${open ? ' open' : ''}">${single ? '' : `<button class="dhead" data-d="${d.id}" aria-expanded="${open}">
-      <b>${esc(dname(d))}</b><span>${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span><i aria-hidden="true">›</i></button>`}
-      ${open ? topics(cs, d) : ''}</section>`;
+      <b>${esc(dname(d))}</b><span>${multi ? T(`${bks.length} 冊・`, `${bks.length} books · `) : ''}${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span><i aria-hidden="true">›</i></button>`}
+      ${open ? (single ? inner : `<div class="dbody">${inner}</div>`) : ''}</section>`;
   };
   // 看「全部」時加宗派小標題
   const secs = cats.map(c => {
     const body = c[3].filter(inScope).map(id => sec(DATA.decks.find(x => x.id === id))).join('');
     return body && dictDeck === 'all' ? `<h2 class="cath">${esc(T(c[1], c[2]))}</h2>${body}` : body;
   }).join('');
-  // 全部展開／收起：作用於目前範圍內的牌組與大類
+  // 目錄：題庫打開、冊與單元收著（看得到每部有哪幾冊）；全部收起：回到只剩題庫名稱
   const scoped = DATA.decks.filter(d => inScope(d.id) && DATA.cards.some(c => c.d === d.id && hit(c)));
-  const tkeys = scoped.flatMap(d => (d.tps || []).map(t => d.id + '|' + t[0]));
-  const allOpen = scoped.every(d => single || q || dictOpen.has(d.id)) && tkeys.every(k => !topicShut.has(k));
   const chip = (id, n, cls = '') => `<button class="${cls}${dictDeck === id ? ' on' : ''}" data-f="${id}">${esc(n)}</button>`;
   const body = `<div class="cats"><div class="filters">${chip('all', T('全部', 'All'))}${cats.map(c => chip('cat:' + c[0], T(c[1], c[2]))).join('')}</div>
     ${cats.map(c => dictDeck === 'cat:' + c[0] || c[3].includes(dictDeck) ? `<div class="filters sub">${c[3].map(id => chip(id, dname(DATA.decks.find(x => x.id === id)))).join('')}</div>` : '').join('')}</div>
-    ${secs ? `<div class="dtools"><button id="tglAll" aria-pressed="${allOpen}">${allOpen ? T('⊖ 全部收起', '⊖ Collapse all') : T('⊕ 全部展開', '⊕ Expand all')}</button></div>` : ''}
+    ${secs && !q ? `<div class="dtools"><button id="dToc">${T('☰ 看目錄', '☰ Show outline')}</button><button id="dShut">${T('⊖ 全部收起', '⊖ Collapse all')}</button></div>` : ''}
     <div id="list">${secs || `<p class="empty">${T('找不到符合的名相', 'No matching terms')}</p>`}</div>`;
   // 打字時只換下方結果、不重建搜尋框，注音／拼音選字才不會被打斷
   const dbody = app.querySelector('#dbody');
@@ -1597,14 +1644,21 @@ function dict(partial = false) {
     inp.addEventListener('input', e => { if (!composing && !e.isComposing) run(); });
   }
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { dictDeck = b.dataset.f; dict(); });
-  app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const id = b.dataset.d; dictOpen.has(id) ? dictOpen.delete(id) : dictOpen.add(id); dict(); });
-  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const k = b.dataset.t; topicShut.has(k) ? topicShut.delete(k) : topicShut.add(k); dict(); });
-  const tg = app.querySelector('#tglAll');
-  if (tg) tg.onclick = () => {
-    if (allOpen) { scoped.forEach(d => dictOpen.delete(d.id)); tkeys.forEach(k => topicShut.add(k)); openEntry = null; }
-    else { scoped.forEach(d => dictOpen.add(d.id)); tkeys.forEach(k => topicShut.delete(k)); }
-    dict();
-  };
+  // 開關後若標題已捲到畫面上方，捲回標題，免得收起後找不到位置
+  const keep = sel => { const el = app.querySelector(sel); if (el && el.getBoundingClientRect().top < 0) scrollTo(0, scrollY + el.getBoundingClientRect().top - 8); };
+  const flip = (set, k) => set.has(k) ? set.delete(k) : set.add(k);
+  app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const k = b.dataset.d; flip(dictOpen, k); dict(); keep(`[data-d="${k}"]`); });
+  app.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const k = b.dataset.b; flip(bookOpen, k); dict(); keep(`[data-b="${k}"]`); });
+  app.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const k = b.dataset.u; flip(unitOpen, k); dict(); keep(`[data-u="${CSS.escape(k)}"]`); });
+  app.querySelectorAll('[data-ua]').forEach(b => b.onclick = () => {
+    const ks = uaMap[b.dataset.ua] || [], all = ks.every(k => unitOpen.has(k));
+    ks.forEach(k => all ? unitOpen.delete(k) : unitOpen.add(k)); dict(); });
+  app.querySelector('#dToc')?.addEventListener('click', () => {
+    scoped.forEach(d => { multiBk(d.id) ? dictOpen.add(d.id) : dictOpen.delete(d.id); BOOKS.filter(b => b.d === d.id).forEach(b => bookOpen.delete(b.id)); }); // 只打開多冊的題庫看冊目，其餘一行一部
+    unitOpen.clear(); openEntry = null; dict(); });
+  app.querySelector('#dShut')?.addEventListener('click', () => {
+    scoped.forEach(d => { dictOpen.delete(d.id); BOOKS.filter(b => b.d === d.id).forEach(b => bookOpen.delete(b.id)); });
+    unitOpen.clear(); openEntry = null; dict(); });
   app.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { openEntry = openEntry === b.dataset.e ? null : b.dataset.e; xrStack = []; dict(); });
   app.querySelectorAll('[data-xr]').forEach(b => b.onclick = () => xrGo(b.dataset.xr));
   app.querySelector('#xback')?.addEventListener('click', () => xrGo(xrStack.pop(), true));
