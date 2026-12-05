@@ -2055,6 +2055,7 @@ function offerShopBind() {
   app.querySelectorAll('[data-of]').forEach(b => b.onclick = () => {
     const o = OFFER.find(x => x[0] === b.dataset.of); if (!o || !meritSpend(o[1])) return;
     s.of[o[0]] = Math.min(Math.max(s.of[o[0]] || 0, t - 1) + OFFER_DAYS, t + OFFER_MAX_AHEAD); save();
+    shopMsg = T('供上了。', 'Offered.') + shopSyncNote(); PROFILE.sync && PROFILE.sync(); hallOffers = null;
     shop(); app.querySelector('#soffer')?.scrollIntoView({ block: 'start' });
     offerDlgOf(o);
   });
@@ -2282,7 +2283,18 @@ const hallScale = y => .7 + (y - HALL_FLOOR.top) / (HALL_FLOOR.bot - HALL_FLOOR.
 const hallLeft = y => HALL_FLOOR.l0 + (y - HALL_FLOOR.top) / (HALL_FLOOR.bot - HALL_FLOOR.top) * (HALL_FLOOR.l1 - HALL_FLOOR.l0);
 // 拜墊：每排四個，排在紅地毯中間那一段
 const HALL_CUSH = HALL_ROWS.flatMap((y, r) => { const l = hallLeft(y), w = 400 - 2 * l; return [0, 1, 2, 3].map(k => ({ id: r * 4 + k, x: l + w * (.27 + k * .153), y })); });
-let hallPos = { x: 200, y: 720 }, hallAt = null, hallBusy = false, hallLamps = null;
+let hallPos = { x: 200, y: 720 }, hallAt = null, hallBusy = false, hallOffers = null; // hallOffers：排行榜上正在供燈、供養的人
+// 自己的供養（本機）；排行榜上的「我」以本機為準，不用等上傳
+function hallMine() { const t = today(); return { lp: shopS().lamp >= t, of: OFFER.map(o => o[0]).filter(offerOn) }; }
+function hallOfferList(list) {
+  const m = hallMine(), rest = list.filter(x => !x.me);
+  return (m.lp || m.of.length) ? [{ n: (S.lb && S.lb.name) || T('我', 'Me'), me: true, lp: m.lp, of: m.of }].concat(rest) : rest;
+}
+async function hallFetchOffers() {
+  if (!hallOffers) hallOffers = PROFILE.offers ? await PROFILE.offers().catch(() => []) : [];
+  return hallOfferList(hallOffers);
+}
+const hallKinds = list => new Set(list.flatMap(x => x.of));
 
 function hallScene() {
   const arms = Array.from({ length: 44 }, (_, k) => { const a = (k / 44) * Math.PI * 2 - Math.PI / 2; if (Math.sin(a) > .55) return ''; const r1 = 64 + (k % 3) * 6, x = 200 + Math.cos(a) * r1, y = 334 + Math.sin(a) * r1;
@@ -2312,7 +2324,7 @@ function hallScene() {
   <path d="M${fl.l0 + 26} ${fl.top}H${400 - fl.l0 - 26}L${400 - cl - 70} ${fl.bot + 300}H${cl + 70}Z" fill="url(#hfloor)" class="hfloor"/>
   <path d="M${fl.l0 + 26} ${fl.top}L${cl + 70} ${fl.bot + 300}M${400 - fl.l0 - 26} ${fl.top}L${400 - cl - 70} ${fl.bot + 300}" stroke="#d9a93a" stroke-width="2"/>
   <rect x="96" y="452" width="208" height="8" rx="2" fill="#6a3014"/><rect x="104" y="460" width="192" height="26" fill="#4a200c"/><rect x="96" y="484" width="208" height="5" rx="2" fill="#d9a93a"/>
-  ${hallOfferSvg()}
+  <g id="hoff" data-lamp="1">${hallOfferSvg(hallKinds(hallOfferList([])))}</g>
   <g id="hlamps" data-lamp="1"></g>
   <g>${cush}</g>
   <g id="hme" class="hme-g"></g>
@@ -2323,8 +2335,8 @@ function hallScene() {
 }
 // 福報商店供的香、花、果、幢幡、寶蓋（offerings.js），擺 7 天
 const HALL_DOOR = '<svg class="i" viewBox="0 0 24 24"><path d="M5 21V10a7 7 0 0 1 14 0v11M3 21h18M12 3v18M10 13h.01M14 13h.01"/></svg>';
-function hallOfferSvg() {
-  const on = k => typeof offerOn === 'function' && offerOn(k);
+function hallOfferSvg(kinds) {
+  const on = k => kinds.has(k);
   const ic = (k, x, y, sc = 1) => `<g transform="translate(${x} ${y}) scale(${sc})">${OFFER_ICON[k]}</g>`;
   const fringe = Array.from({ length: 9 }, (_, i) => { const x = -44 + i * 11; return `<path d="M${x} 24v${14 + (i % 2) * 5}" stroke="#e2a0a8" stroke-width="1.4"/><circle cx="${x}" cy="${39 + (i % 2) * 5}" r="1.8" fill="#f2cf6a"/>`; }).join('');
   const ban = x => `<g transform="translate(${x} 176)"><rect x="-12" y="-6" width="24" height="5" rx="2" fill="#d9a93a"/>${['#b23a2a', '#d9a93a', '#2e5a8a', '#3d8a5a', '#b23a2a'].map((c, i) => `<rect x="-9" y="${i * 40}" width="18" height="40" fill="${c}"/><circle cx="0" cy="${i * 40 + 20}" r="3.4" fill="#f6e2b0" opacity=".75"/>`).join('')}<path d="M-9 200h18v8l-4.5 10-4.5-7-4.5 7-4.5-10z" fill="#b23a2a"/><path d="M-12 0v206M12 0v206" stroke="#e8c071" stroke-width="1"/></g>`;
@@ -2387,14 +2399,14 @@ function hallBow() {
   }, reduce ? 300 : 4800);
 }
 function hall() {
-  hallAt = null; hallBusy = false; hallLamps = null; hallPos = { x: 200, y: 720 };
+  hallAt = null; hallBusy = false; hallOffers = null; hallPos = { x: 200, y: 720 };
   app.innerHTML = `<section class="hall" aria-label="${T('萬佛殿', 'Hall of Ten Thousand Buddhas')}">${hallScene()}
     <header class="hall-top"><button class="hall-back" id="hback" aria-label="${T('回首頁', 'Home')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
       <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span></header>
     <button class="hdoor l" id="hdoorl">${HALL_DOOR}<span>${T('往生延生堂', 'Rebirth & Long-Life Hall')}</span></button>
     <button class="hdoor r" id="hdoorr">${HALL_DOOR}<span>${T('禪園', 'Zen Garden')}</span></button>
     <div class="hall-bot"><p class="hall-ded" id="hded" hidden>${T('願以此功德，普及於一切，我等與眾生，皆共成佛道。', 'May this merit reach every being, and may we and all beings together realize the Buddha way.')}<cite>${T('《法華經・化城喻品》', 'Lotus Sūtra, ch. 7')}</cite></p>
-      <p class="hall-msg" id="hmsg" role="status"></p><div class="hall-acts"><button class="glass" id="hlampbtn"><span>${T('殿前的燈', 'Lamps')}</span><b id="hlampn">…</b></button><button class="glass" id="hbow" disabled><span>${T('禮佛', 'Bow')}</span><b>${T('三拜', '×3')}</b></button></div></div></section>`;
+      <p class="hall-msg" id="hmsg" role="status"></p><div class="hall-acts"><button class="glass" id="hlampbtn"><span>${T('佛前供養', 'Offerings')}</span><b id="hlampn">…</b></button><button class="glass" id="hbow" disabled><span>${T('禮佛', 'Bow')}</span><b>${T('三拜', '×3')}</b></button></div></div></section>`;
   const svg = app.querySelector('.hall svg'), me = app.querySelector('#hme');
   me.innerHTML = hallMeSvg(); hallPlace();
   svg.addEventListener('click', e => {
@@ -2414,23 +2426,23 @@ function hall() {
   hallStatus(); hallLoadLamps();
 }
 async function hallLoadLamps() {
-  const own = shopS().lamp >= today();
-  let list = hallLamps;
-  if (!list) { list = PROFILE.lamps ? await PROFILE.lamps().catch(() => []) : []; hallLamps = list; }
-  if (own && !list.some(l => l.me)) list = [{ n: (S.lb && S.lb.name) || T('我', 'Me'), me: true }].concat(list);
+  const list = await hallFetchOffers();
   if (view !== 'hall') return;
-  app.querySelector('#hlamps').innerHTML = hallLampsSvg(list);
-  app.querySelector('#hlampn').textContent = list.length;
+  app.querySelector('#hlamps').innerHTML = hallLampsSvg(list.filter(x => x.lp));
+  app.querySelector('#hoff').innerHTML = hallOfferSvg(hallKinds(list));
+  app.querySelector('#hlampn').textContent = T(`${list.length} 位`, String(list.length));
   hallLampSheet.list = list;
 }
 function hallLampSheet() {
   const list = hallLampSheet.list || [];
   const dlg = document.createElement('dialog'); dlg.className = 'lbdlg';
-  dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button><div class="lbph">${lampSvg(40)}<h2>${T('殿前的燈', 'Lamps before the Buddha')}</h2>
-    <p>${list.length ? T(`現在有 ${list.length} 盞燈亮著。`, `${list.length} lamp${list.length > 1 ? 's are' : ' is'} lit now.`) : T('現在還沒有人供燈。', 'No lamps are lit yet.')}</p></div>
-    ${list.length ? `<ul class="hlist">${list.map(l => `<li>${lampSvg(16)}<span>${esc(l.n)}${l.me ? T('（我）', ' (me)') : ''}</span></li>`).join('')}</ul>` : ''}
-    <p class="lbsoon">${PROFILE.board ? T('在福報商店供燈（10 點），燈會亮 7 天。上傳成績後，大家在殿裡都看得到你的燈。', 'Offer a lamp in the Merit Shop (10 points); it stays lit for 7 days and everyone sees it here after your next score upload.') : T('供燈在網頁版的福報商店；這個版本沒有排行榜，只看得到自己的燈。', 'Lamps are offered in the web version’s Merit Shop; this version has no leaderboard, so only your own lamp shows.')}</p>
-    ${PROFILE.board ? `<button class="lbjoybig" id="hgoshop">${T('到福報商店', 'Go to the Merit Shop')}</button>` : ''}`;
+  const who = l => `<span class="hwho${l.me ? ' me' : ''}">${l.me && !(S.lb && S.lb.name) ? T('我', 'Me') : esc(l.n) + (l.me ? T('（我）', ' (me)') : '')}</span>`;
+  const kinds = [OFFER_LAMP].concat(OFFER).map(o => [o, list.filter(l => o[0] === 'lamp' ? l.lp : l.of.includes(o[0]))]).filter(([, ls]) => ls.length);
+  dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button><div class="lbph">${offerSvg('incense', 44)}<h2>${T('佛前供養', 'Offerings before the Buddha')}</h2>
+    <p>${list.length ? T(`現在有 ${list.length} 位在供養。隨喜他們！`, `${list.length} ${list.length > 1 ? 'people are' : 'person is'} making offerings now. Rejoice in them!`) : T('現在還沒有人供養。', 'No one is making offerings yet.')}</p></div>
+    ${kinds.map(([o, ls]) => `<section class="hofk"><h3>${offerSvg(o[0], 22)}${T(o[2], o[3])}<small>${ls.length}</small></h3><div>${ls.map(who).join('')}</div></section>`).join('')}
+    <p class="lbsoon">${PROFILE.board ? T('在福報商店供燈、香、花、果、幢幡、寶蓋，會擺 7 天。上傳成績後，大家在殿裡都看得到。', 'Offer lamps, incense, flowers, fruit, banners or a canopy in the Merit Shop; they stay for 7 days, and everyone sees them here after your next score upload.') : T('這個版本沒有排行榜，只看得到自己的供養。', 'This version has no leaderboard, so only your own offerings show.')}</p>
+    <button class="lbjoybig" id="hgoshop">${T('到福報商店', 'Go to the Merit Shop')}</button>`;
   document.body.append(dlg);
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.querySelector('.lbx').onclick = close;
@@ -2465,6 +2477,8 @@ SUBVIEWS.push('hall');
 .hdoor{position:absolute;top:40%;z-index:2;display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;padding:10px 4px;border-radius:34px 34px 14px 14px;border:1px solid rgba(242,207,106,.55);background:rgba(26,10,6,.62);color:#f6e2b0;font:600 11.5px/1.3 var(--sans);text-align:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .hdoor.l{left:8px}.hdoor.r{right:8px}.hdoor .i{width:26px;height:26px;stroke:#f2cf6a}.hdoor:hover{background:rgba(60,24,12,.8)}.hdoor:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
 .hsmoke{animation:hsmoke 4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}@keyframes hsmoke{50%{transform:translateX(3px) scaleY(1.06);opacity:.25}}
+.hofk{margin:14px 0 0}.hofk h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font:600 15px/1.3 var(--serif)}.hofk h3 small{margin-left:auto;font:12px var(--sans);color:var(--muted)}
+.hofk div{display:flex;flex-wrap:wrap;gap:6px}.hwho{padding:5px 11px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:13.5px}.hwho.me{border-color:var(--accent)}
 .hlist{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
 .hlist li{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}`;
   document.head.append(css);
@@ -2473,6 +2487,7 @@ SUBVIEWS.push('hall');
 /* ---------- 往生延生堂：中阿彌陀佛、左地藏菩薩、右藥師佛（自繪 SVG）。左架往生蓮位（黃），右架延生祿位（紅）；堂內念佛 ----------
    從萬佛殿左邊的門進來。牌位、供品來自福報商店（offerings.js）；念佛聲在 ambient.js。build 插在 hall.js 之後。 */
 const RB_RACK = { w: 6, y: 326 }, RB_RACK_Y = 500; // 兩個牌位架（放在供桌兩側的地上）
+let rbKinds = new Set();
 const rbPref = () => (S.rebirth = Object.assign({ chant: true, vol: .8 }, S.rebirth));
 
 // 一尊坐佛／菩薩：cx 中心、base 蓮座底、sc 縮放；kind：amita 阿彌陀佛、ksiti 地藏、bhaisajya 藥師
@@ -2514,11 +2529,16 @@ function rbRack(k) {
     <rect x="${x0 + 4}" y="${Y - 20}" width="60" height="16" rx="3" fill="${k === 'w' ? '#e9c24a' : '#c8322a'}"/>
     <text x="${x0 + 34}" y="${Y - 8.5}" text-anchor="middle" font-size="${isEn() ? 9 : 10}" fill="${k === 'w' ? '#4a2a08' : '#fff3d0'}" letter-spacing="${isEn() ? 0 : 1}">${T(TABLET[k][0], k === 'w' ? 'Rebirth' : 'Long life')}</text></g>`;
 }
+function rbOfferSvg() {
+  const on = k => rbKinds.has(k);
+  const ic = (k, x, y, sc) => `<g transform="translate(${x} ${y}) scale(${sc})">${OFFER_ICON[k]}</g>`;
+  return `${on('flower') ? ic('flower', 118, 482, 1.25) + ic('flower', 252, 482, 1.25) : ''}
+  ${on('fruit') ? ic('fruit', 150, 492, 1) + ic('fruit', 226, 492, 1) : ''}
+  ${on('incense') ? `${ic('incense', 187, 488, 1.1)}<path class="hsmoke" d="M200 490q-8-11 1-22t-3-26" stroke="#e8e2d8" stroke-width="1.5" fill="none" opacity=".5"/>` : ''}`;
+}
 function rbScene() {
   const lattice = Array.from({ length: 14 }, (_, i) => `<path d="M${-20 + i * 32} 40v100M${-36 + i * 32} 90h32"/>`).join('');
   const glow = k => `<radialGradient id="rbglow-${k}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${{ amita: '#ffd27a', ksiti: '#ffe0a0', bhaisajya: '#9cc8ff' }[k]}" stop-opacity=".6"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>`;
-  const on = k => offerOn(k);
-  const ic = (k, x, y, sc) => `<g transform="translate(${x} ${y}) scale(${sc})">${OFFER_ICON[k]}</g>`;
   const label = (x, zh, en) => `<text x="${x}" y="463" text-anchor="middle" font-size="${isEn() ? 10 : 11}" fill="#f6e2b0" letter-spacing="${isEn() ? 0 : 2}">${T(zh, en)}</text>`;
   return `<svg class="scene" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${T('往生延生堂：中間阿彌陀佛，左邊地藏菩薩，右邊藥師佛', 'Rebirth & Long-Life Hall: Amitābha in the centre, Kṣitigarbha on the left, the Medicine Buddha on the right')}">
   <defs>${glow('amita')}${glow('ksiti')}${glow('bhaisajya')}
@@ -2534,9 +2554,7 @@ function rbScene() {
   <rect x="86" y="512" width="228" height="8" rx="2" fill="#6a3014"/><path d="M90 520h220v48H90z" fill="#9a2a1c"/><path d="M90 520h220v6H90zM90 562h220v6H90z" fill="#d9a93a"/>
   <text x="200" y="552" text-anchor="middle" font-size="14" fill="#d9a93a" opacity=".8">卍</text>
   <g transform="translate(96 490)">${OFFER_ICON.lamp}</g><g transform="translate(280 490)">${OFFER_ICON.lamp}</g>
-  ${on('flower') ? ic('flower', 118, 482, 1.25) + ic('flower', 252, 482, 1.25) : ''}
-  ${on('fruit') ? ic('fruit', 150, 492, 1) + ic('fruit', 226, 492, 1) : ''}
-  ${on('incense') ? `${ic('incense', 187, 488, 1.1)}<path class="hsmoke" d="M200 490q-8-11 1-22t-3-26" stroke="#e8e2d8" stroke-width="1.5" fill="none" opacity=".5"/>` : ''}
+  <g id="rboff">${rbOfferSvg()}</g>
   ${rbRack('w')}${rbRack('y')}
   <ellipse cx="200" cy="640" rx="30" ry="10" fill="#7a5a12"/><ellipse cx="200" cy="636" rx="28" ry="9" fill="#e0b84a"/>
 </svg>`;
@@ -2564,6 +2582,7 @@ function rbChantUi() {
   b.innerHTML = `<span>${on ? T('念佛中', 'Reciting') : T('念佛', 'Recite')}</span><b>${on ? T('■ 停', '■ Stop') : T('▶ 南無阿彌陀佛', '▶ Namo Amitābha')}</b>`;
 }
 function rebirth() {
+  rbKinds = hallKinds(hallOfferList(hallOffers || []));
   const p = rbPref(), w = tabsOn().filter(t => t.k === 'w').length, y = tabsOn().filter(t => t.k === 'y').length;
   app.innerHTML = `<section class="hall rbhall" aria-label="${T('往生延生堂', 'Rebirth & Long-Life Hall')}">${rbScene()}
     <header class="hall-top"><button class="hall-back" id="rbback" aria-label="${T('回萬佛殿', 'Back to the Buddha Hall')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
@@ -2579,6 +2598,8 @@ function rebirth() {
   // 從門走進來（使用者剛點過）就直接開始念佛；網址直接打開的話瀏覽器不准自動出聲，等使用者點
   if (p.chant && ambKind !== 'chant') { ambVol = p.vol; ambStart('chant'); setTimeout(() => { if (ambCtx && ambCtx.state !== 'running') ambStop(); rbChantUi(); }, 400); }
   rbChantUi();
+  // 排行榜上別人的供品也擺上來
+  hallFetchOffers().then(list => { const k = hallKinds(list); if (view !== 'rebirth' || [...k].every(x => rbKinds.has(x))) return; rbKinds = k; const g = app.querySelector('#rboff'); if (g) g.innerHTML = rbOfferSvg(); });
 }
 VIEWS.rebirth = rebirth;
 SUBVIEWS.push('rebirth');
@@ -2811,7 +2832,7 @@ async function lbUpload() {
   if (lbBusy) return;
   lbBusy = true; lbMsg = T('上傳中…', 'Uploading…'); if (view === 'board') board();
   try {
-    const body = JSON.stringify({ id: me.id, key: me.key, name: me.name, score: lbPoints(), answered: lbAnswered(), badges: badgeCode(), fr: shopS().frame, lamp: shopS().lamp >= today() ? shopS().lamp : 0 });
+    const body = JSON.stringify({ id: me.id, key: me.key, name: me.name, score: lbPoints(), answered: lbAnswered(), badges: badgeCode(), fr: shopS().frame, lamp: shopS().lamp >= today() ? shopS().lamp : 0, of: Object.fromEntries(Object.entries(shopS().of).filter(([, d]) => d >= today())) });
     lbData = await lbFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
     S.lb.at = Date.now(); meritSync(lbData); save();
     lbMsg = lbData.capped ? T('已上傳。這次分數增加得比較快，先記到上限，之後會慢慢補上。', 'Uploaded. Your score rose quickly, so it was recorded up to the limit for now; the rest will catch up.')
@@ -3101,7 +3122,8 @@ async function fbSend() {
 
 if (LB_URL) {
   document.getElementById('tb-board-btn').hidden = false;
-  Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), avatarSvg: size => lbAvatar(lbLevel(lbPoints()), size), lamps: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp).map(r => ({ n: r.n, me: r.me })); }, mail: mailUnread, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
+  Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), avatarSvg: size => lbAvatar(lbLevel(lbPoints()), size), lamps: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp).map(r => ({ n: r.n, me: r.me })); },
+    offers: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp || (r.of && r.of.length)).map(r => ({ n: r.n, me: r.me, lp: !!r.lp, of: Array.isArray(r.of) ? r.of : [] })); }, mail: mailUnread, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
   VIEWS.board = () => { lbData = null; lbMsg = ''; board(); };
   SUBVIEWS.push('board');
   VIEWS.ranks = ranks;
