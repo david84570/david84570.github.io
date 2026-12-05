@@ -2232,25 +2232,67 @@ async function lbDedicate(n) {
   return lbFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'ded', id: me.id, key: me.key, n }) });
 }
 
-/* ---------- 信箱：管理者寫給大家的信（試算表「信件」分頁）＋別人送來的隨喜 ---------- */
-const mailSeen = () => (S.mail = Object.assign({ lt: 0, jt: 0 }, S.mail));
-const mailUnread = () => { if (!lbMail) return 0; const m = mailSeen(); return lbMail.letters.filter(l => l.t > m.lt).length + lbMail.joy.filter(j => j.t > m.jt).length; };
+/* ---------- 信箱：管理者寫給大家的信（試算表「信件」分頁）＋別人送來的隨喜 ----------
+   像一般信箱：列表只看寄件人、標題、一行摘要，點進去才看全文；可以逐封或勾選多封刪除（只刪這台裝置上的，刪了可復原）。
+   S.mail：lt／jt 是舊版「打開信箱就全部已讀」留下的水位（比它舊的算已讀）；rd 已讀、del 已刪（各存信的鍵）。 */
+const mailSeen = () => { const m = S.mail || (S.mail = {}); for (const [k, v] of [['lt', 0], ['jt', 0], ['rd', []], ['del', []]]) if (m[k] == null) m[k] = v; return m; };
 const mailDate = t => new Date(t).toLocaleDateString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric' });
+function mailAll() {
+  if (!lbMail) return [];
+  const m = mailSeen(), rd = new Set(m.rd);
+  const L = lbMail.letters.map(l => ({ k: `L${l.t}:${l.ti}`, t: l.t, joy: false, from: l.by || T('名相刷題', 'Buddhist Terms Drill'), title: T(l.ti, l.te || l.ti), body: T(l.b, l.be || l.b), old: l.t <= m.lt }));
+  const J = lbMail.joy.map(j => { const w = JOY_WISHES[j.w] || JOY_WISHES[0]; return { k: `J${j.t}:${j.n}`, t: j.t, joy: true, from: j.n, title: T('隨喜你的功德', 'Rejoiced in your merit'), body: T(w[0], w[1]), old: j.t <= m.jt }; });
+  return L.concat(J).map(x => Object.assign(x, { unread: !x.old && !rd.has(x.k) })).sort((a, b) => b.t - a.t);
+}
+const mailItems = () => { const del = new Set(mailSeen().del); return mailAll().filter(x => !del.has(x.k)); };
+const mailUnread = () => mailItems().filter(x => x.unread).length;
+let mailOpen = null, mailEdit = false, mailPick = new Set(), mailUndo = null;
+function mailDelete(keys) {
+  const m = mailSeen();
+  m.del = [...new Set(m.del.concat(keys))]; mailUndo = keys; mailPick = new Set(); mailOpen = null; save(); mail();
+}
+function mailRow(x) {
+  const ico = x.joy ? '<svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>' : ICON.mail;
+  const inner = `<span class="mico${x.joy ? ' joy' : ''}">${ico}</span><span class="mmain"><span class="mtop"><b>${esc(x.from)}</b><small>${x.t ? mailDate(x.t) : ''}</small></span>
+    <span class="msubj">${esc(x.title)}</span><span class="mprev">${esc(x.body)}</span></span>`;
+  return mailEdit
+    ? `<label class="mrow${x.unread ? ' unread' : ''}"><input type="checkbox" data-pick="${esc(x.k)}"${mailPick.has(x.k) ? ' checked' : ''}>${inner}</label>`
+    : `<button class="mrow${x.unread ? ' unread' : ''}" data-k="${esc(x.k)}" aria-label="${esc(`${x.unread ? T('未讀，', 'Unread, ') : ''}${x.from}：${x.title}`)}">${inner}</button>`;
+}
+function mailRead(x) {
+  const m = mailSeen();
+  if (x.unread) { m.rd = [...new Set(m.rd.concat(x.k))]; save(); }
+  app.innerHTML = `<button class="mback" id="mback"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>${T('信箱', 'Mailbox')}</button>
+    ${x.joy ? `<article class="mletter mjoyfull"><small>${mailDate(x.t)}</small><h3>${esc(x.from)}${T(' 隨喜你的功德', ' rejoiced in your merit')}</h3><q>${esc(x.body)}</q></article>`
+      : `<article class="mletter"><small>${x.t ? mailDate(x.t) : ''}</small><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p><footer>— ${esc(x.from)}</footer></article>`}
+    <button class="mdel" id="mdel">${T('刪除這封', 'Delete')}</button>`;
+  app.querySelector('#mback').addEventListener('click', () => { mailOpen = null; mail(); scrollTo(0, 0); });
+  app.querySelector('#mdel').addEventListener('click', () => mailDelete([x.k]));
+  scrollTo(0, 0);
+}
 function mail() {
-  const m = mailSeen(), L = lbMail;
-  const newTag = `<span class="mnew">${T('新', 'New')}</span>`;
-  app.innerHTML = `<p class="eyebrow">${T('信箱', 'Mailbox')}</p><h1>${T('信箱', 'Mailbox')}</h1>
+  const L = lbMail;
+  if (L && mailOpen) { const x = mailItems().find(i => i.k === mailOpen); if (x) return mailRead(x); mailOpen = null; }
+  const items = mailItems(), n = items.length, unread = items.filter(x => x.unread).length;
+  app.innerHTML = `<p class="eyebrow">${T('信箱', 'Mailbox')}</p>
+    <div class="mhead"><h1>${T('信箱', 'Mailbox')}</h1>${L && n ? `<button class="medit" id="medit">${mailEdit ? T('完成', 'Done') : T('編輯', 'Edit')}</button>` : ''}</div>
     ${!L ? `<p class="empty">${T('載入中…', 'Loading…')}</p>` : `
-    <p class="h2">${T('信件', 'Letters')}</p>
-    ${L.letters.length ? L.letters.map(l => `<article class="mletter">${l.t > m.lt ? newTag : ''}<small>${l.t ? mailDate(l.t) : ''}</small>
-      <h3>${esc(T(l.ti, l.te || l.ti))}</h3><p>${esc(T(l.b, l.be || l.b))}</p><footer>— ${esc(l.by || T('名相刷題', 'Buddhist Terms Drill'))}</footer></article>`).join('')
-      : `<p class="note">${T('還沒有信。', 'No letters yet.')}</p>`}
-    <p class="h2">${T('收到的隨喜', 'Rejoicings for you')}${S.msrv && S.msrv.r ? T(`（共 ${S.msrv.r} 次）`, ` (${S.msrv.r} in all)`) : ''}</p>
-    ${L.joy.length ? `<ul class="mjoy">${L.joy.map(j => { const w = JOY_WISHES[j.w] || JOY_WISHES[0]; return `<li>${j.t > m.jt ? newTag : ''}<p><b>${esc(j.n)}</b>${T(' 隨喜你的功德', ' rejoiced in your merit')}</p><q>${esc(T(w[0], w[1]))}</q><small>${mailDate(j.t)}</small></li>`; }).join('')}</ul>`
-      : `<p class="note">${T('還沒有人隨喜你。上傳成績、在排行榜隨喜別人，大家也會看見你。', 'No rejoicings yet. Upload your score and rejoice in others on the leaderboard.')}</p>`}`}`;
+    <p class="msum">${n ? T(`${n} 封${unread ? `，${unread} 封未讀` : ''}`, `${n} message${n > 1 ? 's' : ''}${unread ? `, ${unread} unread` : ''}`) : ''}${S.msrv && S.msrv.r ? T(`${n ? '・' : ''}共收到 ${S.msrv.r} 次隨喜`, `${n ? ' · ' : ''}${S.msrv.r} rejoicings received in all`) : ''}</p>
+    ${mailUndo ? `<p class="mundo">${T(`已刪除 ${mailUndo.length} 封`, `Deleted ${mailUndo.length}`)}<button id="mundo">${T('復原', 'Undo')}</button></p>` : ''}
+    ${n ? `<div class="mlist">${items.map(mailRow).join('')}</div>`
+      : `<p class="note">${T('信箱是空的。管理者寫信給大家、或有人在排行榜隨喜你時，信會出現在這裡。', 'Your mailbox is empty. Letters to everyone, and wishes from people who rejoice in you on the leaderboard, will appear here.')}</p>`}
+    ${mailEdit && n ? `<div class="mbar"><button id="mall">${mailPick.size === n ? T('全不選', 'Select none') : T('全選', 'Select all')}</button><button class="mbardel" id="mdelpick"${mailPick.size ? '' : ' disabled'}>${T(`刪除${mailPick.size ? `（${mailPick.size}）` : ''}`, `Delete${mailPick.size ? ` (${mailPick.size})` : ''}`)}</button></div>` : ''}`}`;
   if (!L) { lbFetch().then(d => { lbData = d; meritSync(d); if (view === 'mail') mail(); }).catch(() => { if (view === 'mail') app.querySelector('.empty').textContent = T('連不上伺服器，稍後再試。', 'Cannot reach the server; try again later.'); }); return; }
-  const lt = Math.max(m.lt, ...L.letters.map(l => l.t)), jt = Math.max(m.jt, ...L.joy.map(j => j.t));
-  if (lt !== m.lt || jt !== m.jt) { S.mail = { lt, jt }; save(); }
+  // 只留還在伺服器上的信的鍵，免得越存越多
+  const m = mailSeen(), keys = new Set(mailAll().map(x => x.k));
+  const rd = m.rd.filter(k => keys.has(k)), del = m.del.filter(k => keys.has(k));
+  if (rd.length !== m.rd.length || del.length !== m.del.length) { m.rd = rd; m.del = del; save(); }
+  app.querySelector('#medit')?.addEventListener('click', () => { mailEdit = !mailEdit; mailPick = new Set(); mailUndo = null; mail(); });
+  app.querySelector('#mundo')?.addEventListener('click', () => { const u = new Set(mailUndo), s = mailSeen(); s.del = s.del.filter(k => !u.has(k)); mailUndo = null; save(); mail(); });
+  app.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { mailOpen = b.dataset.k; mailUndo = null; mail(); }));
+  app.querySelectorAll('[data-pick]').forEach(c => c.addEventListener('change', () => { c.checked ? mailPick.add(c.dataset.pick) : mailPick.delete(c.dataset.pick); mail(); }));
+  app.querySelector('#mall')?.addEventListener('click', () => { mailPick = mailPick.size === n ? new Set() : new Set(items.map(x => x.k)); mail(); });
+  app.querySelector('#mdelpick')?.addEventListener('click', () => { mailEdit = false; mailDelete([...mailPick]); });
 }
 
 /* ---------- 升級表：一百三十一位逐一列出，入門與護法每位有介紹，五十七位附《楞嚴經》經文 ---------- */
@@ -2380,14 +2422,35 @@ if (LB_URL) {
 .joyw{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .joyw button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:left;font:inherit}
 .joyw button:hover{border-color:var(--gold)}.joyw b{font:600 16px/1.4 var(--serif)}.joyw small{font-size:12px;color:var(--muted)}
-.mnew{float:right;font-size:11px;font-weight:700;color:var(--accent-ink);background:var(--accent);padding:2px 8px;border-radius:99px}
-.mjoy{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
-.mjoy li{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.mjoy p{margin:0;font-size:14px}.mjoy q{display:block;margin:6px 0 2px;font:16px/1.5 var(--serif);color:var(--ink)}.mjoy q::before,.mjoy q::after{content:""}
-.mjoy small,.mletter>small{font-size:12px;color:var(--muted)}
-.mletter{padding:14px 16px;margin:0 0 10px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:14px;background:var(--surface)}
-.mletter h3{margin:2px 0 8px;font:700 18px/1.4 var(--serif)}.mletter p{margin:0;white-space:pre-wrap;font-size:15px;line-height:1.8}
-.mletter footer{margin-top:10px;text-align:right;font-size:13px;color:var(--ink-2)}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.mhead h1{margin:0}
+.medit{min-height:36px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 14px/1 var(--sans)}
+.msum{margin:6px 0 14px;font-size:13px;color:var(--muted)}
+.mundo{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--surface-2);font-size:14px}
+.mundo button{border:0;background:none;color:var(--accent);font:700 14px/1 var(--sans);padding:6px 4px}
+.mlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden;margin-bottom:90px}
+.mrow{display:flex;align-items:flex-start;gap:12px;width:100%;padding:13px 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;position:relative}
+.mrow:first-child{border-top:0}.mrow:hover{background:var(--surface-2)}.mrow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mrow input{flex:none;width:20px;height:20px;margin:10px 0 0;accent-color:var(--accent)}
+.mico{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--gold)}
+.mico.joy{color:var(--accent)}.mico .i{width:18px;height:18px}
+.mmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mtop{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.mtop b{font-size:14px;font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mtop small{flex:none;font-size:12px;color:var(--muted)}
+.msubj{font:600 16px/1.35 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mprev{font-size:13.5px;line-height:1.5;color:var(--muted);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.mrow.unread .mtop b,.mrow.unread .msubj{color:var(--ink);font-weight:700}
+.mrow.unread::before{content:"";position:absolute;left:5px;top:28px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.mbar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 64px);display:flex;justify-content:space-between;gap:10px;padding:10px 16px;max-width:640px;margin:0 auto;z-index:20}
+.mbar button{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px/1 var(--sans);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.mbar .mbardel{border:0;background:#b8432f;color:#fff}.mbar .mbardel:disabled{background:var(--surface-2);color:var(--muted);box-shadow:none}
+.mback{display:inline-flex;align-items:center;gap:4px;margin:0 0 14px;min-height:40px;padding:0 14px 0 8px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 14px/1 var(--sans)}
+.mback .i{width:18px;height:18px}
+.mletter{padding:16px 18px;margin:0 0 14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:14px;background:var(--surface)}
+.mletter>small{font-size:12px;color:var(--muted)}
+.mletter h3{margin:2px 0 10px;font:700 19px/1.4 var(--serif)}.mletter p{margin:0;white-space:pre-wrap;font-size:15.5px;line-height:1.85}
+.mletter footer{margin-top:12px;text-align:right;font-size:13px;color:var(--ink-2)}
+.mjoyfull{border-left-color:var(--accent)}.mjoyfull q{display:block;font:18px/1.6 var(--serif)}.mjoyfull q::before,.mjoyfull q::after{content:""}
+.mdel{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid #b8432f;background:none;color:#b8432f;font:600 14px/1 var(--sans)}
+.mdel:hover{background:rgba(184,67,47,.08)}.medit:focus-visible,.mback:focus-visible,.mdel:focus-visible,.mbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rkb{padding:0 14px 12px}.rkb p{margin:0 0 8px;font-size:14.5px;line-height:1.75}.rkb .rkq{margin-bottom:4px}`;
   document.head.append(css);
 }

@@ -1,5 +1,5 @@
 // 名相刷題離線快取。頁面：先走網路（拿新版），4 秒沒回應或離線就用快取；其他檔案：快取優先。
-const CACHE = 'mingxiang-be4c935cb795';
+const CACHE = 'mingxiang-b649cb7e0a87';
 const ASSETS = ['./', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 const TIMEOUT_MS = 4000;
 
