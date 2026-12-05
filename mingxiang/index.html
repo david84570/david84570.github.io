@@ -1564,7 +1564,7 @@ const sceneName = (key = (S.shop && S.shop.scene) || 'desert') => { const sc = S
 
 /* ---------- 首頁場景互動：佛菩薩給一份法寶（SCENE_GIFTS 由 scene_vows.py 產生，經文逐字核對大正藏）＋念佛音效 ----------
    藥師佛給靈丹、阿彌陀佛種蓮花、彌勒散天花、觀音灑甘露；每天從第 (今天 % 願數) 條開始，「再領」換下一條。
-   念佛：引磬一聲＋聖號（有真人錄音 CHANT_AUDIO 就播錄音，否則一字一音的旋律）＋木魚一字一敲＋低音襯底，約 8 秒一輪。不用機器語音。 */
+   念佛：聖號（有真人錄音 CHANT_AUDIO 就播錄音，否則一字一音的旋律）＋低音襯底（引磬、木魚嫌吵已拿掉），約 8 秒一輪。不用機器語音。 */
 const giftIcon = (kind, sz = 64) => {
   const id = 'gi' + kind, aura = `<radialGradient id="${id}a"><stop offset=".3" stop-color="#fff2c0" stop-opacity=".85"/><stop offset="1" stop-color="#fff2c0" stop-opacity="0"/></radialGradient><circle r="31" fill="url(#${id}a)"/>`;
   const body = {
@@ -1666,9 +1666,8 @@ function chantBeat() {
   if (chantAC) {
     const ac = chantAC, t = ac.currentTime, out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
     const tone = (f, at, dur, peak, type = 'sine') => { const o = ac.createOscillator(), g2 = ac.createGain(); o.type = type; o.frequency.value = f; g2.gain.setValueAtTime(.0001, t + at); g2.gain.exponentialRampToValueAtTime(peak, t + at + .01); g2.gain.exponentialRampToValueAtTime(.0001, t + at + dur); o.connect(g2); g2.connect(out); o.start(t + at); o.stop(t + at + dur + .05); return o; };
-    [[2093, 1.7, .22], [4186, 1.1, .05], [5780, .9, .06]].forEach(([f, d, p]) => tone(f, 0, d, p)); // 引磬
     const knock = at => { const o = ac.createOscillator(), g2 = ac.createGain(); o.frequency.setValueAtTime(880, at); o.frequency.exponentialRampToValueAtTime(470, at + .12); g2.gain.setValueAtTime(.0001, at); g2.gain.exponentialRampToValueAtTime(.5, at + .005); g2.gain.exponentialRampToValueAtTime(.0001, at + .14); o.connect(g2); g2.connect(out); o.start(at); o.stop(at + .16); }; // 木魚
-    chantPlay(g.chant, t + 1.1, knock);
+    chantPlay(g.chant, t + 1.1); // 引磬、木魚太吵，已拿掉（12-05 David），只留聖號旋律＋低音襯底
     const pad = ac.createGain(); pad.gain.setValueAtTime(.0001, t); pad.gain.exponentialRampToValueAtTime(.05, t + 1.5); pad.gain.setValueAtTime(.05, t + 5); pad.gain.exponentialRampToValueAtTime(.0001, t + 7.6); pad.connect(out);
     [146.8, 220, 293.7].forEach(f => { const o = ac.createOscillator(); o.frequency.value = f; o.connect(pad); o.start(t); o.stop(t + 7.7); }); // 低音襯底
   }
