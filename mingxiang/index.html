@@ -1601,11 +1601,11 @@ const SHOP = [ // [鍵, 類, 價, 中文名, English]
 const LAMP_COST = 10, DED_OPTS = [5, 20, 50];
 const DED_VERSE = ['願以此功德　莊嚴佛淨土', '上報四重恩　下濟三途苦', '若有見聞者　悉發菩提心', '盡此一報身　同生極樂國'];
 
-const SHOP_DEF = { scene: 'desert', frame: '', sound: '', lamp: 0, spent: 0, ded: 0, seenE: 0 };
+const SHOP_DEF = { gift: 0, scene: 'desert', frame: '', sound: '', lamp: 0, spent: 0, ded: 0, seenE: 0 };
 // 同一個物件一直用下去（只補缺的欄位），免得各處拿到不同的副本
 function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; return s; }
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
-const meritEarned = () => meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0);
+const meritEarned = () => (shopS().gift || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
 const owns = (cls, key) => key === '' || (cls === 'sc' && key === 'desert') || shopS().own.includes(cls + ':' + key);
 function meritSpend(n) { const s = shopS(); if (meritBal() < n) return false; s.spent += n; save(); return true; }
@@ -1696,8 +1696,10 @@ function shop() {
     <p class="h2">${T('迴向', 'Dedicate merit')}</p><section class="sded">
       <p class="sdv">${DED_VERSE.map(l => `<span>${l}</span>`).join('')}</p>${isEn() ? `<p class="sdve">May this merit adorn the Buddhas’ pure lands, repay the four kindnesses above and relieve the suffering of the three lower paths below. May all who see or hear of it bring forth the mind of awakening, and at the end of this life be born together in the Land of Bliss.</p>` : ''}
       <p class="snote">${T('把點數迴向給一切眾生。大家迴向的點數加在一起，顯示在首頁。', 'Give points to all beings. Everyone’s dedications add up, shown on the home screen.')}${S.dedTotal ? T(`目前大家共迴向 ${S.dedTotal} 點；你迴向過 ${s.ded} 點。`, ` So far everyone has dedicated ${S.dedTotal}; you have dedicated ${s.ded}.`) : ''}</p>
-      <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section>` : ''}`;
+      <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section>` : ''}
+    <details class="sgift"><summary>${T('輸入贈點代碼', 'Enter a gift code')}</summary><form id="sgiftf"><input id="sgifti" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('代碼', 'Code')}" aria-label="${T('贈點代碼', 'Gift code')}"><button class="sbtn">${T('兌換', 'Redeem')}</button></form></details>`;
   shopMsg = '';
+  app.querySelector('#sgiftf').onsubmit = e => { e.preventDefault(); const v = app.querySelector('#sgifti').value; if (v.trim()) meritGift(v); };
   app.querySelectorAll('[data-try]').forEach(b => b.onclick = () => meritChime(b.dataset.try));
   app.querySelectorAll('[data-use]').forEach(b => b.onclick = () => shopUse(...b.dataset.use.split(':')));
   app.querySelectorAll('[data-off]').forEach(b => b.onclick = () => shopUse(b.dataset.off, ''));
@@ -1735,6 +1737,19 @@ function shopUse(cls, key) {
 }
 function lampSvg(size = 14) { return `<svg class="lamp" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C14.6 6 15 8.6 12 11.5 9 8.6 9.4 6 12 2.5Z" fill="#f6b33c"/><path d="M12 5.6c1 1.5 1.1 2.7 0 3.9-1.1-1.2-1-2.4 0-3.9Z" fill="#fff1b8"/><path d="M4 13h16c-.6 3.6-3.8 6-8 6s-7.4-2.4-8-6Z" fill="#c9822f"/><path d="M8.5 19h7l1 2.5h-9Z" fill="#9a5d1f"/></svg>`; }
 
+/* 贈點連結：網址加 #gift=<代碼>。這裡只存代碼的 SHA-256，原碼不在網頁裡。
+   同一個代碼再開一次就收回（測試用完可以還原）。代碼清單在 build 資料夾的 gift_codes.txt（不發布）。 */
+const GIFTS = { '58ff3a7900a96d0754d3b53bdbbd18b2cb89db86d8dcd97a4a96a51acb2420ab': 500 };
+async function meritGift(code) {
+  let h = '';
+  try { h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(code).trim()))), b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return; }
+  const n = GIFTS[h]; if (!n) return meritToast(T('這個贈點代碼無效。', 'This gift code is not valid.'));
+  const s = shopS(); s.got = s.got || [];
+  if (s.got.includes(h)) { s.got = s.got.filter(x => x !== h); s.gift -= n; meritToast(T(`已收回 ${n} 點福報`, `${n} merit points removed`)); }
+  else { s.got.push(h); s.gift += n; meritToast(T(`獲贈 ${n} 點福報`, `You received ${n} merit points`)); }
+  s.seenE = meritEarned(); save(); if (view === 'shop' || view === 'me') render();
+}
+{ const m = location.hash.match(/^#gift=([\w-]{6,40})$/); if (m) { history.replaceState(null, '', location.pathname + location.search); meritGift(m[1]); } }
 VIEWS.shop = shop;
 SUBVIEWS.push('shop');
 shopS();
@@ -1773,6 +1788,8 @@ shopS();
 .sded{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .sdv{margin:0 0 12px;text-align:center;font:16px/1.9 var(--serif);color:var(--ink)}.sdv span{display:block}
 .sdve{margin:-4px 0 12px;font:italic 14px/1.6 Georgia,serif;color:var(--ink-2);text-align:center}
+.sgift{margin:26px 0 8px;font-size:13px;color:var(--muted)}.sgift summary{cursor:pointer;padding:6px 0}
+.sgift form{display:flex;gap:8px;margin-top:6px}.sgift input{flex:1;min-width:0;font:16px/1.4 var(--sans);padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.sgift .sbtn{width:auto;padding:0 18px}
 .sdbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}`;
   document.head.append(css);
 }
