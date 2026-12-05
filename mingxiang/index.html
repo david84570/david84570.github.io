@@ -584,7 +584,7 @@ function merge(remote) {
   }
   if (remote.goal && (!S.goal || remote.goal.n > S.goal.n)) S.goal = remote.goal;
   if (remote.hall && (!S.hall || (remote.hall.days || 0) > (S.hall.days || 0))) S.hall = remote.hall;
-  if ((remote.updated || 0) > (S.updated || 0)) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.learnCards = remote.learnCards ?? S.learnCards; S.hintHard = remote.hintHard || S.hintHard; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
+  if ((remote.updated || 0) > (S.updated || 0)) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.learnCards = remote.learnCards ?? S.learnCards; S.hintHard = remote.hintHard || S.hintHard; S.lcNo = remote.lcNo ?? S.lcNo; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
 }
 function save() {
   S.updated = Date.now();
@@ -1306,6 +1306,26 @@ const diffHtml = lv => DIFF[lv] ? `<span class="diff d${lv}" title="${T('難度'
 // 中階、進階的書：建議先讀過原文再刷（標在書架和詞典的書名旁）
 const READ_FIRST_LV = 3;
 const readFirst = lv => lv >= READ_FIRST_LV ? `<span class="rfirst">${T('建議先讀原文', 'Best after reading the text')}</span>` : '';
+// 學習卡關著、最近 10 題錯 5 題以上：問要不要打開學習卡。按「先不用」當天不再問（S.lcNo＝那天）
+const LC_WIN = 10, LC_WRONG = 5;
+function askLearn() {
+  const r = sess.recent || [], wrong = r.filter(x => !x).length;
+  if (learnOn() || wrong < LC_WRONG || S.lcNo === today()) return false;
+  sess.recent = [];
+  const box = document.createElement('div');
+  box.className = 'hhint'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'hhint-h');
+  box.innerHTML = `<div class="hhint-card"><h2 id="hhint-h">${T('目前錯的有點多', 'Quite a few misses so far')}</h2>
+    <p>${T(`最近 ${r.length} 題錯了 ${wrong} 題。要不要打開學習卡？新卡會先讓你把解釋讀一遍，過幾題再考，讀的時候不算答錯。之後隨時可以在「我的書」關掉。`, `You missed ${wrong} of your last ${r.length}. Turn on study cards? New cards will show their explanation first and be quizzed a few cards later; reading them never counts as a miss. You can switch them off any time under My books.`)}</p>
+    <button class="big" id="hhint-ok">${T('打開學習卡', 'Turn on study cards')}</button>
+    <button class="lcoff" id="hhint-no">${T('先不用，今天不再問', 'Not now, don’t ask again today')}</button></div>`;
+  document.body.appendChild(box);
+  const done = on => { if (on) setLearnCards(true); else { S.lcNo = today(); save(); } box.remove(); nextQ(); };
+  box.querySelector('#hhint-ok').onclick = () => done(true);
+  box.querySelector('#hhint-no').onclick = () => done(false);
+  box.onkeydown = e => { if (e.key === 'Escape') done(false); };
+  box.querySelector('#hhint-ok').focus();
+  return true;
+}
 // 第一次打開中階以上的書時，提示一次（S.hintHard 記住看過了；舊資料沒有這欄＝還沒看過）
 function hardHint(lv) {
   if (!(lv >= READ_FIRST_LV) || S.hintHard) return;
@@ -1507,7 +1527,7 @@ function nextQ() {
   const id = sess.queue[0]; const card = byId[id];
   sess.learned ||= new Set();
   // 新卡先看、後考：第一次遇到（S.cards 沒有、這回合也還沒看過學習卡）先出學習卡，不記分
-  // 學習卡模式可在首頁關掉（S.learnCards === false）；舊進度沒有這欄，視為開啟
+  // 學習卡模式可在「我的書」關掉（S.learnCards === false）；舊進度沒有這欄，視為開啟
   const learn = learnOn() && !S.cards[id] && !sess.learned.has(id);
   sess.cur = { id, card, q: makeQ(card), isNew: !S.cards[id], learn, recall: st(id).b >= RECALL_B, revealed: false }; sess.answered = false; studyView();
 }
@@ -1573,7 +1593,7 @@ function studyView() {
   } else if (recall && !sess.answered) {
     if (!revealed) { const r = app.querySelector('#reveal'); r.onclick = () => { sess.cur.revealed = true; studyView(); scrollTo(0, 0); }; r.focus({ preventScroll: true }); }
     else {
-      const go2 = ok => { grade(ok); sess.queue.shift(); nextQ(); scrollTo(0, 0); };
+      const go2 = ok => { grade(ok); sess.queue.shift(); scrollTo(0, 0); if (!askLearn()) nextQ(); };
       app.querySelector('#forgot').onclick = () => go2(false);
       app.querySelector('#remembered').onclick = () => go2(true);
     }
@@ -1582,7 +1602,7 @@ function studyView() {
     // 新卡（從沒答過）：按了出學習卡，不算答錯；已經在學的卡：照舊算沒答出來
     app.querySelector('#idk').onclick = () => isNew ? showLearn() : answer(null);
   } else {
-    const n = app.querySelector('#next'); n.onclick = () => { sess.queue.shift(); nextQ(); scrollTo(0, 0); }; n.focus({ preventScroll: true });
+    const n = app.querySelector('#next'); n.onclick = () => { sess.queue.shift(); scrollTo(0, 0); if (!askLearn()) nextQ(); }; n.focus({ preventScroll: true });
   }
 }
 function answer(choice) {
@@ -1606,6 +1626,7 @@ function grade(ok, choice) {
     const back = sess.queue.slice(1); back.splice(Math.min(3, back.length), 0, id); sess.queue = [id, ...back];
   }
   s.t = Date.now(); S.cards[id] = s; S.log[t] = (S.log[t] || 0) + 1; save();
+  (sess.recent ||= []).push(ok); if (sess.recent.length > LC_WIN) sess.recent.shift();
 }
 // 楞嚴經：萬佛城 BTTS 英譯原句（只在私人版資料裡有）
 const btq = c => c.bt ? `<blockquote class="btq" lang="en">${esc(c.bt).replace(/ \/ /g, '<br>')}</blockquote><p class="btby">BTTS, <i>The Śūraṅgama Sūtra</i> (2009), ${esc(c.bt_at)}</p>` : '';
