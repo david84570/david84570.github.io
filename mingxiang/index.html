@@ -764,10 +764,12 @@ const ICON = {
   lang: '<svg class="i" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2c0 4-2 8-5 10M5 9c1 3 4 6 8 7M13 21l4-9 4 9M14.5 18h5"/></svg>',
   ranks: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4v-5H4zM10 20h4V10h-4zM16 20h4V4h-4z"/></svg>',
   tour: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
+  bell: '<svg class="i" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>',
   redo: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>',
   mail: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 7 8.5-7"/></svg>',
   shop: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3c2.5 3 2.6 6.4 0 9.6C9.4 9.4 9.5 6 12 3zM4.5 9.5c3.6.3 6 2.5 7.5 6-4.4.4-7.3-1.8-7.5-6zM19.5 9.5c-3.6.3-6 2.5-7.5 6 4.4.4 7.3-1.8 7.5-6zM5 19h14"/></svg>',
   hall: '<svg class="i" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v10h14V10M3 20h18M10 20v-5a2 2 0 0 1 4 0v5"/></svg>',
+  fb: '<svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
 };
 // 沒有排行榜（Claude 版、下載版）時的頭像：米色底上一朵蓮花
@@ -844,6 +846,8 @@ function me() {
   const tiles = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學名相', 'Terms learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('分數（答對次數）', 'Points (right answers)')]];
   const rows = [['shop', ICON.shop, T(`福報商店・${meritBal()} 點`, `Merit shop · ${meritBal()} points`)]].concat(PROFILE.mail ? [['mail', ICON.mail, T('信箱・信件與收到的隨喜', 'Mailbox · letters and rejoicings')]] : []).concat([['books', ICON.books, T('我的書・書架與每天目標', 'My books · shelves and daily goal')], ['stats', ICON.stats, T('學習進度・備份與搬移', 'Progress · back up or move')]])
     .concat(PROFILE.board ? [['board', ICON.board, T('排行榜・設定名字', 'Leaderboard · set your name')], ['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · where each comes from, what each vowed')]] : [])
+    .concat(PROFILE.remind ? [['remind', ICON.bell, T('提醒通知・每天提醒你修學', 'Reminders · a daily nudge to practise')]] : [])
+    .concat(PROFILE.feedback ? [['feedback', ICON.fb, T('意見回饋・告訴我們哪裡可以更好', 'Feedback · tell us how to improve the app')]] : [])
     .concat([['hall', ICON.hall, T('萬佛殿・禮佛、看大家供的燈', 'Hall · bow and see everyone’s lamps')], ['tour', ICON.tour, T('新手導覽・再看一次首頁怎麼用', 'Tour · how the home screen works')], ['lang', ICON.lang, T('English', '中文')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]]);
   app.innerHTML = `<section class="mehead">${avatarHtml(88)}
     <h1>${esc(name || T('修學者', 'Practitioner'))}</h1>
@@ -2481,6 +2485,43 @@ function ranks() {
   setTimeout(() => { const c = app.querySelector(`#rk${cur}`); if (c && cur > 0) c.scrollIntoView({ block: 'center' }); }, 0);
 }
 
+/* ---------- 意見回饋（v4）：寫進後端「意見」分頁，管理者在試算表看 ---------- */
+const FB_KINDS = [['idea', '建議', 'Idea'], ['bug', '錯誤回報', 'Bug'], ['content', '內容勘誤', 'Content'], ['other', '其他', 'Other']];
+const FB_MAX = 2000;
+let fbDraft = { kind: 'idea', text: '' }, fbMsg = '', fbBusy = false;
+function feedback() {
+  const n = Array.from(fbDraft.text).length;
+  app.innerHTML = `<p class="eyebrow">${T('意見回饋', 'Feedback')}</p><h1>${T('幫這個 app 變得更好', 'Help make this app better')}</h1>
+  <p class="lead">${T('想到什麼都可以寫：哪裡不好用、想要什麼功能、哪張卡的解釋或原文有錯。每一則都會有人讀。', 'Write anything: what is awkward, what you would like added, or a card whose explanation or source text is wrong. Every message is read.')}</p>
+  <p class="h2">${T('類別', 'Kind')}</p>
+  <div class="seg" role="radiogroup" aria-label="${T('類別', 'Kind')}">${FB_KINDS.map(([k, zh, en]) => `<button role="radio" aria-checked="${fbDraft.kind === k}" class="${fbDraft.kind === k ? 'on' : ''}" data-fbk="${k}">${T(zh, en)}</button>`).join('')}</div>
+  <label class="fbbox"><span class="h2">${T('內容', 'Message')}</span>
+    <textarea id="fbt" rows="8" maxlength="${FB_MAX}" placeholder="${T('例如：詞典搜尋找不到「阿賴耶」；某張卡的英文翻譯不太對……', 'For example: searching the dictionary for “ālaya” finds nothing; the English on a certain card reads oddly…')}">${esc(fbDraft.text)}</textarea>
+    <small id="fbn">${n} / ${FB_MAX}</small></label>
+  <p class="note">${T('不用寫名字。請不要寫電話、email 等個人資料；我們讀得到內容，但沒辦法回信。改進的消息會放在信箱公告。', 'No name needed. Please leave out phone numbers, email and other personal details; we can read your message but cannot reply to it. News of changes goes out in the mailbox.')}</p>
+  <button class="big" id="fbsend" ${fbBusy || n < 2 ? 'disabled' : ''}>${fbBusy ? T('送出中…', 'Sending…') : T('送出', 'Send')}</button>
+  ${fbMsg ? `<p class="fbmsg" role="status">${esc(fbMsg)}</p>` : ''}`;
+  const ta = app.querySelector('#fbt'), btn = app.querySelector('#fbsend'), cnt = app.querySelector('#fbn');
+  ta.oninput = () => { fbDraft.text = ta.value; const k = Array.from(ta.value).length; cnt.textContent = `${k} / ${FB_MAX}`; btn.disabled = fbBusy || k < 2; };
+  app.querySelectorAll('[data-fbk]').forEach(b => b.onclick = () => { fbDraft.kind = b.dataset.fbk; feedback(); });
+  btn.onclick = fbSend;
+}
+async function fbSend() {
+  if (fbBusy) return;
+  const me = lbMe();
+  fbBusy = true; fbMsg = ''; feedback();
+  try {
+    await lbFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'fb', id: me.id, key: me.key, kind: fbDraft.kind, text: fbDraft.text, lang: isEn() ? 'en' : 'zh' }) });
+    fbDraft = { kind: 'idea', text: '' };
+    fbMsg = T('收到了，謝謝你！隨喜你讓這個 app 更好。', 'Received, thank you! We rejoice in your help making the app better.');
+  } catch (e) {
+    fbMsg = /limit/.test(e.message) ? T('今天已經寄了五則，明天再寄吧。內容還留在框裡。', 'You have sent five today; please send more tomorrow. Your text is still in the box.')
+      : T('送不出去，請檢查網路後再試。內容還留在框裡。', 'Could not send; check your connection and try again. Your text is still in the box.');
+  }
+  fbBusy = false;
+  if (view === 'feedback') feedback();
+}
+
 if (LB_URL) {
   document.getElementById('tb-board-btn').hidden = false;
   Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), avatarSvg: size => lbAvatar(lbLevel(lbPoints()), size), lamps: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp).map(r => ({ n: r.n, me: r.me })); }, mail: mailUnread, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
@@ -2488,6 +2529,11 @@ if (LB_URL) {
   SUBVIEWS.push('board');
   VIEWS.ranks = ranks;
   VIEWS.mail = mail;
+  if (false) { // 後端 Code.gs v4 部署後才打開（lb_config.FEEDBACK）
+    VIEWS.feedback = () => { fbMsg = ''; feedback(); };
+    SUBVIEWS.push('feedback');
+    PROFILE.feedback = true;
+  }
   SUBVIEWS.push('mail');
   lbPeek();
   SUBVIEWS.push('ranks');
@@ -2499,6 +2545,9 @@ if (LB_URL) {
   css.textContent = `.lbme{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:6px 0 16px}
 .lbme-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.lbme-t b{font:700 17px/1.35 var(--serif)}.lbme-t span{font-size:13px;color:var(--muted)}
 .lbart{font-size:12px;color:var(--muted)}
+.fbbox{display:block;margin:4px 0}.fbbox textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);color:inherit;font:15px/1.6 inherit;resize:vertical}
+.fbbox textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.fbbox small{display:block;text-align:right;font-size:12px;color:var(--muted);margin-top:4px}
+.fbmsg{font-size:14px;color:var(--accent);margin:12px 0}
 .lbbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.lbbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
 .lbname{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;font-size:13px;color:var(--muted)}
 .lbname input{font:16px/1.4 var(--sans);padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
@@ -2585,6 +2634,137 @@ if (LB_URL) {
 .mdel{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid #b8432f;background:none;color:#b8432f;font:600 14px/1 var(--sans)}
 .mdel:hover{background:rgba(184,67,47,.08)}.medit:focus-visible,.mback:focus-visible,.mdel:focus-visible,.mbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rkb{padding:0 14px 12px}.rkb p{margin:0 0 8px;font-size:14.5px;line-height:1.75}.rkb .rkq{margin-bottom:4px}`;
+  document.head.append(css);
+}
+
+/* ---------- 每日修學提醒（Web Push）：只插進公開網頁版，後端在 push/worker.js ---------- */
+// 設定存在這台裝置的 localStorage（不跟著進度同步：每台手機各自訂閱）。
+// 推播不帶內容；手機收到後 service worker 從 Cache Storage 的 mx-prefs 挑一則經論法語顯示。
+const PUSH_URL = "https://mingxiang-remind.mingxiang.workers.dev";
+const PUSH_KEY = "BFGERwAY0nA8dIrNWSRtIO95pfsjmwR8Md3V4QCVj6Ef3u_IeAd9yesaKNUB6ei0Samc3qs_BCHzfOJtC1a6H0E";
+const RM_KEY = 'mx-remind', RM_CACHE = 'mx-prefs', RM_QUOTES = 40, RM_STEP = 15;
+let rmMsg = '', rmBusy = false;
+
+const rmGet = () => { try { return Object.assign({ on: false, time: '07:00', sync: 0 }, JSON.parse(localStorage.getItem(RM_KEY) || '{}')); } catch (e) { return { on: false, time: '07:00', sync: 0 }; } };
+const rmSet = patch => { const v = Object.assign(rmGet(), patch); try { localStorage.setItem(RM_KEY, JSON.stringify(v)); } catch (e) {} return v; };
+const rmStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const rmIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// 'ok'：可以開；'ios-home'：iPhone 要先加到主畫面；'none'：這個瀏覽器不支援
+function rmSupport() {
+  const has = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (has) return 'ok';
+  return rmIOS() && !rmStandalone() ? 'ios-home' : 'none';
+}
+const rmRound = t => { const [h, m] = t.split(':').map(Number); const n = Math.round((h * 60 + m) / RM_STEP) * RM_STEP % 1440; return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
+// 本地時間 → UTC 一天中的第幾分鐘（15 分鐘一格）；換夏令時間時每天開 app 會重送一次
+function rmSlot(t) {
+  const [h, m] = rmRound(t).split(':').map(Number);
+  const utc = ((h * 60 + m + new Date().getTimezoneOffset()) % 1440 + 1440) % 1440;
+  return Math.floor(utc / RM_STEP) * RM_STEP;
+}
+const rmAppKey = () => Uint8Array.from(atob(PUSH_KEY.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((PUSH_KEY.length + 3) % 4)), c => c.charCodeAt(0));
+
+async function rmPost(path, body) {
+  const r = await fetch(PUSH_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok || !j.ok) throw new Error(j.err || `HTTP ${r.status}`);
+  return j;
+}
+// 給 service worker 用的：語言＋隨機幾十則法語（每次開 app 換一批）
+async function rmPrefs() {
+  if (!('caches' in window)) return;
+  const pick = shuffle(ENC).slice(0, RM_QUOTES).map(({ q, en, s, s_en }) => ({ q, en, s, s_en }));
+  try { const c = await caches.open(RM_CACHE); await c.put('prefs.json', new Response(JSON.stringify({ lang: isEn() ? 'en' : 'zh', q: pick }), { headers: { 'Content-Type': 'application/json' } })); } catch (e) { console.warn('提醒：法語沒存進快取', e); }
+}
+async function rmSub() {
+  const reg = await navigator.serviceWorker.ready;
+  return (await reg.pushManager.getSubscription()) || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: rmAppKey() });
+}
+async function rmTurnOn(time) {
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('denied');
+  const sub = await rmSub();
+  await rmPrefs();
+  await rmPost('/sub', { sub: sub.toJSON(), slot: rmSlot(time), lang: isEn() ? 'en' : 'zh' });
+  rmSet({ on: true, time, sync: today() });
+}
+async function rmTurnOff() {
+  rmSet({ on: false });
+  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  if (!sub) return;
+  try { await rmPost('/unsub', { endpoint: sub.endpoint }); } finally { await sub.unsubscribe(); }
+}
+// 每天第一次開 app：確認訂閱還在、時區沒變、換一批法語
+async function rmResync() {
+  const st = rmGet();
+  if (!st.on || rmSupport() !== 'ok') return;
+  await rmPrefs();
+  if (st.sync === today()) return;
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub || Notification.permission !== 'granted') { rmSet({ on: false }); return; }
+    await rmPost('/sub', { sub: sub.toJSON(), slot: rmSlot(st.time), lang: isEn() ? 'en' : 'zh' });
+    rmSet({ sync: today() });
+  } catch (e) { console.warn('提醒：每日同步失敗，明天再試', e); }
+}
+
+function rmErr(e) {
+  const m = String(e && e.message || e);
+  if (m === 'denied') return T('通知權限沒有打開。請到手機的「設定 › 通知」找到名相刷題，允許通知後再試。', 'Notifications are blocked. Allow them for this app in your phone’s Settings › Notifications, then try again.');
+  if (m === 'too soon') return T('剛剛才送過，等一分鐘再試。', 'One was just sent; wait a minute and try again.');
+  if (m === 'not subscribed' || m === 'gone') return T('這台裝置的訂閱不見了，請把提醒關掉再打開。', 'This device’s subscription is gone; turn the reminder off and on again.');
+  return T('連不上提醒服務，請檢查網路後再試。', 'Could not reach the reminder service; check your connection and try again.');
+}
+async function rmDo(fn, ok) {
+  if (rmBusy) return;
+  rmBusy = true; rmMsg = ''; remind();
+  try { await fn(); rmMsg = ok; } catch (e) { console.warn('提醒', e); rmMsg = rmErr(e); }
+  rmBusy = false;
+  if (view === 'remind') remind();
+}
+
+function remind() {
+  const st = rmGet(), sup = rmSupport(), blocked = sup === 'ok' && Notification.permission === 'denied';
+  const help = sup === 'ios-home'
+    ? `<div class="rmhelp"><p class="h2">${T('iPhone／iPad 要先加到主畫面', 'On iPhone or iPad, add the app to your Home Screen first')}</p>
+      <ol><li>${T('用 Safari 打開這一頁', 'Open this page in Safari')}</li><li>${T('點下方的「分享」按鈕', 'Tap the Share button')}</li><li>${T('選「加入主畫面」', 'Choose “Add to Home Screen”')}</li><li>${T('從主畫面的「名相刷題」圖示打開，再回到這裡開啟提醒', 'Open the app from its Home Screen icon and come back here')}</li></ol>
+      <p class="note">${T('需要 iOS 16.4 以上。', 'Needs iOS 16.4 or later.')}</p></div>`
+    : sup === 'none' ? `<p class="note">${T('這個瀏覽器不支援通知。請改用手機上的 Chrome、Safari（加到主畫面）或電腦上的 Chrome、Edge、Firefox。', 'This browser cannot show notifications. Try Chrome, Safari (added to the Home Screen), Edge or Firefox.')}</p>` : '';
+  app.innerHTML = `<p class="eyebrow">${T('提醒通知', 'Reminders')}</p><h1>${T('每天提醒你修學', 'A daily nudge to practise')}</h1>
+  <p class="lead">${T('每天在你選的時間，手機會跳出一則經論法語，提醒你回來刷今天的名相。', 'At the time you choose, your phone shows a line from the scriptures as a reminder to come back for today’s terms.')}</p>
+  ${help}
+  ${sup === 'ok' ? `<div class="rmrow"><span><b>${T('每日提醒', 'Daily reminder')}</b><small>${st.on ? T(`每天 ${st.time}`, `Every day at ${st.time}`) : T('關閉中', 'Off')}</small></span>
+    <button class="sw" role="switch" id="rmsw" aria-checked="${st.on}" aria-label="${T('每日提醒', 'Daily reminder')}" ${rmBusy ? 'disabled' : ''}></button></div>
+  <label class="rmrow"><span><b>${T('提醒時間', 'Time')}</b><small>${T('以 15 分鐘為單位', 'In 15-minute steps')}</small></span>
+    <input type="time" id="rmt" step="${RM_STEP * 60}" value="${st.time}" ${rmBusy ? 'disabled' : ''}></label>
+  ${st.on ? `<button class="more" id="rmtest" ${rmBusy ? 'disabled' : ''}>${T('送一則測試通知', 'Send a test notification')}</button>` : ''}
+  ${blocked ? `<p class="note">${T('通知權限目前是封鎖的，要先到手機或瀏覽器的設定裡允許。', 'Notifications are blocked for this app; allow them in your phone or browser settings first.')}</p>` : ''}
+  <p class="note">${T('提醒服務只存「推播位址＋提醒時間」，不存名字或其他個人資料。關掉提醒就一併刪除。', 'The reminder service keeps only a push address and the time, no name or other personal data. Turning the reminder off deletes both.')}</p>` : ''}
+  ${rmBusy ? `<p class="fbmsg" role="status">${T('處理中…', 'Working…')}</p>` : rmMsg ? `<p class="fbmsg" role="status">${esc(rmMsg)}</p>` : ''}`;
+  if (sup !== 'ok') return;
+  const sw = app.querySelector('#rmsw'), ti = app.querySelector('#rmt'), tb = app.querySelector('#rmtest');
+  sw.onclick = () => rmGet().on
+    ? rmDo(rmTurnOff, T('已關閉提醒。', 'Reminder turned off.'))
+    : rmDo(() => rmTurnOn(rmRound(ti.value || '07:00')), T('已開啟，每天會提醒你。可以按「送一則測試通知」試試看。', 'Turned on. Try “Send a test notification” to check it works.'));
+  ti.onchange = () => {
+    if (!ti.value) return;
+    const t = rmRound(ti.value);
+    if (!rmGet().on) { rmSet({ time: t }); remind(); return; }
+    rmDo(() => rmTurnOn(t), T(`改好了，每天 ${t} 提醒。`, `Done: every day at ${t}.`));
+  };
+  if (tb) tb.onclick = () => rmDo(async () => { await rmPrefs(); const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (!sub) throw new Error('gone'); await rmPost('/test', { endpoint: sub.endpoint }); }, T('送出了，幾秒內會收到。', 'Sent; it should arrive in a few seconds.'));
+}
+
+if (PUSH_URL && PUSH_KEY) {
+  VIEWS.remind = () => { rmMsg = ''; remind(); };
+  SUBVIEWS.push('remind');
+  PROFILE.remind = true;
+  rmResync();
+  const css = document.createElement('style');
+  css.textContent = `.rmrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin:10px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.rmrow span{display:flex;flex-direction:column;gap:2px}.rmrow small{font-size:13px;color:var(--muted)}
+.rmrow input[type=time]{font:inherit;font-size:17px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:inherit;min-height:40px}
+.rmrow input:focus-visible,.rmrow .sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rmhelp{padding:14px 16px;margin:10px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px}.rmhelp ol{margin:6px 0 4px 1.2em;padding:0;line-height:1.9}`;
   document.head.append(css);
 }
 
