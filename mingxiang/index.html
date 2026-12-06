@@ -1083,8 +1083,9 @@ function me() {
   const row = ([k, ic, l, x]) => `<button data-row="${k}">${ic}<span>${l}</span>${x}${ICON.chev}</button>`;
   app.innerHTML = `<section class="mehead">${avatarHtml(88)}
     <h1>${esc(name || T('修學者', 'Practitioner'))}</h1>
+    ${PROFILE.rename ? `<button class="mename" id="mename">${PROFILE.off() ? T('加入排行榜', 'Join the board') : T('改名字', 'Change name')}</button>` : ''}
     ${PROFILE.title ? (PROFILE.board ? `<button class="metitle melink" data-row="ranks">${esc(PROFILE.title())}<span>›</span></button>` : `<p class="metitle">${esc(PROFILE.title())}</p>`) : ''}
-    ${PROFILE.board && !name ? `<p class="metitle">${T('到排行榜可以設定名字', 'Set a name on the leaderboard')}</p>` : ''}</section>
+</section>
   <div class="mecards">
     ${hasMerit ? `<button class="mecard mc-merit" data-row="shop"><span class="mck">${T('福報商店', 'Merit shop')}${ICON.chev}</span><b>${ICON.shop}${meritBal()}</b><small>${T('場景・頭像框・供養', 'Scenes · frames · offerings')}</small></button>` : ''}
     ${(() => { const live = ZUSHI.filter(z => !zuState(z, bm).soon), n = zuMerged(bm).length; return `<button class="mecard mc-zu" data-row="zushi"><span class="mck">${T('祖師冊', 'Masters')}${ICON.chev}</span><small>${T(`已合成 ${n} / ${live.length}`, `${n} / ${live.length} complete`)}</small><span class="mcz">${zuMini(bm) || ZUSHI.slice(0, 3).map(z => zuCard(z, Object.assign(zuState(z, bm), { soon: true }), 26)).join('')}</span></button>`; })()}
@@ -1093,6 +1094,7 @@ function me() {
   <dl class="mestats">${stats.map(([n, l]) => `<div><dd>${n}</dd><dt>${l}</dt></div>`).join('')}</dl>
   <div class="menu">${study.map(row).join('')}</div>
   <div class="menu">${row(['settings', ICON.gear, T('更多設定', 'More settings'), ''])}</div>`;
+  app.querySelector('#mename')?.addEventListener('click', () => PROFILE.rename());
   bindMeRows();
 }
 function bindMeRows() {
@@ -1971,8 +1973,8 @@ function tourSteps() {
       '看每本書熟悉了多少。進度只存在這台手機的瀏覽器裡，換手機或清除瀏覽器之前，記得在這裡備份。',
       'How well you know each book. Progress lives only in this browser, so back it up here before changing phones or clearing the browser.'],
     ['[data-go=board]', '排行', 'Board',
-      '把分數上傳到排行榜，和大家一起熏習。答對一題得一分，從小居士、護法七十位一路升到《楞嚴經》五十七位；「升級表」介紹每一位出自哪部經、發了什麼願。',
-      'Upload your score and practise together. One point per right answer: from lay follower through seventy Dharma protectors to the fifty-seven stages of the Śūraṅgama. The ranks page tells where each comes from and what each vowed.'],
+      '分數會自己更新到排行榜，和大家一起熏習。答對一題得一分，從小居士、護法七十位一路升到《楞嚴經》五十七位；「升級表」介紹每一位出自哪部經、發了什麼願。',
+      'Your score updates here by itself, so everyone practises together. One point per right answer: from lay follower through seventy Dharma protectors to the fifty-seven stages of the Śūraṅgama. The ranks page tells where each comes from and what each vowed.'],
     ['#gome', '個人檔案', 'Profile',
       '你的頭像、階位、分數和徽章：一本書每張卡都答對過得銅徽章，都熟悉得銀，都已熟得金。福報商店也在這裡：完成每天目標、拿徽章、隨喜別人都會得到福報，可以換首頁場景、答對音效等等。這裡也能重看這個導覽。',
       'Your avatar, rank, points and badges: bronze when every card in a book has been answered right, silver when all are familiar, gold when all are mastered. The merit shop is here too: reaching your daily goal, earning badges and rejoicing in others earn merit to spend on home scenes, answer sounds and more. You can replay this tour here.'],
@@ -2034,7 +2036,7 @@ function tourKey(e) {
   }
 }
 function startTour() {
-  if (tourEl || view !== 'home' || !S.onboarded) return;
+  if (tourEl || view !== 'home' || !S.onboarded || document.querySelector('dialog.nmd')) return; // 先輸入名字，再開始導覽
   tourList = tourSteps();
   tourEl = document.createElement('div');
   tourEl.className = 'tour';
@@ -3901,7 +3903,7 @@ function welcomeLang() {
     <button class="wz-opt wz-lang" data-wlang="en" aria-pressed="${cur === 'en'}" lang="en">English<small>Interface and questions mainly in English</small></button>
     <p class="note">之後可以在「個人檔案」隨時切換。<br>You can switch any time in your profile.</p>`;
   app.querySelectorAll('[data-wlang]').forEach(b => b.onclick = () => {
-    S.lang = b.dataset.wlang; save(); wz.langDone = true; document.documentElement.lang = T('zh-Hant-TW', 'en'); welcome(); scrollTo(0, 0);
+    S.lang = b.dataset.wlang; save(); wz.langDone = true; document.documentElement.lang = T('zh-Hant-TW', 'en'); welcome(); scrollTo(0, 0); if (PROFILE.gate) PROFILE.gate();
   });
 }
 // 想專攻經論的人：把所選主題底下的經論一本本列出來，自己勾要讀哪幾本（不預設全開）
@@ -4524,11 +4526,12 @@ function render() {
   if (view === 'study' && sess) return studyView();
   if (view === 'study' || view === 'done') view = 'home';
   VIEWS[view]();
+  if (PROFILE.gate) PROFILE.gate(); // 公開版：還沒有名字就先請他輸入
 }
 // 分頁登記表：公開版會由 build 插入排行榜（lb.js），在這裡加上 board 分頁
 const VIEWS = { home, books: () => { caseEdit = null; books(); }, library, me, badges: badgesPage, zushi: zushiPage, settings, dict, stats, wrong, level, ...(typeof titlesPage === 'function' ? { titles: titlesPage } : {}) };
 const SUBVIEWS = ['books', 'library', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats', 'wrong', 'level', 'titles'];
-const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
+const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡自動更新成績）
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
    點數＝每回合做了幾題就加幾點（12-06 David：學習、複習、錯題本都算）＋徽章（銅 3、銀再 5、金再 10）＋每天目標 2＋隨喜別人 1＋被隨喜 1，減掉兌換花掉的。
@@ -4691,7 +4694,7 @@ function shop() {
       s.spent += n; s.ded += n; S.dedTotal = r.ded || S.dedTotal; s.dlog.unshift([Date.now(), n, S.dedTotal || 0]); s.dlog.length = Math.min(s.dlog.length, DED_LOG_MAX); save(); if (typeof msSoon === 'function') msSoon();
       shopMsg = T(`已迴向 ${n} 點。願一切眾生離苦得樂。`, `Dedicated ${n}. May all beings be free from suffering.`);
     } catch (e) {
-      shopMsg = /no row/.test(e.message) ? T('先到排行榜上傳一次成績，才能迴向。', 'Upload your score on the leaderboard once before dedicating.')
+      shopMsg = /no row/.test(e.message) ? PROFILE.noRow() + T('點數沒有扣。', ' No points were spent.')
         : /limit/.test(e.message) ? T('今天迴向的點數到上限了（500 點），明天再來。', 'You have reached today’s limit (500); come back tomorrow.')
         : T('連不上伺服器，點數沒有扣，稍後再試。', 'Could not reach the server; no points were spent. Try again later.');
     }
@@ -4727,7 +4730,7 @@ function dedLogHtml(s) {
       <p class="snote">${T(`這份紀錄存在這台裝置上${days ? `，共 ${days} 天有迴向` : ''}。所迴向的福報，回向一切眾生，願同生淨土、共成佛道。`, `This record is kept on this device${days ? `, across ${days} day${days > 1 ? 's' : ''}` : ''}. The merit goes to all beings: may we be born together in the pure land and reach awakening together.`)}</p>
     </section>`;
 }
-const shopSyncNote = () => (PROFILE.board ? ((S.lb && S.lb.at) ? T('排行榜稍後更新。', ' The board will update shortly.') : T('上傳一次成績後，排行榜就看得到。', ' It shows on the board after your next score upload.')) : '');
+const shopSyncNote = () => (PROFILE.board && !PROFILE.off() ? T('排行榜稍後更新。', ' The board will update shortly.') : '');
 function shopUse(cls, key) {
   const s = shopS(); if (!owns(cls, key)) return;
   if (cls === 'sc') { s.scene = key; if (PROFILE.board) { shopMsg = (shopMsg || T('已換上。', 'Done.')) + shopSyncNote(); PROFILE.sync && PROFILE.sync(); } } else if (cls === 'fr') { s.frame = key; shopMsg = (shopMsg || T('已換上。', 'Done.')) + shopSyncNote(); PROFILE.sync && PROFILE.sync(); } else { s.sound = key; meritChime(key); }
@@ -5685,7 +5688,8 @@ function hallLampSheet() {
     <p>${list.length ? T(`現在有 ${list.length} 位在供養。隨喜他們！`, `${list.length} ${list.length > 1 ? 'people are' : 'person is'} making offerings now. Rejoice in them!`) : T('現在還沒有人供養。', 'No one is making offerings yet.')}</p></div>
     <div class="hofgo">${OV_KINDS.map(o => `<button data-ovgo="${o[0]}">${offerSvg(o[0], 30)}<b>${T(o[2], o[3])}</b><small>${ovCount(o[0]) || '–'}</small></button>`).join('')}</div>
     ${kinds.map(([o, ls]) => `<section class="hofk"><h3>${offerSvg(o[0], 22)}${T(o[2], o[3])}<small>${ls.length}</small></h3><div>${ls.map(who).join('')}</div></section>`).join('')}
-    <p class="lbsoon">${PROFILE.board ? T('點上面一樣供品，到佛前看一看，也可以在那裡供養，每份擺 7 天。上傳成績後，大家在殿裡都看得到。', 'Tap an offering above to see it up close and make one of your own. Each stays for 7 days, and everyone sees them here after your next score upload.') : T('這個版本沒有排行榜，只看得到自己的供養。', 'This version has no leaderboard, so only your own offerings show.')}</p>`;
+    <p class="lbsoon">${PROFILE.board ? T('點上面一樣供品，到佛前看一看，也可以在那裡供養，每份擺 7 天。', 'Tap an offering above to see it up close and make one of your own. Each stays for 7 days.')
+      + (PROFILE.off() ? T('你選了先不上榜，自己的供養只有自己看得到。', ' You are staying off the board, so only you see yours.') : T('大家在殿裡都看得到。', ' Everyone sees them here.')) : T('這個版本沒有排行榜，只看得到自己的供養。', 'This version has no leaderboard, so only your own offerings show.')}</p>`;
   document.body.append(dlg);
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.querySelector('.lbx').onclick = close;
@@ -5932,7 +5936,7 @@ const frErrMsg = e => /need joy/.test(e.message) ? T(`要先隨喜對方 ${FR_JO
   : /already/.test(e.message) ? T('你們已經是好友了。', 'You are already friends.')
   : /declined/.test(e.message) ? T('對方婉拒了，過幾天再試。', 'They declined; try again in a few days.')
   : /full/.test(e.message) ? T('好友已滿 100 位。', 'You have 100 friends already.')
-  : /no row/.test(e.message) ? T('先到排行榜上傳一次成績。', 'Upload your score on the leaderboard first.')
+  : /no row/.test(e.message) ? auNoRow()
   : /not friends/.test(e.message) ? T('你們還不是好友。', 'You are not friends yet.')
   : /limit/.test(e.message) ? T('今天傳的訊息到上限了，明天再聊。', 'That is today’s message limit; talk tomorrow.')
   : /too long/.test(e.message) ? T(`一句最多 ${FR_MAX} 字。`, `Up to ${FR_MAX} characters.`)
@@ -5980,7 +5984,7 @@ function frBindTabs() {
 const frAgo = c => c.t ? fmtAgo(c.t) : '';
 function frListHtml() {
   const fs = frList().slice().sort((a, b) => (frIsNew(b) - frIsNew(a)) || (frUnread(b) - frUnread(a)) || (b.lt || b.at || 0) - (a.lt || a.at || 0));
-  if (!lbFr) return `<p class="note">${T('先到排行榜上傳一次成績，就可以加好友。', 'Upload your score on the leaderboard once to start adding friends.')}</p>`;
+  if (!lbFr) return `<p class="note">${auOff() ? auNoRow() : T('連上網、成績更新之後，這裡就會列出好友。', 'Your friends appear here once you are online and your score has updated.')}</p>`;
   return `${fs.length ? `<div class="mlist frl">${fs.map(c => `<button class="mrow frrow${frUnread(c) || frIsNew(c) ? ' unread' : ''}" data-fc="${esc(c.p)}">${frAvatar(c, 40)}<span class="mmain"><span class="mtop"><b>${esc(c.n)}</b><small>${c.lt ? mailDate(c.lt) : ''}</small></span>
       <span class="mprev">${frIsNew(c) ? T('新好友・打個招呼吧', 'New friend · say hello') : frUnread(c) ? T('有新訊息', 'New message') : c.lt ? T('點開看聊天紀錄', 'Open the conversation') : T('還沒聊過', 'No messages yet')}${frAgo(c) ? `・${T('上線', 'seen')} ${frAgo(c)}` : ''}</span></span></button>`).join('')}</div>`
     : `<p class="note">${T('還沒有好友。在排行榜點開同修的主頁，隨喜他 3 次之後，就可以按「加為好友」。', 'No friends yet. Open someone’s profile on the leaderboard; after rejoicing in them 3 times you can tap “Add as friend”.')}</p>`}
@@ -6086,6 +6090,120 @@ const FR_ICON = '<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5
 .frnote{margin-top:8px;font-size:11.5px}`;
   document.head.append(css);
 })();
+
+/* ---------- 排行榜自動更新＋名字（12-06 David）：不用手動上傳；沒有名字就先請他輸入；改名在個人檔案 ----------
+   只在公開版。build 插在 lb.js 前面。S.lb：name 名字、ok 在視窗裡確認過名字、off 選了「先不上榜」（什麼都不送）、at 上次更新、sig 上次送出內容的指紋。
+   內容和 sig 不同＝還沒送出；沒網路時就留著，連上網、回到 app 或下次打開時補送。 */
+const AU_GAP = 22e3;          // 後端規定同一人兩次上傳至少隔 20 秒
+const AU_PLAY = 3 * 6e4;      // 答題途中，有新分數時最多三分鐘送一次
+const AU_IDLE = 30 * 6e4;     // 打開 app 時沒有新分數，隔半小時也報到一次（「上次上線」才會準）
+let lbBusy = false, auTimer = 0, auTry = 0, auFail = false;
+const auOffline = () => navigator.onLine === false;
+const auOff = () => !!(S.lb && S.lb.off);
+const auNamed = () => !!(S.lb && !S.lb.off && S.lb.name && (S.lb.at || S.lb.ok)); // 在榜上、可以送
+// 伺服器還沒有這個人的資料時（隨喜、好友、迴向都要先上榜）
+const auNoRow = () => (auOff() ? T('你選了「先不上榜」。到個人檔案按「加入排行榜」，就可以隨喜、加好友和迴向。', 'You chose to stay off the board. Tap “Join the board” in your profile to rejoice, add friends and dedicate merit.')
+  : T('你的成績還在更新，等一下再試。', 'Your score is still updating; please try again in a moment.'));
+// 會影響別人看到什麼的內容；使用時間一直在變，不算進指紋
+const auData = () => { const s = shopS(), t = today(); return { name: S.lb.name, score: lbPoints(), answered: lbAnswered(), badges: badgeCode(), fr: s.frame, sc: s.scene, lamp: s.lamp >= t ? s.lamp : 0, of: Object.fromEntries(Object.entries(s.of).filter(([, d]) => d >= t)) }; };
+const auSig = d => { let h = 5381; for (const c of JSON.stringify(d)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+const auPending = () => auNamed() && auSig(auData()) !== S.lb.sig;
+const auSince = () => { const d = Date.now() - Math.max(S.lb.at || 0, auTry); return d < 0 ? Infinity : d; }; // 手機時鐘被調過就當作很久沒送
+function auSoon(ms = 1200) {
+  if (!auNamed()) return;
+  clearTimeout(auTimer); auTimer = setTimeout(lbUpload, Math.max(ms, AU_GAP - auSince()));
+}
+// 回傳有沒有送成功；失敗不打擾人，留著等下一次
+async function lbUpload(opt) {
+  if (!auNamed() || lbBusy) return false;
+  if (auOffline()) { if (view === 'board') auPaint(); return false; }
+  const me = lbMe(), data = auData(), sig = auSig(data);
+  clearTimeout(auTimer); lbBusy = true; auTry = Date.now(); if (view === 'board') auPaint();
+  let ok = false;
+  try {
+    const body = JSON.stringify(Object.assign({ id: me.id, key: me.key, f: joinDay(), tm: Math.round((S.use || 0) / 60) }, data));
+    lbData = await lbFetch(Object.assign({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }, opt && opt.leaving ? { keepalive: true } : {}));
+    S.lb = Object.assign({}, S.lb, { at: Date.now(), sig: lbData.capped ? '' : sig });
+    meritSync(lbData); save(); ok = true; auFail = false; lbMsg = '';
+  } catch (e) {
+    auFail = !/too soon|busy/.test(e.message);
+    if (!auFail) auSoon(AU_GAP);
+    if (/full/.test(e.message)) lbMsg = T('排行榜人數已滿，暫時加不進去。你的進度都還在這台裝置上。', 'The board is full for now. Your progress is safe on this device.');
+  }
+  lbBusy = false;
+  if (view === 'board') { if (ok) board(); else auPaint(); }
+  return ok;
+}
+// 打開 app：有東西要送就送（回應裡就有最新排行榜），否則只抓一次
+async function auStart() {
+  if (auPending() || (auNamed() && auSince() > AU_IDLE)) { if (await lbUpload()) return lbPaint(); }
+  if (!auOffline()) lbPeek();
+}
+async function boardOpen() {
+  lbData = null; lbMsg = ''; board();
+  if (auPending() && auSince() > AU_GAP) await lbUpload();
+  if (!lbData) await lbLoad();
+}
+function auStatus() {
+  if (auOff() && !auOffline() && !lbMsg) return T('你選了先不上榜，成績只留在這台裝置。', 'You are staying off the board; your score stays on this device.');
+  if (auOff() && auOffline()) return T('現在沒有網路，連上網後就看得到排行榜。', 'You are offline; the board will show once you are back online.');
+  if (auOffline()) return T('現在沒有網路。成績先記在這台裝置，連上網後會自己更新。', 'You are offline. Your score is kept on this device and will update by itself once you are back online.');
+  if (lbMsg) return lbMsg;
+  if (lbBusy) return T('更新中…', 'Updating…');
+  if (auFail) return T('暫時連不上排行榜，等一下會自己再試。', 'Cannot reach the leaderboard right now; it will try again by itself.');
+  const when = S.lb && S.lb.at ? new Date(S.lb.at).toLocaleString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  return T(`成績會自己更新${when ? `・上次 ${when}` : ''}`, `Your score updates by itself${when ? ` · last ${when}` : ''}`);
+}
+function auPaint() { const p = app.querySelector('.lbmsg'); if (p) p.textContent = auStatus(); }
+
+function auWatch() {
+  addEventListener('online', async () => { if (auPending() || auFail) auSoon(800); if (view === 'board') { auPaint(); if (!lbData) await lbLoad(); } });
+  addEventListener('offline', () => { if (view === 'board') auPaint(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!auNamed()) return;
+    if (document.visibilityState === 'hidden') { if (auPending() && auSince() > AU_GAP) lbUpload({ leaving: true }); }
+    else if (auPending() || auSince() > AU_IDLE) auSoon();
+  });
+  setInterval(() => { if (document.visibilityState === 'visible' && auPending() && auSince() > (auFail ? 6e4 : AU_PLAY)) lbUpload(); }, 3e4);
+}
+
+/* 名字視窗：first＝第一次（要填名字或選「先不上榜」，關不掉）；否則是改名／加入排行榜，可以取消 */
+function nameDialog(first) {
+  if (document.querySelector('dialog.nmd')) return;
+  const dlg = document.createElement('dialog'); dlg.className = 'lbdlg nmd'; dlg.setAttribute('aria-labelledby', 'nmh');
+  dlg.innerHTML = `<form novalidate><h2 id="nmh">${first ? T('請輸入名字', 'Please enter your name') : auOff() ? T('加入排行榜', 'Join the board') : T('改名字', 'Change your name')}</h2>
+    <input id="nmi" maxlength="${LB_NAME_MAX * 2}" value="${esc(lbMe().name)}" placeholder="${T('法名或暱稱', 'Dharma name or nickname')}" autocomplete="nickname" enterkeyhint="done" aria-labelledby="nmh" aria-describedby="nmp nme">
+    <p id="nme" class="nme" role="alert"></p>
+    <p id="nmp">${T('名字和分數會自動出現在公開的排行榜，任何有連結的人都看得到。請用法名或暱稱，不必用本名。', 'Your name and score appear automatically on the public leaderboard, where anyone with the link can see them. Use a Dharma name or nickname, not your full name.')}${first ? T('之後在「個人檔案」隨時可以改。', ' You can change it any time in your profile.') : T('分數、好友和隨喜都會保留。', ' Your score, friends and rejoicings all stay.')}</p>
+    <button class="big">${first ? T('開始', 'Start') : auOff() ? T('加入', 'Join') : T('儲存', 'Save')}</button>${auOff() ? '' : `<button type="button" class="wz-skip" id="nmo">${T('先不上榜', 'Stay off the board')}</button>`}${first ? '' : `<button type="button" class="wz-skip" id="nmc">${T('取消', 'Cancel')}</button>`}</form>`;
+  const inp = dlg.querySelector('#nmi'); let done = !first;
+  dlg.addEventListener('cancel', e => { if (!done) e.preventDefault(); });
+  dlg.addEventListener('close', () => { if (done) dlg.remove(); else dlg.showModal(); }); // 有些瀏覽器連按兩次 Esc 會硬關
+  inp.oninput = () => { dlg.querySelector('#nme').textContent = ''; };
+  dlg.querySelector('#nmc')?.addEventListener('click', () => dlg.close());
+  const finish = lb => {
+    S.lb = Object.assign({}, lbMe(), lb); save(); done = true; dlg.close();
+    if (S.lb.off) clearTimeout(auTimer); else auSoon(0);
+    if (view === 'me') me(); else if (view === 'board') boardOpen();
+    if (first && typeof maybeTour === 'function') maybeTour();
+  };
+  dlg.querySelector('#nmo')?.addEventListener('click', () => {
+    const was = S.lb.at; finish({ name: lbCleanName(inp.value) || S.lb.name, off: 1 });
+    meritToast(was ? T('不再更新成績。排行榜上原來的那一列，七天後會自動下架。', 'Your score no longer updates. Your existing row leaves the board after seven days.') : T('好，成績只留在這台裝置。想上榜時，到個人檔案按「加入排行榜」。', 'All right, your score stays on this device. To join later, tap “Join the board” in your profile.'));
+  });
+  dlg.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const n = lbCleanName(inp.value);
+    if (!n) { dlg.querySelector('#nme').textContent = T('請先輸入名字。', 'Enter a name first.'); inp.focus(); return; }
+    finish({ name: n, ok: 1, off: 0 });
+  };
+  document.body.append(dlg); dlg.showModal(); if (!first) inp.select();
+}
+// 新使用者先選語言，再請他輸入名字；已經在用、還沒有名字的人，打開就問
+const nameGate = () => { if (!auNamed() && !auOff() && (S.onboarded || wz.langDone)) nameDialog(true); };
+const AU_CSS = `.nmd h2{margin:0 0 14px;font:700 24px/1.35 var(--serif);text-align:center}.nmd input{width:100%;box-sizing:border-box;font:17px/1.4 var(--sans);padding:13px 15px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.nmd input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.nmd p{margin:8px 2px 16px;font-size:13.5px;line-height:1.65;color:var(--ink-2)}.nmd .nme{margin:6px 2px 0;color:var(--accent);font-weight:600}.nmd .nme:empty{display:none}
+.mename{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:2px 0 4px;padding:0 14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink-2);font:600 13px/1 var(--sans);cursor:pointer}.mename:hover{border-color:var(--accent);color:var(--ink)}.mename:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;
 
 /* ---------- 排行榜（只在公開網頁版；build 把這段插到 app.html 的 /*__LB__*\/） ----------
    分數＝每張卡累計答對次數（S.cards[id].r）的總和，舊進度也算。
@@ -6193,7 +6311,7 @@ async function lbFetch(opts) {
     return j;
   } finally { clearTimeout(timer); }
 }
-let lbData = null, lbMsg = '', lbBusy = false;
+let lbData = null, lbMsg = '';
 async function lbLoad() {
   try { lbData = await lbFetch(); lbMsg = ''; meritSync(lbData); } catch (e) { lbMsg = T('排行榜暫時連不上，稍後再試。', 'Cannot reach the leaderboard right now; try again later.'); }
   if (view === 'board') board();
@@ -6203,25 +6321,6 @@ function joinDay() {
   if (!S.joined) { S.joined = Math.min(today(), ...Object.keys(S.log || {}).map(Number).filter(n => n > 0)); save(); }
   return S.joined;
 }
-async function lbUpload() {
-  const me = lbMe();
-  if (!me.name) { lbMsg = T('請先填名字（法名或暱稱）。', 'Enter a name first (a Dharma name or nickname).'); return board(); }
-  if (lbBusy) return;
-  lbBusy = true; lbMsg = T('上傳中…', 'Uploading…'); if (view === 'board') board();
-  try {
-    const body = JSON.stringify({ id: me.id, key: me.key, name: me.name, score: lbPoints(), answered: lbAnswered(), badges: badgeCode(), f: joinDay(), tm: Math.round((S.use || 0) / 60), fr: shopS().frame, sc: shopS().scene, lamp: shopS().lamp >= today() ? shopS().lamp : 0, of: Object.fromEntries(Object.entries(shopS().of).filter(([, d]) => d >= today())) });
-    lbData = await lbFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
-    S.lb.at = Date.now(); meritSync(lbData); save();
-    lbMsg = lbData.capped ? T('已上傳。這次分數增加得比較快，先記到上限，之後會慢慢補上。', 'Uploaded. Your score rose quickly, so it was recorded up to the limit for now; the rest will catch up.')
-      : T('已上傳，排行榜更新了。', 'Uploaded; the board is updated.');
-  } catch (e) {
-    lbMsg = /too soon/.test(e.message) ? T('剛剛才上傳過，等半分鐘再試。', 'You just uploaded; wait half a minute.')
-      : T('上傳失敗，請檢查網路後再試。', 'Upload failed; check your connection and try again.');
-  }
-  lbBusy = false;
-  if (view === 'board') board();
-}
-
 /* 名次分頁（12-06 David）：每頁 10 位、最多列 100 位；100 名以外仍告訴他名次 */
 const LB_PER = 10, LB_MAX = 100; let lbPage = -1;
 function lbListHtml(rows) {
@@ -6241,11 +6340,10 @@ function lbListWire(rows) {
   });
 }
 function board() {
-  const me = lbMe(), pts = lbPoints(), li = lbLevel(pts), next = LB_LEVELS[li + 1];
+  const pts = lbPoints(), li = lbLevel(pts), next = LB_LEVELS[li + 1];
   const pct = next ? Math.round((pts - LB_LEVELS[li].min) / (next.min - LB_LEVELS[li].min) * 100) : 100;
   const rows = ((lbData && lbData.rows) || []).slice(0, LB_MAX);
   if (lbPage < 0 && lbData) { const mi = rows.findIndex(r => r.me); lbPage = mi >= 0 ? Math.floor(mi / LB_PER) : 0; }
-  const when = me.at ? new Date(me.at).toLocaleString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   app.innerHTML = `<p class="eyebrow">${T('排行榜', 'Leaderboard')}</p><h1>${T('一起熏習', 'Practise together')}</h1>
     <p class="lead">${T('答對一題得一分。分數累積，先一路遇見經中的護法七十位，從鬼王、羅剎女、天龍八部到諸天，再沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, you first meet seventy Dharma protectors from the sūtras, from ghost kings and rākṣasīs through the eight classes to the devas, then move through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
     <section class="lbme${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? ` rl rl-${LB_REALM[shopS().scene].k}` : ''}">${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? lbOrn(LB_REALM[shopS().scene].k) : ''}${frameWrap(lbAvatar(li, 64), shopS().frame)}<div class="lbme-t"><b>${esc(lbTitle(li))}${msChip(S.badges, S.title)}</b>${lbWhere(LB_REALM[shopS().scene], 'span')}
@@ -6253,27 +6351,22 @@ function board() {
       <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       ${lbCredit(LB_LEVELS[li], 'small')}<button class="lbranks" id="lbrk">${T('看升級表：每一位出自哪部經、發什麼願 ›', 'All ranks: where each comes from, what each vowed ›')}</button></div></section>
     <button class="frbtn lbfr" id="lbfr">${FR_ICON}<span>${T('好友', 'Friends')}${typeof frDots === 'function' && frDots() ? `<i class="frdot">${frDots()}</i>` : ''}</span></button>
-    <label class="lbname"><span>${T('排行榜上的名字', 'Name on the board')}</span>
-      <input id="lbn" maxlength="${LB_NAME_MAX}" value="${esc(me.name)}" placeholder="${T('法名或暱稱', 'Dharma name or nickname')}" autocomplete="nickname"></label>
-    <button class="big" id="lbup" ${lbBusy ? 'disabled' : ''}>${T('上傳成績', 'Upload my score')}</button>
-    <p class="lbmsg" role="status">${esc(lbMsg)}${!lbMsg && when ? esc(T(`上次上傳：${when}`, `Last upload: ${when}`)) : ''}</p>
+    <p class="lbmsg" role="status">${esc(auStatus())}</p>
+    ${auOff() ? `<button class="mename" id="lbjoin">${T('加入排行榜', 'Join the board')}</button>` : ''}
     <p class="h2">${T('名次', 'Standings')}${lbData && lbData.total ? T(`（共 ${lbData.total} 人）`, ` (${lbData.total} people)`) : ''}</p>
     <p class="note lbidle">${T('七天沒有上線的同修會暫時從排行榜下架，回來繼續練習就會再出現。', 'Anyone away for seven days is taken off the board for now; they reappear as soon as they come back and practise.')}</p>
     ${lbData ? (rows.length ? `<div id="lbl">${lbListHtml(rows)}</div>`
-      : `<p class="empty">${T('還沒有人上傳，你可以當第一位。', 'No one has uploaded yet. You can be the first.')}</p>`)
+      : `<p class="empty">${T('排行榜上還沒有人，你可以當第一位。', 'No one is on the board yet. You can be the first.')}</p>`)
       : `<p class="empty">${lbMsg ? '' : T('載入中…', 'Loading…')}</p>`}
     ${lbData && lbData.me && lbData.me.rank > rows.length ? `<p class="note lbout">${T(`你目前第 ${lbData.me.rank} 名。排行榜只列前 ${LB_MAX} 名，再加油就上榜了。`, `You are number ${lbData.me.rank}. The board lists the top ${LB_MAX}; keep going and you will be on it.`)}</p>` : ''}
-    <p class="note">${T('護法名號取自《法華經》《地藏經》等經中來到法會的天龍鬼神，頭像都是美術館公有領域館藏的古畫、雕像局部；階位名稱只表示練習走到經文講這一位的段落，不表示證得此位。<br>排行榜公開，任何拿到連結的人都看得到名字，請填法名或暱稱，不必用本名。上傳的只有名字、分數、答題數和徽章。',
-      'The protectors are beings named in the assemblies of the Lotus, Kṣitigarbha and other sūtras; portraits are details of public-domain paintings and sculptures from museum collections. Stage names only show which passage of the sūtra your practice has reached; they do not mean the stage is attained.<br>The board is public: anyone with the link can see the names. Use a Dharma name or nickname. Only your name, score, number of answers and badges are uploaded.')}</p>
+    <p class="note">${T('護法名號取自《法華經》《地藏經》等經中來到法會的天龍鬼神，頭像都是美術館公有領域館藏的古畫、雕像局部；階位名稱只表示練習走到經文講這一位的段落，不表示證得此位。<br>排行榜公開，任何拿到連結的人都看得到名字，請用法名或暱稱，不必用本名；改名在「個人檔案」。自動更新的資料有名字、分數、答題數、徽章與稱號、頭像框、首頁場景、供養、加入日和使用時間；答題內容和牌位上的名字都不會送出。',
+      'The protectors are beings named in the assemblies of the Lotus, Kṣitigarbha and other sūtras; portraits are details of public-domain paintings and sculptures from museum collections. Stage names only show which passage of the sūtra your practice has reached; they do not mean the stage is attained.<br>The board is public: anyone with the link can see the names. Use a Dharma name or nickname; you can change it in your profile. What is sent automatically: name, score, number of answers, badges and titles, avatar frame, home scene, offerings, join date and time in the app. Your individual answers and the names on your tablets are never sent.')}</p>
     <p class="note">${T('五十七位每一位都有自己的頭像：觀音、文殊、普賢、地藏、大勢至、彌勒、度母、韋馱、不動明王等，來自中國、日本、朝鮮、西藏、尼泊爾、印度、爪哇的佛畫與佛像。全部出自克里夫蘭美術館（CC0）與大都會博物館的公有領域館藏；說明文字是館藏原名，不表示這一位就是畫中這一尊。',
       'Each of the fifty-seven stages has its own portrait: Avalokiteśvara, Mañjuśrī, Samantabhadra, Kṣitigarbha, Mahāsthāmaprāpta, Maitreya, Tārā, Skanda (Weituo), Acala and others, from Buddhist paintings and sculptures of China, Japan, Korea, Tibet, Nepal, India and Java. All are public-domain works from the Cleveland Museum of Art (CC0) and The Metropolitan Museum of Art; captions give the museum’s title and do not mean the stage is that figure.')}</p>`;
-  const inp = app.querySelector('#lbn');
-  inp.onchange = () => { const n = lbCleanName(inp.value); inp.value = n; if (n !== S.lb.name) { S.lb.name = n; save(); } };
+  app.querySelector('#lbjoin')?.addEventListener('click', () => nameDialog(false));
   app.querySelector('#lbrk').onclick = () => go('ranks');
   app.querySelector('#lbfr').onclick = () => go('mail');
-  app.querySelector('#lbup').onclick = () => { inp.onchange(); lbUpload(); };
   lbListWire(rows);
-  if (!lbData && !lbMsg) lbLoad();
 }
 /* ---------- 排行榜依首頁場景裝飾（12-05 David）：佛國場景（貴）整列換色＋紋飾＋浮水印；一般場景（便宜）只寫所在地 ---------- */
 // 12-06 David：不直接說「在哪裡」，改用正在做的事暗示在哪個世界、跟哪位菩薩學（本站自擬，不是經文）
@@ -6379,7 +6472,7 @@ function lbProfile(r, rank) {
     <button class="lbranks" id="lbrk2">${T('看升級表 ›', 'All ranks ›')}</button>
     ${zuShelf(r.me ? (S.badges || {}) : parseBadges(r.g), r.me)}
     <div class="lbwall">${badgeWall(msMapOf(r), r.me)}</div>
-    ${r.g || r.me ? '' : `<p class="lbsoon">${T('他還沒上傳徽章：用新版上傳一次成績就會出現。', 'No badges uploaded yet: they appear after the next score upload.')}</p>`}`;
+    ${r.g || r.me ? '' : `<p class="lbsoon">${T('他的徽章還沒更新，下次打開 app 就會出現。', 'No badges yet: they appear the next time this person opens the app.')}</p>`}`;
   document.body.append(dlg);
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.querySelector('.lbx').onclick = close;
@@ -6415,7 +6508,7 @@ function lbJoyBtn(r, i) {
 }
 function lbJoyPick(r) {
   if (!r || !r.p || r.me || lbGave().has(r.p)) return;
-  if (!(lbData && lbData.me)) return meritToast(T('先上傳一次成績，才能隨喜別人。', 'Upload your score once before rejoicing in others.'));
+  if (!(lbData && lbData.me)) { auSoon(0); return meritToast(auNoRow()); }
   const dlg = document.createElement('dialog'); dlg.className = 'lbdlg';
   dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button>
     <div class="lbph">${frameWrap(lbAvatar(lbLevel(r.s), 64), r.fr)}<h2>${esc(T(`隨喜 ${r.n} 的功德`, `Rejoice in ${r.n}’s merit`))}</h2>
@@ -6440,7 +6533,7 @@ async function lbJoySend(r, w) {
     if (!/already/.test(e.message)) lbJoyDone.delete(r.p);
     meritToast(/already/.test(e.message) ? T(`今天已經隨喜過他了，${lbJoyReset()} 以後可以再隨喜。`, `You already rejoiced in them today; you can again after ${lbJoyReset()}.`)
       : /limit/.test(e.message) ? T(`今天已隨喜 20 次，${lbJoyReset()} 以後再來。`, `That is 20 for today; come back after ${lbJoyReset()}.`)
-      : /no row/.test(e.message) ? T('先上傳一次成績，才能隨喜別人。', 'Upload your score once before rejoicing in others.')
+      : /no row/.test(e.message) ? auNoRow()
       : T('連不上排行榜，稍後再試。', 'Cannot reach the leaderboard; try again later.'));
   }
   if (view === 'board') board();
@@ -6458,6 +6551,9 @@ function meritSync(d) {
 }
 async function lbPeek() { // 打開時悄悄抓一次：更新信箱紅點與福報
   try { lbData = await lbFetch(); meritSync(lbData); } catch (e) { return; }
+  lbPaint();
+}
+function lbPaint() { // 資料回來後補上首頁的紅點與迴向總數
   const b = document.querySelector('#gomail'); if (b) b.classList.toggle('dot', frDots() > 0);
   const h = document.querySelector('#app .hscene');
   if (h && S.dedTotal && !document.querySelector('#app .hded')) h.insertAdjacentHTML('afterend', `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>`);
@@ -6660,8 +6756,8 @@ async function fbSend() {
 if (LB_URL) {
   document.getElementById('tb-board-btn').hidden = false;
   Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), avatarSvg: size => lbAvatar(lbLevel(lbPoints()), size), lamps: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp).map(r => ({ n: r.n, me: r.me })); },
-    offers: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp || (r.of && r.of.length)).map(r => ({ n: r.n, me: r.me, lp: !!r.lp, of: Array.isArray(r.of) ? r.of : [] })); }, mail: frDots, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, deds: lbDeds, dedRow: lbDedRow, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
-  VIEWS.board = () => { lbData = null; lbMsg = ''; board(); };
+    offers: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp || (r.of && r.of.length)).map(r => ({ n: r.n, me: r.me, lp: !!r.lp, of: Array.isArray(r.of) ? r.of : [] })); }, mail: frDots, sync: () => auSoon(), gate: nameGate, rename: () => nameDialog(false), off: auOff, noRow: auNoRow, ded: lbDedicate, deds: lbDeds, dedRow: lbDedRow, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
+  VIEWS.board = boardOpen;
   SUBVIEWS.push('board');
   VIEWS.ranks = ranks;
   VIEWS.mail = () => { if (!frKeep) { mailTab = ''; frChat = null; mailOpen = null; } frKeep = false; frMsgs = null; mail(); };
@@ -6671,22 +6767,22 @@ if (LB_URL) {
     PROFILE.feedback = true;
   }
   SUBVIEWS.push('mail');
-  lbPeek();
+  auStart(); auWatch();
   SUBVIEWS.push('ranks');
   onFinish.push(() => {
-    const btn = document.createElement('button'); btn.className = 'more'; btn.textContent = T('看排行榜・上傳成績', 'Leaderboard · upload score');
+    auSoon(800);
+    const btn = document.createElement('button'); btn.className = 'more'; btn.textContent = T('看排行榜', 'Leaderboard');
     btn.onclick = () => go('board'); app.querySelector('.done')?.append(btn);
   });
   const css = document.createElement('style');
-  css.textContent = `.lbme{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:6px 0 16px}
+  css.textContent = AU_CSS + `
+.lbme{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:6px 0 16px}
 .lbme-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.lbme-t b{font:700 17px/1.35 var(--serif)}.lbme-t span{font-size:13px;color:var(--muted)}
 .lbart{font-size:12px;color:var(--muted)}
 .fbbox{display:block;margin:4px 0}.fbbox textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);color:inherit;font:15px/1.6 inherit;resize:vertical}
 .fbbox textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.fbbox small{display:block;text-align:right;font-size:12px;color:var(--muted);margin-top:4px}
 .fbmsg{font-size:14px;color:var(--accent);margin:12px 0}
 .lbbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.lbbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
-.lbname{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;font-size:13px;color:var(--muted)}
-.lbname input{font:16px/1.4 var(--sans);padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .lbmsg{min-height:1.5em;font-size:13px;color:var(--ink-2);margin:8px 2px 0}
 .lblist,.lbme{overflow-x:clip}
 .lbpg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0 4px}.lbpg button{min-width:40px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink-2);font:600 13px/1 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}.lbpg button:hover:not(:disabled){border-color:var(--accent);color:var(--ink)}.lbpg button[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--bg)}.lbpg button:disabled{opacity:.35;cursor:default}.lbpg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
