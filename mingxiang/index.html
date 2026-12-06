@@ -442,6 +442,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .scene .dz.go .kn:has(+.dv){animation:dzin .9s ease 1.7s both,dzout .7s ease calc(3.6s + var(--d) * 1.1s) forwards}
 .scene .dz .dv{transform-box:fill-box;transform-origin:50% 100%}
 .scene .dz.go .dv{animation:dzup 4.6s cubic-bezier(.45,0,.6,1) calc(3.5s + var(--d) * 1.1s) both}
+.scene .dz.fin *{animation:none!important}.scene .dz.fin .dawn{opacity:.8}.scene .dz.fin .rays,.scene .dz.fin .lot,.scene .dz.fin .kn{opacity:1}.scene .dz.fin .st,.scene .dz.fin .kn:has(+.dv),.scene .dz.fin .dv{opacity:0}
 @keyframes dzin{from{opacity:0}to{opacity:1}}@keyframes dzout{from{opacity:1}to{opacity:0}}
 @keyframes dzup{0%{opacity:0;transform:translateY(0) scale(.7)}14%{opacity:1;transform:translateY(-6px) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-440px) scale(.85)}}
 @media (prefers-reduced-motion:reduce){.scene .dz.go .st{opacity:0}.scene .dz.go .kn{opacity:1}.scene .dz.go .kn:has(+.dv){opacity:0}.scene .dz.go .dawn,.scene .dz.go .rays,.scene .dz.go .lot{opacity:1}.scene .dz.go .dv{opacity:1;transform:translateY(-70px)}}
@@ -2086,6 +2087,7 @@ function sceneHook() {
     chip.dataset.st = 'idle'; chip.querySelector('span').textContent = T('請地藏菩薩', 'Call Kṣitigarbha'); chip.setAttribute('aria-label', T('請地藏菩薩來到地獄', 'Call Kṣitigarbha into the hells'));
     chip.onclick = () => dzStep(chip);
     dzHit(hero);
+    const dz = hero.querySelector('.scene .dz'); if (dz) dz.classList.add('go', 'fin'); // 平常就是地獄已空的樣子；按「請地藏菩薩」才從頭救度一次
   } else {
     chip.onclick = () => sceneGive(key);
     if (RITE_KEYS.includes(key)) { rtI = 0; rtHit(hero, key); }
@@ -2189,7 +2191,7 @@ function dzStep(btn) {
   if (btn.dataset.st === 'run') return;
   if (btn.dataset.st === 'done') { btn.dataset.st = 'idle'; lab(T('再請一次', 'Call again')); sceneGive('dizang'); return; }
   dzT.forEach(clearTimeout); dzCap(0);
-  g.classList.remove('go'); g.getBoundingClientRect(); g.classList.add('go');
+  g.classList.remove('go', 'fin'); g.getBoundingClientRect(); g.classList.add('go');
   btn.dataset.st = 'run'; lab(T('救度中…', 'Rescuing…'));
   const fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
   dzT = [setTimeout(() => dzCap(1), fast ? 0 : 3000), setTimeout(() => dzCap(2), fast ? 0 : 7600),
@@ -2546,15 +2548,16 @@ function sxHit(hero) {
   const say = document.createElement('div'); say.className = 'dzsay'; say.hidden = true;     // 話說在經論法語卡片上
   const N = SIX_SAY.length * 2;
   b.onclick = () => {
-    if (sxI >= N) { sxI = 0; sxApply(0); return cardReset(); }                  // 六句說完再點：回到經論法語，六道回到最初
+    if (sxI >= N) sxI = 0;                                                       // 六句說完再點：從第一句重新開始
     const k = Math.floor(sxI / 2), [z1, e1, z2, e2] = SIX_SAY[k], second = sxI % 2 === 1; sxI++;
     const parts = second ? [{ t: T(z1, e1) }, { t: T(z2, e2), neu: 1 }] : [{ t: T(z1, e1), neu: 1 }];
-    const hint = sxI < N ? T(`點畫面 ${sxI}/${N}`, `Tap the scene ${sxI}/${N}`) : T('六道都轉了，再點從頭', 'All six transformed · tap to restart');
+    const hint = sxI < N ? T(`點畫面 ${sxI}/${N}`, `Tap the scene ${sxI}/${N}`) : T('六道都轉了・再點從頭', 'All six transformed · tap to restart');
     cardSay({ kind: 'say', who: T('觀世音菩薩', 'Guanyin Bodhisattva'), src: T(...SIX_SRC), parts, hint });
     sxApply(sxI);
     if (shopS().chant && sxI === 1) chantSay('觀音菩薩');
   };
   hero.append(b, say);
+  sxApply(N);                                                                  // 平常六道都已轉成圓滿的樣子；點一下才從頭開始
 }
 
 const RITE = {"guanyin": {"hint": ["點畫面", "Tap the scene"], "end": ["多羅菩薩受教而住・再點從頭", "Tārā stands ready · tap to restart"], "steps": [["經文", "The sūtra says", "作是語已，入於普光明多羅三昧。", "Having spoken, Avalokiteśvara entered the samādhi of Tārā, universal radiance.", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["經文", "The sūtra says", "以三昧力，從其面輪右目瞳中放大光明，", "By the power of that samādhi, a great light shone from the pupil of the right eye in his face,", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["經文", "The sūtra says", "隨光流出現妙女形，住於殊勝妙色三昧，", "and flowing out with the light appeared a wondrous woman, abiding in the samādhi of supreme beautiful form,", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["經文", "The sūtra says", "無價雜寶而為嚴身，如融真金映琉璃寶。", "adorned with priceless jewels, like molten gold reflected in lapis.", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["經文", "The sūtra says", "能息眾生種種苦惱，亦能喜悅一切眾生，", "She can quiet every kind of suffering of beings, and bring joy to all beings.", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["多羅菩薩", "Tārā", "誰在變苦？誰在流溺生死海中？我令誓度。", "Who is in suffering? Who is drowning in the sea of birth and death? I vow to carry them across.", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["經文", "The sūtra says", "作是語已，遍遊無量無邊世界，", "Having said this, she travelled through countless, boundless worlds,", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["經文", "The sūtra says", "還至佛所右遶三匝，頭面作禮觀自在菩薩摩訶薩足，", "then came back, circled three times to the right, and bowed her head at the feet of Avalokiteśvara,", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"], ["經文", "The sūtra says", "合掌恭敬持青蓮華，瞻仰菩薩受教而住。", "and with joined palms, holding a blue lotus, she gazed up at the bodhisattva and stood ready to receive his teaching.", "《佛說大方廣曼殊室利經・觀自在多羅菩薩儀軌經》", "Mañjuśrī Sūtra, Tārā chapter (T1101)"]]}, "yaoshi": {"hint": ["點畫面", "Tap the scene"], "end": ["幡燈俱足・再點從頭", "Lamps and banners complete · tap to restart"], "steps": [["阿難問", "Ānanda asks", "應云何恭敬供養彼世尊藥師琉璃光如來續命幡燈，復云何造？", "How should one reverently offer the life-extending banners and lamps to the Medicine Buddha of Lapis Light, and how are they made?", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "晝夜六時，禮拜供養彼世尊藥師琉璃光如來；", "Through the six periods of day and night, bow to and make offerings to the World-Honoured Medicine Buddha;", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "讀誦此經四十九遍；然四十九燈；", "recite this sūtra forty-nine times; light forty-nine lamps;", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "造彼如來形像七軀，一一像前各置七燈，", "make seven images of that Tathāgata, and before each image set seven lamps,", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "一一燈量大如車輪，", "each lamp as large as a cartwheel,", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "乃至四十九日，光明不絕；", "their light unbroken for forty-nine days;", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "造五色綵幡，長四十九搩手，", "make banners of five-coloured silk, forty-nine spans long;", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "可得過度危厄之難，不為諸橫惡鬼所持。", "then one can pass through danger and distress, and not be seized by untimely death or evil spirits.", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"], ["救脫菩薩答", "Bodhisattva Rescuer answers", "是故勸造續命幡燈，修諸福德；以修福故，盡其壽命，不經苦患。", "So I urge you to make life-extending banners and lamps and cultivate merit; through that merit you live out your full life without suffering calamity.", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"]]}, "sukhavati": {"hint": ["點畫面念一聲", "Tap to recite once"], "end": ["十念圓滿・再點從頭", "Ten recitations complete · tap to restart"], "steps": [["南無阿彌陀佛・一", "Namo Amitābha · 1", "從是西方，過十萬億佛土，有世界名曰極樂。其土有佛，號阿彌陀，今現在說法。", "West of here, past a hundred thousand million Buddha-lands, is a world called Utmost Bliss. Its Buddha is named Amitābha, and he is teaching the Dharma now.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・二", "Namo Amitābha · 2", "極樂國土有七寶池，八功德水充滿其中，池底純以金沙布地。", "The Land of Utmost Bliss has pools of the seven treasures, filled with water of the eight virtues; the pool beds are spread with pure gold sand.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・三", "Namo Amitābha · 3", "池中蓮花，大如車輪，青色青光，黃色黃光，赤色赤光，白色白光，微妙香潔。", "In the pools are lotuses as large as cartwheels: blue ones shine blue, yellow ones yellow, red ones red, white ones white, subtle, fragrant and pure.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・四", "Namo Amitābha · 4", "彼佛國土，常作天樂，黃金為地，晝夜六時，天雨曼陀羅華。", "In that Buddha-land heavenly music always plays, the ground is gold, and six times a day and night māndārava flowers rain from the sky.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・五", "Namo Amitābha · 5", "其國眾生，常以清旦，各以衣裓盛眾妙華，供養他方十萬億佛；", "Every clear dawn the beings of that land fill their robes with wondrous flowers and offer them to a hundred thousand million Buddhas in other worlds.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・六", "Namo Amitābha · 6", "是諸眾鳥，晝夜六時出和雅音，其音演暢五根、五力、七菩提分、八聖道分如是等法。", "Six times a day and night these birds sing in harmony, and their song proclaims the five roots, the five powers, the seven factors of awakening and the noble eightfold path.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・七", "Namo Amitābha · 7", "彼佛國土，微風吹動諸寶行樹及寶羅網，出微妙音，譬如百千種樂同時俱作。", "In that land a gentle breeze stirs the rows of jewelled trees and jewelled nets, making subtle sounds like a hundred thousand kinds of music playing at once.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・八", "Namo Amitābha · 8", "彼佛光明無量，照十方國，無所障礙，是故號為阿彌陀。", "That Buddha’s light is measureless and shines on the lands of the ten directions without obstruction; that is why he is called Amitābha.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・九", "Namo Amitābha · 9", "執持名號，若一日、若二日、若三日、若四日、若五日、若六日、若七日，一心不亂，", "Hold to his name for one day, two, three, four, five, six or seven days, with the mind undistracted,", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], ["南無阿彌陀佛・十", "Namo Amitābha · 10", "設我得佛，十方眾生，至心信樂，欲生我國，乃至十念，若不生者，不取正覺。", "If, when I attain Buddhahood, beings of the ten directions who sincerely trust and delight, wish to be born in my land and recite even ten times were not born there, may I not attain right awakening.", "《佛說無量壽經》卷上・第十八願", "Sūtra of Immeasurable Life (T360), 18th vow"]]}, "tusita": {"hint": ["點畫面", "Tap the scene"], "end": ["四十九重寶宮成・再點從頭", "The forty-nine-storey palace is complete · tap to restart"], "steps": [["經文", "The sūtra says", "爾時此宮有一大神，名牢度跋提，即從座起遍禮十方佛，發弘誓願：", "Then in that palace a great spirit named Laudubati rose from his seat, bowed to the Buddhas of the ten directions, and made a great vow:", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["牢度跋提大神", "The great spirit Laudubati", "若我福德應為彌勒菩薩造善法堂，令我額上自然出珠。", "If my merit is fit to build a Hall of Good Dharma for Maitreya Bodhisattva, may jewels come forth of themselves from my forehead.", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "既發願已，額上自然出五百億寶珠，瑠璃頗梨一切眾色無不具足，", "Once he had vowed, five hundred billion jewels came forth from his forehead, lapis and crystal, every colour complete,", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "此摩尼光迴旋空中，化為四十九重微妙寶宮，", "and the light of these maṇi jewels whirled through the sky and became a wondrous jewelled palace of forty-nine storeys.", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "一一欄楯萬億梵摩尼寶所共合成。", "Every railing was made of ten thousand million Brahmā maṇi jewels.", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "諸欄楯間自然化生九億天子、五百億天女，", "Among the railings nine hundred million gods and five hundred billion goddesses were born of themselves,", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "如是天樂不鼓自鳴，此聲出時，諸女自然執眾樂器，競起歌舞；", "heavenly music played without being struck, and as it sounded the goddesses took up instruments and rose to sing and dance;", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "所詠歌音演說十善、四弘誓願，諸天聞者皆發無上道心。", "their songs proclaimed the ten good deeds and the four great vows, and every god who heard them resolved on the supreme Way.", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "時兜率陀天七寶臺內摩尼殿上，師子床座忽然化生，於蓮華上結加趺坐，", "Then in the maṇi hall within the seven-jewelled tower of Tuṣita a lion throne suddenly appeared, and Maitreya sat cross-legged upon its lotus,", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"], ["經文", "The sūtra says", "晝夜六時，常說不退轉地法輪之行；", "and through the six periods of day and night he constantly teaches the Dharma wheel of the stage of non-retreat.", "《佛說觀彌勒菩薩上生兜率天經》", "Sūtra on Maitreya’s Ascent to Tuṣita (T452)"]]}};
@@ -2802,7 +2805,7 @@ function riteTusArt(id) {
   </g>`;
 }
 
-/* 互動：點畫面任一處 → 下一步（經文顯示在經論法語卡片上），最後再點一次回到起點 */
+/* 互動：畫面平時停在圓滿的樣子；點畫面任一處 → 從第一步重新展開（經文顯示在經論法語卡片上），走完再點又從頭 */
 let rtI = 0;
 const rtRoot = () => app.querySelector('.hero .scene .rt');
 function rtApply(n) { const g = rtRoot(); if (!g) return; for (let k = 1; k <= 12; k++) g.classList.toggle('s' + k, k <= n); }
@@ -2812,7 +2815,7 @@ function rtHit(hero, key) {
   const say = document.createElement('div'); say.className = 'dzsay'; say.hidden = true;
   const N = R.steps.length;
   b.onclick = () => {
-    if (rtI >= N) { rtI = 0; rtApply(0); return cardReset(); }
+    if (rtI >= N) rtI = 0;                                                    // 圓滿之後再點：從第一步重新開始
     const [wz, we, z, e, sz, se] = R.steps[rtI]; rtI++;
     rtApply(rtI);
     cardSay({ kind: 'say', who: T(wz, we), src: T(sz, se), parts: [{ t: T(z, e), neu: 1 }],
@@ -2821,6 +2824,7 @@ function rtHit(hero, key) {
     if (shopS().chant && g && (key === 'sukhavati' || rtI === 1)) chantSay(g.chant);   // 極樂每點一下念一聲
   };
   hero.append(b, say);
+  rtApply(N);                                                                // 平常就是圓滿的樣子；點一下才從頭一步步展開
 }
 
 (() => {
