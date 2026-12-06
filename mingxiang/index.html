@@ -705,6 +705,7 @@ let openBackup = false;
 
 function merge(remote) {
   if (!remote || !remote.cards) return;
+  const newer = (remote.updated || 0) > (S.updated || 0);
   for (const [id, r] of Object.entries(remote.cards)) {
     const l = S.cards[id];
     if (!l || (r.t || 0) > (l.t || 0)) S.cards[id] = r;
@@ -716,14 +717,14 @@ function merge(remote) {
     const l = S.shop || (S.shop = {}), r = remote.shop;
     l.own = [...new Set([...(l.own || []), ...(r.own || [])])];
     for (const k of ['spent', 'ded', 'seenE', 'lamp']) l[k] = Math.max(l[k] || 0, r[k] || 0);
-    if ((remote.updated || 0) > (S.updated || 0)) for (const k of ['scene', 'frame', 'sound']) if (r[k] != null) l[k] = r[k];
   }
   if (remote.goal && (!S.goal || remote.goal.n > S.goal.n)) S.goal = remote.goal;
   if (remote.hall) { // 禮佛：天數多的為準；讚佛、懺悔各取多的
     const a = S.hall || {}, b = remote.hall, more = k => Math.max(a[k] || 0, b[k] || 0);
     S.hall = Object.assign({}, (b.days || 0) > (a.days || 0) ? b : a, { praise: more('praise'), cf: more('cf'), cfDay: more('cfDay') });
   }
-  if ((remote.updated || 0) > (S.updated || 0)) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.learnCards = remote.learnCards ?? S.learnCards; S.hintHard = remote.hintHard || S.hintHard; S.lcNo = remote.lcNo ?? S.lcNo; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
+  mergeMore(remote, newer); // 贈點、供養、牌位、稱號等（backup.js）
+  if (newer) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.learnCards = remote.learnCards ?? S.learnCards; S.hintHard = remote.hintHard || S.hintHard; S.lcNo = remote.lcNo ?? S.lcNo; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
 }
 function save() {
   S.updated = Date.now();
@@ -4168,13 +4169,16 @@ function bindBackup() {
     catch (e) { marked(); msg.textContent = T('備份碼已選取，請長按或按 ⌘C 複製。', 'Code selected; long-press or press ⌘C to copy.'); }
   };
   // 還原：備份碼和備份檔共用，合併而不覆蓋
-  const restore = (text, bad) => {
+  const restore = async (text, bad) => {
     let r;
     try { r = JSON.parse(String(text).trim()); } catch (e) { msg.textContent = bad; return; }
     if (!r || typeof r.cards !== 'object' || Array.isArray(r.cards)) { msg.textContent = bad; return; }
     const before = Object.keys(S.cards).length;
+    if (!before) S.updated = 0; // 全新的裝置：書、每日目標、場景都用備份裡的
     merge(r); save();
-    msg.textContent = T(`還原完成：現在有 ${Object.keys(S.cards).length} 張卡的紀錄（原本 ${before} 張）。`, `Restored: ${Object.keys(S.cards).length} cards now have records (before: ${before}).`);
+    const who = PROFILE.adopt ? await PROFILE.adopt(r) : ''; // 排行榜身分（公開版）
+    if (view === 'stats') { openBackup = true; render(); }
+    (app.querySelector('#bkmsg') || msg).textContent = T(`還原完成：現在有 ${Object.keys(S.cards).length} 張卡的紀錄（原本 ${before} 張）。`, `Restored: ${Object.keys(S.cards).length} cards now have records (before: ${before}).`) + who;
   };
   app.querySelector('#bkin').onclick = () => restore(ta.value, T('這段文字不是有效的備份碼。', 'This is not a valid backup code.'));
   if (app.querySelector('#bkfile')) app.querySelector('#bkfile').onclick = async () => {
@@ -4383,7 +4387,7 @@ function stats() {
       <div class="bkrow"><button class="more" id="bkfile">${T('存備份檔', 'Save backup file')}</button><button class="more" id="bkpick">${T('從備份檔還原', 'Restore from file')}</button></div>
       <input type="file" id="bkin-file" class="bkfile" accept=".json,application/json,text/plain" aria-label="${T('選擇備份檔', 'Choose a backup file')}">` : ''}
       <p class="h2">${T('備份碼', 'Backup code')}</p>
-      <p class="note">${T('換手機、換瀏覽器，或在 Claude 版和下載版之間搬進度時用：在舊的地方存備份檔（或按「產生備份碼」並複製），到新的地方選檔案（或貼上後按「還原」）。兩邊的紀錄會合併，每張卡保留較新的那筆，不會蓋掉新地方已有的進度。', 'Use this to move to a new phone or browser, or between the Claude and web versions: save a backup file (or press "Create backup code" and copy it) in the old place, then choose the file (or paste the code and press "Restore") in the new place. Records are merged, keeping the newer one for each card, so nothing already in the new place is overwritten.')}</p>
+      <p class="note">${T('換手機、換瀏覽器，或在 Claude 版和下載版之間搬進度時用：在舊的地方存備份檔（或按「產生備份碼」並複製），到新的地方選檔案（或貼上後按「還原」）。兩邊的紀錄會合併，每張卡保留較新的那筆，不會蓋掉新地方已有的進度。', 'Use this to move to a new phone or browser, or between the Claude and web versions: save a backup file (or press "Create backup code" and copy it) in the old place, then choose the file (or paste the code and press "Restore") in the new place. Records are merged, keeping the newer one for each card, so nothing already in the new place is overwritten.')}${PROFILE.board ? T('排行榜的名字、好友和隨喜也會一起搬過去，所以備份只給自己用，不要傳給別人。', ' Your leaderboard name, friends and rejoicings move too, so keep the backup to yourself.') : ''}</p>
       <textarea id="bk" rows="4" aria-label="${T('備份碼', 'Backup code')}" placeholder="${T('備份碼會出現在這裡，或把備份碼貼在這裡', 'The code appears here, or paste a code here')}"></textarea>
       <div class="bkrow"><button class="more" id="bkout">${T('產生備份碼', 'Create backup code')}</button><button class="more" id="bkin">${T('還原', 'Restore')}</button></div>
       <p class="note" id="bkmsg" role="status"></p>
@@ -4810,6 +4814,36 @@ shopS();
 .sdtab td{padding:7px 4px;border-bottom:1px solid var(--line);color:var(--ink)}.sdtab .n{text-align:right;font-variant-numeric:tabular-nums}.sdtab th:not(:first-child){text-align:right}
 .sdtab tr:first-child td{font-weight:600}.sdtab .early td{color:var(--muted);font-style:italic}`;
   document.head.append(css);
+}
+
+/* ---------- 還原時補齊的資料（12-06）----------
+   以前 merge() 只帶回卡片、徽章、買過的東西和「花掉的福報」，贈點、答題得的福報、供養、牌位、稱號都沒有帶，換手機後福報會變少。
+   規則和 merge() 一樣：數字取大、清單取聯集，重做幾次結果都相同；外觀與偏好跟較新的一邊（newer）。 */
+const bkNum = v => (Number.isFinite(+v) ? +v : 0);
+const bkArr = v => (Array.isArray(v) ? v : []);
+const bkObj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const bkMaxMap = (a, b) => { const x = bkObj(a), y = bkObj(b); return Object.fromEntries([...new Set([...Object.keys(x), ...Object.keys(y)])].map(k => [k, Math.max(bkNum(x[k]), bkNum(y[k]))])); };
+const bkUnion = (a, b) => [...new Set([...bkArr(a), ...bkArr(b)])];
+const bkById = (a, b, key) => [...new Map([...bkArr(b), ...bkArr(a)].map(x => [key(x), x])).values()];
+
+function mergeShop(l, r, newer) {
+  // 贈點：領過的代碼取聯集，點數照聯集重算；不是代碼來的點數取大
+  const sum = got => got.reduce((n, h) => n + (GIFTS[h] || 0), 0), other = s => bkNum(s.gift) - sum(bkArr(s.got)), got = bkUnion(l.got, r.got);
+  return Object.assign({}, l, {
+    got, gift: Math.max(other(l), other(r)) + sum(got), study: Math.max(bkNum(l.study), bkNum(r.study)),
+    of: bkMaxMap(l.of, r.of), tab: bkById(l.tab, r.tab, x => x.id),
+    dlog: bkById(l.dlog, r.dlog, x => x[0] + ':' + x[1]).sort((a, b) => b[0] - a[0]).slice(0, DED_LOG_MAX),
+  }, newer ? Object.fromEntries(['scene', 'frame', 'sound'].filter(k => r[k] != null).map(k => [k, r[k]])) : {});
+}
+function mergeMore(r, newer) {
+  if (r.shop) S.shop = mergeShop(shopS(), bkObj(r.shop), newer);
+  for (const k of ['use', 'bestStreak', 'szGoal', 'lvSeen', 'msInit', 'bk']) if (r[k] != null) S[k] = Math.max(bkNum(S[k]), bkNum(r[k]));
+  for (const k of ['msrv', 'jtier', 'zu']) if (r[k]) S[k] = bkMaxMap(S[k], r[k]);
+  if (bkNum(r.joined) > 0) S.joined = Math.min(S.joined || Infinity, bkNum(r.joined));
+  if (r.toured) S.toured = true;
+  if (newer) for (const k of ['title', 'garden', 'rebirth']) if (r[k] != null) S[k] = r[k];
+  if (r.mail) { const a = bkObj(S.mail), b = bkObj(r.mail); S.mail = Object.assign({}, a, { lt: Math.max(bkNum(a.lt), bkNum(b.lt)), jt: Math.max(bkNum(a.jt), bkNum(b.jt)), rd: bkUnion(a.rd, b.rd), del: bkUnion(a.del, b.del) }); }
+  if (r.fr) { const a = bkObj(S.fr), b = bkObj(r.fr); S.fr = Object.assign({}, a, { seen: bkMaxMap(a.seen, b.seen), known: bkUnion(a.known, b.known) }); }
 }
 
 /* ---------- 供養：香、花、果、幢幡、寶蓋＋往生蓮位、延生祿位 ----------
@@ -6097,6 +6131,7 @@ const FR_ICON = '<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5
 const AU_GAP = 22e3;          // 後端規定同一人兩次上傳至少隔 20 秒
 const AU_PLAY = 3 * 6e4;      // 答題途中，有新分數時最多三分鐘送一次
 const AU_IDLE = 30 * 6e4;     // 打開 app 時沒有新分數，隔半小時也報到一次（「上次上線」才會準）
+const AU_FRESH = 10 * 6e4;    // 超過十分鐘沒看過伺服器上的分數，送之前先看一眼
 let lbBusy = false, auTimer = 0, auTry = 0, auFail = false;
 const auOffline = () => navigator.onLine === false;
 const auOff = () => !!(S.lb && S.lb.off);
@@ -6105,7 +6140,11 @@ const auNamed = () => !!(S.lb && !S.lb.off && S.lb.name && (S.lb.at || S.lb.ok))
 const auNoRow = () => (auOff() ? T('你選了「先不上榜」。到個人檔案按「加入排行榜」，就可以隨喜、加好友和迴向。', 'You chose to stay off the board. Tap “Join the board” in your profile to rejoice, add friends and dedicate merit.')
   : T('你的成績還在更新，等一下再試。', 'Your score is still updating; please try again in a moment.'));
 // 會影響別人看到什麼的內容；使用時間一直在變，不算進指紋
-const auData = () => { const s = shopS(), t = today(); return { name: S.lb.name, score: lbPoints(), answered: lbAnswered(), badges: badgeCode(), fr: s.frame, sc: s.scene, lamp: s.lamp >= t ? s.lamp : 0, of: Object.fromEntries(Object.entries(s.of).filter(([, d]) => d >= t)) }; };
+// 新舊兩台手機可能共用同一個身分：伺服器上的分數比較高時不往下蓋
+let auKnow = { id: '', at: 0, s: 0, a: 0 };
+function auKnown(d) { const r = (d.rows || []).find(x => x.me); if (S.lb && d.rows) auKnow = { id: S.lb.id, at: Date.now(), s: r ? r.s : 0, a: r ? r.a : 0 }; }
+const auTop = k => (auKnow.id === S.lb.id ? auKnow[k] || 0 : 0);
+const auData = () => { const s = shopS(), t = today(); return { name: S.lb.name, score: Math.max(lbPoints(), auTop('s')), answered: Math.max(lbAnswered(), auTop('a')), badges: badgeCode(), fr: s.frame, sc: s.scene, lamp: s.lamp >= t ? s.lamp : 0, of: Object.fromEntries(Object.entries(s.of).filter(([, d]) => d >= t)) }; };
 const auSig = d => { let h = 5381; for (const c of JSON.stringify(d)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 const auPending = () => auNamed() && auSig(auData()) !== S.lb.sig;
 const auSince = () => { const d = Date.now() - Math.max(S.lb.at || 0, auTry); return d < 0 ? Infinity : d; }; // 手機時鐘被調過就當作很久沒送
@@ -6117,12 +6156,17 @@ function auSoon(ms = 1200) {
 async function lbUpload(opt) {
   if (!auNamed() || lbBusy) return false;
   if (auOffline()) { if (view === 'board') auPaint(); return false; }
-  const me = lbMe(), data = auData(), sig = auSig(data);
+  const me = lbMe(), leaving = !!(opt && opt.leaving);
   clearTimeout(auTimer); lbBusy = true; auTry = Date.now(); if (view === 'board') auPaint();
   let ok = false;
   try {
+    if (!leaving && (auKnow.id !== me.id || Date.now() - auKnow.at > AU_FRESH)) { lbData = await lbFetch(); meritSync(lbData); }
+    if (S.lb.id !== me.id || auOff()) throw new Error('busy'); // 等待時換了身分或退出：這次不送
+    const data = auData(), sig = auSig(data);
     const body = JSON.stringify(Object.assign({ id: me.id, key: me.key, f: joinDay(), tm: Math.round((S.use || 0) / 60) }, data));
-    lbData = await lbFetch(Object.assign({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }, opt && opt.leaving ? { keepalive: true } : {}));
+    const d = await lbFetch(Object.assign({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }, leaving ? { keepalive: true } : {}));
+    if (S.lb.id !== me.id) throw new Error('busy');
+    lbData = d;
     S.lb = Object.assign({}, S.lb, { at: Date.now(), sig: lbData.capped ? '' : sig });
     meritSync(lbData); save(); ok = true; auFail = false; lbMsg = '';
   } catch (e) {
@@ -6175,7 +6219,7 @@ function nameDialog(first) {
     <input id="nmi" maxlength="${LB_NAME_MAX * 2}" value="${esc(lbMe().name)}" placeholder="${T('法名或暱稱', 'Dharma name or nickname')}" autocomplete="nickname" enterkeyhint="done" aria-labelledby="nmh" aria-describedby="nmp nme">
     <p id="nme" class="nme" role="alert"></p>
     <p id="nmp">${T('名字和分數會自動出現在公開的排行榜，任何有連結的人都看得到。請用法名或暱稱，不必用本名。', 'Your name and score appear automatically on the public leaderboard, where anyone with the link can see them. Use a Dharma name or nickname, not your full name.')}${first ? T('之後在「個人檔案」隨時可以改。', ' You can change it any time in your profile.') : T('分數、好友和隨喜都會保留。', ' Your score, friends and rejoicings all stay.')}</p>
-    <button class="big">${first ? T('開始', 'Start') : auOff() ? T('加入', 'Join') : T('儲存', 'Save')}</button>${auOff() ? '' : `<button type="button" class="wz-skip" id="nmo">${T('先不上榜', 'Stay off the board')}</button>`}${first ? '' : `<button type="button" class="wz-skip" id="nmc">${T('取消', 'Cancel')}</button>`}</form>`;
+    <button class="big">${first ? T('開始', 'Start') : auOff() ? T('加入', 'Join') : T('儲存', 'Save')}</button>${auOff() ? '' : `<button type="button" class="wz-skip" id="nmo">${T('先不上榜', 'Stay off the board')}</button>`}${first ? '' : `<button type="button" class="wz-skip" id="nmc">${T('取消', 'Cancel')}</button>`}${first ? `<button type="button" class="wz-skip" id="nmr">${T('換手機？從備份還原', 'New phone? Restore a backup')}</button>` : ''}</form>`;
   const inp = dlg.querySelector('#nmi'); let done = !first;
   dlg.addEventListener('cancel', e => { if (!done) e.preventDefault(); });
   dlg.addEventListener('close', () => { if (done) dlg.remove(); else dlg.showModal(); }); // 有些瀏覽器連按兩次 Esc 會硬關
@@ -6187,6 +6231,7 @@ function nameDialog(first) {
     if (view === 'me') me(); else if (view === 'board') boardOpen();
     if (first && typeof maybeTour === 'function') maybeTour();
   };
+  dlg.querySelector('#nmr')?.addEventListener('click', () => { done = true; auMoving = true; dlg.close(); openBackup = true; go('stats'); });
   dlg.querySelector('#nmo')?.addEventListener('click', () => {
     const was = S.lb.at; finish({ name: lbCleanName(inp.value) || S.lb.name, off: 1 });
     meritToast(was ? T('不再更新成績。排行榜上原來的那一列，七天後會自動下架。', 'Your score no longer updates. Your existing row leaves the board after seven days.') : T('好，成績只留在這台裝置。想上榜時，到個人檔案按「加入排行榜」。', 'All right, your score stays on this device. To join later, tap “Join the board” in your profile.'));
@@ -6200,7 +6245,35 @@ function nameDialog(first) {
   document.body.append(dlg); dlg.showModal(); if (!first) inp.select();
 }
 // 新使用者先選語言，再請他輸入名字；已經在用、還沒有名字的人，打開就問
-const nameGate = () => { if (!auNamed() && !auOff() && (S.onboarded || wz.langDone)) nameDialog(true); };
+// 從視窗去還原備份時先不問（auMoving）；沒還原就離開那一頁，會再問一次
+let auMoving = false;
+const nameGate = () => { if (auMoving && view === 'stats') return; auMoving = false; if (!auNamed() && !auOff() && (S.onboarded || wz.langDone)) nameDialog(true); };
+/* 還原備份時接回排行榜身分：好友、收到的隨喜、迴向都記在伺服器上的這個身分底下。回傳接在「還原完成」後面的一句話 */
+const AU_HEX = /^[0-9a-f]{32}$/;
+function auAsk(oldN, nowN) {
+  return new Promise(res => {
+    const dlg = document.createElement('dialog'); dlg.className = 'lbdlg nmd'; dlg.setAttribute('aria-labelledby', 'auh');
+    dlg.innerHTML = `<h2 id="auh">${T('要用哪個排行榜身分？', 'Which leaderboard identity?')}</h2><p>${T(`備份裡是「${esc(oldN)}」，這台裝置現在是「${esc(nowN)}」。用備份裡的，原來的好友、隨喜和迴向都會回來；「${esc(nowN)}」那一列七天後會自動下架。`, `The backup is “${esc(oldN)}”; this device is now “${esc(nowN)}”. Using the backup brings back its friends, rejoicings and dedications; the “${esc(nowN)}” row leaves the board after seven days.`)}</p>
+      <button class="big" data-a="1">${T('用備份裡的身分', 'Use the one in the backup')}</button><button class="wz-skip" data-a="">${T('留著現在的身分', 'Keep the current one')}</button>`;
+    let yes = false;
+    dlg.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { yes = !!b.dataset.a; dlg.close(); });
+    dlg.addEventListener('close', () => { dlg.remove(); res(yes); });
+    document.body.append(dlg); dlg.showModal();
+  });
+}
+async function auAdopt(r) {
+  const b = r && r.lb, me = lbMe();
+  if (!b || typeof b !== 'object' || !AU_HEX.test(b.id) || !AU_HEX.test(b.key)) return '';
+  if (b.id === me.id) { auSoon(0); return ''; }
+  const name = lbCleanName(b.name), at = Math.min(bkNum(b.at), Date.now());
+  if (!name || (!at && me.name)) { auSoon(0); return ''; }                       // 備份裡沒上過榜，沒有東西要接回
+  if (me.at && !(await auAsk(name, me.name))) { auSoon(0); return T('排行榜身分維持現在的。', ' Your leaderboard identity stays as it is.'); }
+  S.lb = { id: b.id, key: b.key, name, at, ok: b.ok ? 1 : 0, off: me.off || b.off ? 1 : 0, sig: '' };
+  lbData = null; lbFr = null; auTry = 0; save();
+  if (S.lb.off) return T(`排行榜身分「${name}」也帶回來了，目前是先不上榜。`, ` Your leaderboard identity “${name}” is back too, currently staying off the board.`);
+  auSoon(0);
+  return T(`排行榜身分「${name}」、好友和隨喜也帶回來了。`, ` Your leaderboard identity “${name}”, friends and rejoicings are back too.`);
+}
 const AU_CSS = `.nmd h2{margin:0 0 14px;font:700 24px/1.35 var(--serif);text-align:center}.nmd input{width:100%;box-sizing:border-box;font:17px/1.4 var(--sans);padding:13px 15px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .nmd input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.nmd p{margin:8px 2px 16px;font-size:13.5px;line-height:1.65;color:var(--ink-2)}.nmd .nme{margin:6px 2px 0;color:var(--accent);font-weight:600}.nmd .nme:empty{display:none}
 .mename{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:2px 0 4px;padding:0 14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink-2);font:600 13px/1 var(--sans);cursor:pointer}.mename:hover{border-color:var(--accent);color:var(--ink)}.mename:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;
@@ -6542,6 +6615,7 @@ async function lbJoySend(r, w) {
 let lbMail = null;
 function meritSync(d) {
   if (!d) return;
+  auKnown(d);
   if (d.me) { S.msrv = { g: d.me.mg || 0, r: d.me.mr || 0, d: d.me.dd ?? ((S.msrv && S.msrv.d) || 0) }; if (S.msInit && typeof msAfterSync === 'function') setTimeout(msAfterSync, 0); }
   if (d.ded != null) S.dedTotal = d.ded;
   frSync(d);
@@ -6756,7 +6830,7 @@ async function fbSend() {
 if (LB_URL) {
   document.getElementById('tb-board-btn').hidden = false;
   Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), avatarSvg: size => lbAvatar(lbLevel(lbPoints()), size), lamps: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp).map(r => ({ n: r.n, me: r.me })); },
-    offers: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp || (r.of && r.of.length)).map(r => ({ n: r.n, me: r.me, lp: !!r.lp, of: Array.isArray(r.of) ? r.of : [] })); }, mail: frDots, sync: () => auSoon(), gate: nameGate, rename: () => nameDialog(false), off: auOff, noRow: auNoRow, ded: lbDedicate, deds: lbDeds, dedRow: lbDedRow, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
+    offers: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp || (r.of && r.of.length)).map(r => ({ n: r.n, me: r.me, lp: !!r.lp, of: Array.isArray(r.of) ? r.of : [] })); }, mail: frDots, sync: () => auSoon(), gate: nameGate, adopt: auAdopt, rename: () => nameDialog(false), off: auOff, noRow: auNoRow, ded: lbDedicate, deds: lbDeds, dedRow: lbDedRow, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
   VIEWS.board = boardOpen;
   SUBVIEWS.push('board');
   VIEWS.ranks = ranks;
