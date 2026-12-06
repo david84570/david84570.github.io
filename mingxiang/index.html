@@ -2697,12 +2697,15 @@ function lampSvg(size = 14) { return `<svg class="lamp" width="${size}" height="
 
 /* 贈點連結：網址加 #gift=<代碼>。這裡只存代碼的 SHA-256，原碼不在網頁裡。
    同一個代碼再開一次就收回（測試用完可以還原）。代碼清單在 build 資料夾的 gift_codes.txt（不發布）。 */
-const GIFTS = { '1e147f83370dcdf8bdb7b143637f346000e5565861541b814425493a9911e782': 1000, '58ff3a7900a96d0754d3b53bdbbd18b2cb89db86d8dcd97a4a96a51acb2420ab': 500, '60dd9f077ebbbb970d737698051ffa6d882df4f1695e5c0afc4abd0e67d5bcb6': 1000, 'af1bbe6420835cf53d668c2a77498c9a22757dbadb2ddaf7a38bd0b90932d86d': 200, '28e96fa6b28d7882acf482a8f37432d2a840ff1c363f99a1169eefd8ebbafa6c': 200, '8f64ade4bd7a9a85569bcffc65eb10b98d5bfe4b85dbb58f6ddb90132ea6c1a1': 200 };
+const GIFTS = { '1e147f83370dcdf8bdb7b143637f346000e5565861541b814425493a9911e782': 1000, '58ff3a7900a96d0754d3b53bdbbd18b2cb89db86d8dcd97a4a96a51acb2420ab': 500, '60dd9f077ebbbb970d737698051ffa6d882df4f1695e5c0afc4abd0e67d5bcb6': 1000, 'af1bbe6420835cf53d668c2a77498c9a22757dbadb2ddaf7a38bd0b90932d86d': 200, '28e96fa6b28d7882acf482a8f37432d2a840ff1c363f99a1169eefd8ebbafa6c': 200, '8f64ade4bd7a9a85569bcffc65eb10b98d5bfe4b85dbb58f6ddb90132ea6c1a1': 200, 'cadc5c15ee5ad56b7cc7cc259ff1bdecae1048a09e67ed999827f8946709b3e1': 100 };
+// 大家共用的代碼：每人領一次，再開不會收回（只提示已領過）
+const GIFT_ONCE = new Set(['cadc5c15ee5ad56b7cc7cc259ff1bdecae1048a09e67ed999827f8946709b3e1']);
 async function meritGift(code) {
   let h = '';
   try { h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(code).trim()))), b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return; }
   const n = GIFTS[h]; if (!n) return meritToast(T('這個贈點代碼無效。', 'This gift code is not valid.'));
   const s = shopS(); s.got = s.got || [];
+  if (s.got.includes(h) && GIFT_ONCE.has(h)) return meritToast(T(`你已經領過這 ${n} 點福報了`, `You already received these ${n} merit points`));
   if (s.got.includes(h)) { s.got = s.got.filter(x => x !== h); s.gift -= n; meritToast(T(`已收回 ${n} 點福報`, `${n} merit points removed`)); }
   else { s.got.push(h); s.gift += n; meritToast(T(`獲贈 ${n} 點福報`, `You received ${n} merit points`)); }
   s.seenE = meritEarned(); save(); if (view === 'shop' || view === 'me') render();
