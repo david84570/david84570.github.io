@@ -453,7 +453,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .dzsay.tight{padding:6px 10px 5px;font-size:12.5px;line-height:1.42}.dzsay.tight .dzz{display:none}.dzsay.tight small{font-size:10px;margin-top:2px}.dzsay.tight .dzn{display:none}
 .hsix.dzc:not(:has(.c1:not(:empty))){display:none}
 .hsix.sxc span{display:inline}
-.csay{cursor:pointer;animation:csin .45s ease-out}.csay .kar{margin:8px 0 6px}.csay .kar .kb{display:block}.csay .kar .ko{opacity:.92}.csay .kc{opacity:.16;animation:kar .5s var(--d) forwards}.csay .kar .kn{color:#ffe2a0}.csay .kback{display:block;margin-top:6px;font:400 11px/1.4 var(--sans,system-ui);opacity:.55}@keyframes kar{60%{opacity:1;text-shadow:0 0 10px rgba(255,214,120,.9)}to{opacity:1;text-shadow:none}}@keyframes csin{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.csay,.csay .kc{animation:none;opacity:1}}
+.csay{box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;animation:csin .45s ease-out}.csay .kar{margin:8px 0 6px}.csay .kar .kb{display:block}.csay .kar .ko{opacity:.92}.csay .kc{opacity:.16;animation:kar .5s var(--d) forwards}.csay .kar .kn{color:#ffe2a0}.csay .kback{display:block;margin-top:6px;font:400 11px/1.4 var(--sans,system-ui);opacity:.55}@keyframes kar{60%{opacity:1;text-shadow:0 0 10px rgba(255,214,120,.9)}to{opacity:1;text-shadow:none}}@keyframes csin{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.csay,.csay .kc{animation:none;opacity:1}}
 @media (max-height:720px){.hsix.dzc.en{font-size:12px;line-height:16px;min-height:0}.hsix.dzc .c3{font-size:10px}}
 .tsay{position:absolute;z-index:4;box-sizing:border-box;padding:7px 11px 6px;border-radius:12px;background:rgba(255,250,236,.94);color:#2e2216;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 1px rgba(232,196,120,.8);font:500 13px/1.5 'Noto Serif TC','Songti TC',serif;pointer-events:none}
 .tsay b{display:block;font:700 11px/1.4 var(--sans,system-ui);letter-spacing:.04em;color:#9a5a1a;margin-bottom:1px}.tsay p{margin:0}.tsay small{display:block;margin-top:3px;font:400 10.5px/1.35 var(--sans,system-ui);color:#8a6a4a}
@@ -2213,6 +2213,8 @@ function cardSay(o) {
     c = document.createElement('figure'); c.className = 'enc csay'; c.tabIndex = 0; c.setAttribute('role', 'button');
     c.onclick = () => cardReset();
     c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cardReset(); } };
+    c.style.minHeight = enc.offsetHeight + 'px';   // 卡片高度固定成原本經論法語的高度：換字時場景不會跟著縮放
+    c.dataset.h0 = enc.offsetHeight;
     enc.after(c); enc.style.display = 'none';
   }
   c.dataset.kind = o.kind;
@@ -2227,13 +2229,16 @@ function cardSay(o) {
   c.innerHTML = `<p class="k"><span>${esc(o.who)}</span><span>${esc(o.hint || '')}</span></p>
     <blockquote class="kar${en ? ' en' : ''}" lang="${en ? 'en' : 'zh-Hant'}" aria-live="polite">${o.parts.map(part).join(en ? ' ' : '')}</blockquote>
     <cite>${esc(o.src)}</cite><small class="kback">${T('點這張卡片回到經論法語', 'Tap this card to return to the quotes')}</small>`;
-  dispatchEvent(new Event('resize'));
+  // 字太多放不下原本的高度時，先把字縮小一點（最小 11px），盡量不讓卡片長高、場景縮放
+  const bq = c.querySelector('blockquote'), h0 = +c.dataset.h0;
+  for (let fs = parseFloat(getComputedStyle(bq).fontSize); c.offsetHeight > h0 + 1 && fs > 11; fs -= .5) bq.style.fontSize = fs - .5 + 'px';
+  const h = c.offsetHeight; if (h !== +c.dataset.h) { c.dataset.h = h; dispatchEvent(new Event('resize')); }   // 只有高度真的變了才重排
 }
 function cardReset(kind) {
   const hero = app.querySelector('.hero'), c = hero && hero.querySelector('.csay');
   if (!c || (kind && c.dataset.kind !== kind)) return;
-  c.remove(); const enc = hero.querySelector('#enc'); if (enc) enc.style.display = '';
-  dispatchEvent(new Event('resize'));
+  const h = c.offsetHeight; c.remove(); const enc = hero.querySelector('#enc'); if (enc) enc.style.display = '';
+  if (!enc || enc.offsetHeight !== h) dispatchEvent(new Event('resize'));
 }
 const DZ_CAP_SRC = ['宣化上人開示常引', 'Often quoted by Venerable Master Hsuan Hua'];
 function dzCap(n) {
@@ -3406,7 +3411,7 @@ const SUBVIEWS = ['books', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats',
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
-   點數＝徽章（銅 3、銀再 5、金再 10）＋每天目標 2＋隨喜別人 1＋被隨喜 1，減掉兌換花掉的。
+   點數＝每回合做了幾題就加幾點（12-06 David：學習、複習、錯題本都算）＋徽章（銅 3、銀再 5、金再 10）＋每天目標 2＋隨喜別人 1＋被隨喜 1，減掉兌換花掉的。
    隨喜兩項由排行榜伺服器記（S.msrv 是上次抓到的數），其餘在本機算。沒有排行榜的版本只有徽章與每天目標。 */
 const MERIT_BADGE = [0, 3, 8, 18];             // 一個徽章到某一級的累計點數
 const MERIT_GOAL = 2;
@@ -3430,7 +3435,7 @@ const SHOP_DEF = { gift: 0, scene: 'desert', frame: '', sound: '', lamp: 0, spen
 // 同一個物件一直用下去（只補缺的欄位），免得各處拿到不同的副本
 function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; if (!s.of || typeof s.of !== 'object' || Array.isArray(s.of)) s.of = {}; if (!Array.isArray(s.tab)) s.tab = []; return s; }
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
-const meritEarned = () => (shopS().gift || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + ((S.hall && S.hall.days) || 0);
+const meritEarned = () => (shopS().gift || 0) + (shopS().study || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + ((S.hall && S.hall.days) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
 const owns = (cls, key) => key === '' || (cls === 'sc' && (key === 'desert' || key === 'lotus')) || shopS().own.includes(cls + ':' + key);
 function meritSpend(n) { const s = shopS(); if (meritBal() < n) return false; s.spent += n; save(); return true; }
@@ -3444,11 +3449,13 @@ function meritGoalCheck() {
 }
 // 回合結束畫面：這一回合多了多少福報（第一次會把舊徽章的點數一起補上）
 onFinish.push(() => {
-  const hit = meritGoalCheck(), s = shopS(), e = meritEarned(), gain = e - s.seenE;
+  const s = shopS(), n = (sess && sess.total) || 0;
+  if (n) { s.study = (s.study || 0) + n; save(); }   // 這一回合做了幾題，就加幾點福報
+  const hit = meritGoalCheck(), e = meritEarned(), gain = e - s.seenE;
   if (gain <= 0) return;
   s.seenE = e; save();
   const box = document.createElement('button'); box.className = 'mgain';
-  box.innerHTML = `<b>${T(`福報 +${gain}`, `Merit +${gain}`)}</b><span>${hit ? T('完成今天的目標。', 'Today’s goal is done. ') : ''}${T(`共 ${meritBal()} 點・福報商店 ›`, `${meritBal()} points · Merit shop ›`)}</span>`;
+  box.innerHTML = `<b>${T(`福報 +${gain}`, `Merit +${gain}`)}</b><span>${n ? T(`這回合 ${n} 題，每題 1 點。`, `${n} questions this round, 1 point each. `) : ''}${hit ? T('完成今天的目標。', 'Today’s goal is done. ') : ''}${T(`共 ${meritBal()} 點・福報商店 ›`, `${meritBal()} points · Merit shop ›`)}</span>`;
   box.onclick = () => go('shop');
   (app.querySelector('.stats3') || app.lastElementChild)?.before(box);
 });
