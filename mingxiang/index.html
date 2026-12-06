@@ -1087,7 +1087,8 @@ function me() {
   const study = (PROFILE.mail ? [['mail', ICON.mail, T('信箱', 'Mailbox'), PROFILE.mail() ? '<i class="mdot"></i>' : '']] : [])
     .concat([['books', ICON.books, T('我的書', 'My books'), ''], ['stats', ICON.stats, T('學習進度・備份', 'Progress · backup'), '']])
     .concat(PROFILE.board ? [['board', ICON.board, T('排行榜', 'Leaderboard'), '']] : [])
-    .concat(hasMerit ? [['hall', ICON.hall, T('萬佛殿', 'Buddha hall'), '']] : []);
+    .concat(hasMerit ? [['hall', ICON.hall, T('萬佛殿', 'Buddha hall'), '']] : [])
+    .concat(typeof titlesPage === 'function' ? [['titles', ICON.ranks, T('稱號', 'Titles'), (() => { const b = msBest(bm, S.title); return b ? `<em class="metl">${esc(b.t)}</em>` : ''; })()]] : []);
   const row = ([k, ic, l, x]) => `<button data-row="${k}">${ic}<span>${l}</span>${x}${ICON.chev}</button>`;
   app.innerHTML = `<section class="mehead">${avatarHtml(88)}
     <h1>${esc(name || T('修學者', 'Practitioner'))}</h1>
@@ -1162,10 +1163,11 @@ function badgeInfo(key) {
   const b = bookById[key]; if (!b) return null;
   return { shield: false, name: T(b.name, b.name_en || b.name), sub: b.dn ? T(b.dn, b.dn_en || b.dn) : '' };
 }
-const badgeCode = () => Object.entries(S.badges || {}).filter(([k, v]) => /^[a-z0-9.*]{1,12}$/.test(k) && v.l >= 1 && v.l <= 3).map(([k, v]) => `${k}:${v.l}`).join(',');
+const badgeCode = () => Object.entries(S.badges || {}).filter(([k, v]) => /^[a-z0-9.*]{1,12}$/.test(k) && v.l >= 1 && v.l <= 3).map(([k, v]) => `${k}:${v.l}`)
+  .concat(S.title === 'off' ? ['eq.off:1'] : /^[a-z]{2,3}:[123]$/.test(S.title || '') ? ['eq.' + S.title] : []).join(',');   // eq.＝裝備的稱號（12-06）
 // 打開時先算一次（舊進度直接補發，不跳通知）
 if (checkBadges().length) save();
-const parseBadges = s => Object.fromEntries(String(s || '').split(',').filter(Boolean).map(p => { const [k, l] = p.split(':'); return [k, { l: +l }]; }));
+const parseBadges = s => Object.fromEntries(String(s || '').split(',').filter(p => p && !p.startsWith('eq.')).map(p => { const [k, l] = p.split(':'); return [k, { l: +l }]; }));
 
 /* 圖樣：自繪 SVG。lv 0 是還沒拿到（灰色虛線） */
 let badgeSeq = 0;
@@ -1221,7 +1223,7 @@ document.addEventListener('click', e => {
   w.querySelectorAll('[data-bpane]').forEach(p => { p.hidden = p.dataset.bpane !== badgeTab; });
 });
 
-const SAIZAI = {"q": {"day": [["若勤精進則事無難者，是故汝等當勤精進，譬如小水常流則能穿石。", "If you are diligent, nothing is hard. So be diligent, like a small stream that keeps flowing and wears through stone.", "《佛垂般涅槃略說教誡經》（遺教經）", "Bequeathed Teaching Sūtra (T389)"]], "jg": [["如是第五十人展轉聞法華經隨喜功德，尚無量無邊阿僧祇", "Even the fiftieth person, who heard the Lotus Sūtra passed along from one to the next and rejoiced, gains merit beyond measure.", "《妙法蓮華經》〈隨喜功德品〉", "Lotus Sūtra (T262), Merit of Rejoicing"]], "jr": [["宿殖德本，眾人愛敬。", "Roots of virtue planted long ago: loved and respected by all.", "《妙法蓮華經》〈觀世音菩薩普門品〉", "Lotus Sūtra (T262), Universal Gate"], ["皆是大阿羅漢，眾所知識。", "All were great arhats, known to everyone.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"]], "gv": [["即以天華散諸菩薩、大弟子上。", "At once she scattered heavenly flowers over the bodhisattvas and the great disciples.", "《維摩詰所說經》〈觀眾生品〉", "Vimalakīrti Sūtra (T475), Contemplating Beings"]], "sc": [["善男子！求善知識勿生疲懈，見善知識勿生厭足，", "Good man, never tire of seeking good teachers, and never think you have seen enough of them.", "《大方廣佛華嚴經》〈入法界品〉", "Avataṃsaka Sūtra (T279), Entering the Dharma Realm"]], "level": [["善哉！善哉！善男子！汝已能發阿耨多羅三藐三菩提心，復欲親近諸善知識，行菩薩行，問諸菩薩所行之道。", "Excellent, excellent, good man! You have set your mind on supreme awakening, and now you wish to draw near good teachers, walk the bodhisattva path, and ask the way bodhisattvas go.", "《大方廣佛華嚴經》〈入不思議解脫境界普賢行願品〉", "Avataṃsaka Sūtra (T293), Entering the Dharma Realm"], ["善哉！善哉！善男子！若有眾生能發阿耨多羅三藐三菩提心，是事為難；能發心已，復欲勤求行菩薩行倍更為難。", "Excellent, excellent, good man! For a being to set the mind on supreme awakening is hard; having done so, to keep striving in the bodhisattva practice is twice as hard.", "《大方廣佛華嚴經》〈入不思議解脫境界普賢行願品〉", "Avataṃsaka Sūtra (T293), Entering the Dharma Realm"]], "any": [["善哉，善哉！須菩提！如汝所說：『如來善護念諸菩薩，善付囑諸菩薩。』", "Excellent, excellent, Subhūti! It is as you say: the Tathāgata is mindful of the bodhisattvas and entrusts them well.", "《金剛般若波羅蜜經》", "Diamond Sūtra (T235)"], ["善哉，阿難！所問甚快。發深智慧真妙辯才，愍念眾生問斯慧義。", "Excellent, Ānanda! A fine question. You have brought forth deep wisdom and true eloquence, and asked this out of compassion for beings.", "《佛說無量壽經》卷上", "Sūtra of Immeasurable Life (T360), fasc. 1"], ["善哉！善哉！吾助汝喜。", "Excellent, excellent! I share in your joy.", "《地藏菩薩本願經》", "Sūtra of Kṣitigarbha’s Past Vows (T412)"], ["善哉，善哉！迦葉善說如來真實功德。", "Excellent, excellent! Kāśyapa has spoken well of the Tathāgata’s true virtues.", "《妙法蓮華經》〈藥草喻品〉", "Lotus Sūtra (T262), Parable of the Herbs"], ["善哉！曼殊室利！汝以大悲，勸請我說諸佛名號、本願功德", "Excellent, Mañjuśrī! Out of great compassion you ask me to tell of the Buddhas’ names and the merit of their original vows.", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"]]}, "m": {"m.day": {"name": ["連續精進", "Daily streak"], "at": [7, 30, 100], "title": [["勤精進", "Diligent"], ["小水常流", "Ever-flowing stream"], ["小水穿石", "Water through stone"]], "src": ["《佛垂般涅槃略說教誡經》（遺教經）", "Bequeathed Teaching Sūtra (T389)"], "q": "若勤精進則事無難者，是故汝等當勤精進，譬如小水常流則能穿石。", "lq": {}}, "m.jg": {"name": ["隨喜他人", "Rejoicing in others"], "at": [10, 50, 200], "title": [["隨喜行者", "One who rejoices"], ["展轉隨喜", "Joy passed along"], ["普賢願行", "Samantabhadra’s vow"]], "src": ["《妙法蓮華經》〈隨喜功德品〉", "Lotus Sūtra (T262), Merit of Rejoicing"], "q": "如是第五十人展轉聞法華經隨喜功德", "lq": {}}, "m.jr": {"name": ["被人隨喜", "Rejoiced in by others"], "at": [10, 50, 200], "title": [["宿殖德本", "Roots of virtue"], ["眾人愛敬", "Loved by all"], ["眾所知識", "Known to all"]], "src": ["《妙法蓮華經》〈觀世音菩薩普門品〉", "Lotus Sūtra (T262), Universal Gate"], "q": "宿殖德本，眾人愛敬。", "lq": {"3": ["皆是大阿羅漢，眾所知識。", ["《佛說阿彌陀經》", "Amitābha Sūtra (T366)"]]}}, "m.gv": {"name": ["歡喜布施", "Joyful giving"], "at": [1000, 5000, 15000], "title": [["散財童子", "Scatterer of wealth"], ["天女散花", "Heavenly flowers"], ["黃金布地", "Ground paved with gold"]], "src": ["《維摩詰所說經》〈觀眾生品〉", "Vimalakīrti Sūtra (T475), Contemplating Beings"], "q": "即以天華散諸菩薩、大弟子上。", "lq": {"3": ["汝若能以黃金布地，令間無空者，便當相與。", ["《賢愚經》〈須達起精舍品〉", "Sūtra of the Wise and the Foolish (T202), Sudatta builds the monastery"]]}}, "m.sc": {"name": ["參學", "Pilgrimage"], "at": [3, 6, 9], "title": [["行腳參學", "Wandering pilgrim"], ["歷參知識", "Seeker of teachers"], ["遍遊法界", "Roaming the Dharma realm"]], "src": ["《大方廣佛華嚴經》〈入法界品〉", "Avataṃsaka Sūtra (T279), Entering the Dharma Realm"], "q": "求善知識勿生疲懈，見善知識勿生厭足", "lq": {}}}, "jr": [[5, 5], [20, 10], [50, 20], [100, 30], [200, 50], [500, 100], [1000, 200]]};
+const SAIZAI = {"q": {"day": [["若勤精進則事無難者，是故汝等當勤精進，譬如小水常流則能穿石。", "If you are diligent, nothing is hard. So be diligent, like a small stream that keeps flowing and wears through stone.", "《佛垂般涅槃略說教誡經》（遺教經）", "Bequeathed Teaching Sūtra (T389)"]], "jg": [["如是第五十人展轉聞法華經隨喜功德，尚無量無邊阿僧祇", "Even the fiftieth person, who heard the Lotus Sūtra passed along from one to the next and rejoiced, gains merit beyond measure.", "《妙法蓮華經》〈隨喜功德品〉", "Lotus Sūtra (T262), Merit of Rejoicing"]], "jr": [["宿殖德本，眾人愛敬。", "Roots of virtue planted long ago: loved and respected by all.", "《妙法蓮華經》〈觀世音菩薩普門品〉", "Lotus Sūtra (T262), Universal Gate"], ["皆是大阿羅漢，眾所知識。", "All were great arhats, known to everyone.", "《佛說阿彌陀經》", "Amitābha Sūtra (T366)"]], "gv": [["即以天華散諸菩薩、大弟子上。", "At once she scattered heavenly flowers over the bodhisattvas and the great disciples.", "《維摩詰所說經》〈觀眾生品〉", "Vimalakīrti Sūtra (T475), Contemplating Beings"]], "sc": [["善男子！求善知識勿生疲懈，見善知識勿生厭足，", "Good man, never tire of seeking good teachers, and never think you have seen enough of them.", "《大方廣佛華嚴經》〈入法界品〉", "Avataṃsaka Sūtra (T279), Entering the Dharma Realm"]], "level": [["善哉！善哉！善男子！汝已能發阿耨多羅三藐三菩提心，復欲親近諸善知識，行菩薩行，問諸菩薩所行之道。", "Excellent, excellent, good man! You have set your mind on supreme awakening, and now you wish to draw near good teachers, walk the bodhisattva path, and ask the way bodhisattvas go.", "《大方廣佛華嚴經》〈入不思議解脫境界普賢行願品〉", "Avataṃsaka Sūtra (T293), Entering the Dharma Realm"], ["善哉！善哉！善男子！若有眾生能發阿耨多羅三藐三菩提心，是事為難；能發心已，復欲勤求行菩薩行倍更為難。", "Excellent, excellent, good man! For a being to set the mind on supreme awakening is hard; having done so, to keep striving in the bodhisattva practice is twice as hard.", "《大方廣佛華嚴經》〈入不思議解脫境界普賢行願品〉", "Avataṃsaka Sūtra (T293), Entering the Dharma Realm"]], "any": [["善哉，善哉！須菩提！如汝所說：『如來善護念諸菩薩，善付囑諸菩薩。』", "Excellent, excellent, Subhūti! It is as you say: the Tathāgata is mindful of the bodhisattvas and entrusts them well.", "《金剛般若波羅蜜經》", "Diamond Sūtra (T235)"], ["善哉，阿難！所問甚快。發深智慧真妙辯才，愍念眾生問斯慧義。", "Excellent, Ānanda! A fine question. You have brought forth deep wisdom and true eloquence, and asked this out of compassion for beings.", "《佛說無量壽經》卷上", "Sūtra of Immeasurable Life (T360), fasc. 1"], ["善哉！善哉！吾助汝喜。", "Excellent, excellent! I share in your joy.", "《地藏菩薩本願經》", "Sūtra of Kṣitigarbha’s Past Vows (T412)"], ["善哉，善哉！迦葉善說如來真實功德。", "Excellent, excellent! Kāśyapa has spoken well of the Tathāgata’s true virtues.", "《妙法蓮華經》〈藥草喻品〉", "Lotus Sūtra (T262), Parable of the Herbs"], ["善哉！曼殊室利！汝以大悲，勸請我說諸佛名號、本願功德", "Excellent, Mañjuśrī! Out of great compassion you ask me to tell of the Buddhas’ names and the merit of their original vows.", "《藥師琉璃光如來本願功德經》", "Medicine Buddha Sūtra (T450)"]]}, "m": {"m.day": {"name": ["連續精進", "Daily streak"], "at": [7, 30, 100], "title": [["勤精進", "Diligent"], ["小水常流", "Ever-flowing stream"], ["小水穿石", "Water through stone"]], "src": ["《佛垂般涅槃略說教誡經》（遺教經）", "Bequeathed Teaching Sūtra (T389)"], "q": "若勤精進則事無難者，是故汝等當勤精進，譬如小水常流則能穿石。", "qe": "If you are diligent, nothing is hard. So be diligent, like a small stream that keeps flowing and wears through stone.", "lq": {}}, "m.jg": {"name": ["隨喜他人", "Rejoicing in others"], "at": [3, 20, 500], "title": [["隨喜行者", "One who rejoices"], ["展轉隨喜", "Joy passed along"], ["普賢願行", "Samantabhadra’s vow"]], "src": ["《妙法蓮華經》〈隨喜功德品〉", "Lotus Sūtra (T262), Merit of Rejoicing"], "q": "如是第五十人展轉聞法華經隨喜功德", "qe": "Such is the merit of the fiftieth person, who heard the Lotus Sūtra passed along from one to the next and rejoiced.", "lq": {}}, "m.jr": {"name": ["被人隨喜", "Rejoiced in by others"], "at": [3, 20, 500], "title": [["宿殖德本", "Roots of virtue"], ["眾人愛敬", "Loved by all"], ["眾所知識", "Known to all"]], "src": ["《妙法蓮華經》〈觀世音菩薩普門品〉", "Lotus Sūtra (T262), Universal Gate"], "q": "宿殖德本，眾人愛敬。", "qe": "Roots of virtue planted long ago: loved and respected by all.", "lq": {"3": ["皆是大阿羅漢，眾所知識。", ["《佛說阿彌陀經》", "Amitābha Sūtra (T366)"], "All were great arhats, known to everyone."]}}, "m.gv": {"name": ["歡喜布施", "Joyful giving"], "at": [1000, 5000, 15000], "title": [["散財童子", "Scatterer of wealth"], ["天女散花", "Heavenly flowers"], ["黃金布地", "Ground paved with gold"]], "src": ["《維摩詰所說經》〈觀眾生品〉", "Vimalakīrti Sūtra (T475), Contemplating Beings"], "q": "即以天華散諸菩薩、大弟子上。", "qe": "At once she scattered heavenly flowers over the bodhisattvas and the great disciples.", "lq": {"3": ["汝若能以黃金布地，令間無空者，便當相與。", ["《賢愚經》〈須達起精舍品〉", "Sūtra of the Wise and the Foolish (T202), Sudatta builds the monastery"], "“If you can cover the ground with gold, leaving no gap, it is yours.”"]}}, "m.sc": {"name": ["參學", "Pilgrimage"], "at": [3, 6, 9], "title": [["行腳參學", "Wandering pilgrim"], ["歷參知識", "Seeker of teachers"], ["遍遊法界", "Roaming the Dharma realm"]], "src": ["《大方廣佛華嚴經》〈入法界品〉", "Avataṃsaka Sūtra (T279), Entering the Dharma Realm"], "q": "求善知識勿生疲懈，見善知識勿生厭足", "qe": "Never tire of seeking good teachers, and never think you have seen enough of them.", "lq": {}}}, "jr": [[5, 5], [20, 10], [50, 20], [100, 30], [200, 50], [500, 100], [1000, 200]]};
 /* ---------- 里程碑、稱號、隨喜累積獎勵、善哉提示、使用時間（12-06 David） ----------
    里程碑五種（12-06 加 m.gv 布施、m.sc 參學），各銅銀金三級（門檻與稱號在 saizai.py → SAIZAI.m）：
      m.day 連續天數（取歷來最長，斷了也不收回）、m.jg 隨喜別人的次數、m.jr 被隨喜的次數（後兩者是排行榜伺服器記的數，S.msrv）
@@ -1241,8 +1243,12 @@ function checkMilestones() {
   return got;
 }
 const msTitleOf = (k, l) => { const t = SAIZAI.m[k].title[l - 1]; return T(t[0], t[1]); };
-// 排行榜稱號：最高一級；同級時依「被隨喜 > 隨喜別人 > 連續天數」
-function msBest(map) {
+// 排行榜稱號：自己裝備的那個（eq＝'jr:3' 這種；'off'＝不顯示）；沒裝備就用最高一級，同級時依「被隨喜 > 隨喜別人 > 布施 > 參學 > 連續天數」
+// 裝備的稱號跟著徽章碼上傳（eq.jr:3），別人在排行榜上看到的也是這個（12-06 David）
+function msBest(map, eq) {
+  if (eq === 'off') return null;
+  const [ek, el] = String(eq || '').split(':'), k0 = 'm.' + ek, l0 = +el;
+  if (ek && SAIZAI.m[k0] && l0 >= 1 && l0 <= 3 && map && map[k0] && +map[k0].l >= l0) return { k: k0, l: l0, t: msTitleOf(k0, l0) };
   let best = null;
   ['m.jr', 'm.jg', 'm.gv', 'm.sc', 'm.day'].forEach(k => { const l = map && map[k] ? +map[k].l : 0; if (l >= 1 && l <= 3 && (!best || l > best.l)) best = { k, l }; });
   return best ? Object.assign(best, { t: msTitleOf(best.k, best.l) }) : null;
@@ -1254,7 +1260,9 @@ function msMapOf(r) {
   [['m.jr', r.j], ['m.jg', r.jg]].forEach(([k, n]) => { const l = msLv(k, Number(n) || 0); if (l > (m[k] ? +m[k].l : 0)) m[k] = { l }; });
   return m;
 }
-const msChip = map => { const b = msBest(map); return b ? `<span class="mstt ms${b.l}">${esc(b.t)}</span>` : ''; };
+const msEqOf = r => r.me ? S.title || '' : (String(r.g || '').split(',').find(p => p.startsWith('eq.')) || '').replace(/^eq\./, '').replace(/^off:1$/, 'off');
+const msChipOf = r => msChip(msMapOf(r), msEqOf(r));
+const msChip = (map, eq) => { const b = msBest(map, eq); return b ? `<span class="mstt ms${b.l}">${esc(b.t)}</span>` : ''; };
 
 // 隨喜累積獎勵
 const joyTier = n => SAIZAI.jr.filter(([a]) => n >= a).length;
@@ -1277,11 +1285,11 @@ function msSvg(k, lv, size = 46) {
 // 徽章頁「里程碑」分頁：三種各一列，三級門檻都列出（自己的還顯示目前數字）
 function msWall(map, own) {
   return `<div class="mswall">${MS_KEYS.map(k => {
-    const m = SAIZAI.m[k], l = map && map[k] ? +map[k].l || 0 : 0, v = own ? msVal(k) : null, unit = k === 'm.day' ? T('天', ' days') : k === 'm.gv' ? T('點', ' pts') : k === 'm.sc' ? T('幅', ' scenes') : T('次', '×'), lq = Object.keys(m.lq || {}).filter(x => l >= +x).pop(), [qz, qs] = lq ? m.lq[lq] : [m.q, m.src];
+    const m = SAIZAI.m[k], l = map && map[k] ? +map[k].l || 0 : 0, v = own ? msVal(k) : null, unit = k === 'm.day' ? T('天', ' days') : k === 'm.gv' ? T('點', ' pts') : k === 'm.sc' ? T('幅', ' scenes') : T('次', '×'), lq = Object.keys(m.lq || {}).filter(x => l >= +x).pop(), [qz, qs, qe] = lq ? m.lq[lq] : [m.q, m.src, m.qe];
     return `<section class="msrow"><h3>${esc(T(m.name[0], m.name[1]))}${own ? `<small>${T(`目前 ${v}`, `Now ${v}`)}${unit}</small>` : ''}</h3>
       <div class="mslv">${m.at.map((a, i) => `<figure class="${l > i ? '' : 'lock'}">${msSvg(k, l > i ? i + 1 : 0, 44)}<figcaption><b>${esc(msTitleOf(k, i + 1))}</b><small>${a}${unit}</small></figcaption></figure>`).join('')}</div>
-      <p class="mssrc">「${esc(qz)}」${esc(T(...qs))}</p></section>`;
-  }).join('')}<p class="note">${T('里程碑拿到就保留；拿到的最高一級會當作你在排行榜上的稱號。「歡喜布施」算在商店兌換、供養、迴向用掉的福報；「參學」算收集到的付費場景。隨喜別人、被人隨喜累積到 5、20、50、100、200、500、1000 次，各另有福報獎勵。', 'Milestones are kept once earned; your highest one becomes your title on the leaderboard. “Joyful giving” counts merit spent in the shop, on offerings and on dedications; “Pilgrimage” counts the paid scenes you have collected. Rejoicing in others, and being rejoiced in, also earn bonus merit at 5, 20, 50, 100, 200, 500 and 1000.')}</p></div>`;
+      <p class="mssrc"><span lang="zh-Hant">「${esc(qz)}」</span>${isEn() && qe ? `<span class="msen">${esc(qe)}</span>` : ''}${esc(T(...qs))}</p></section>`;
+  }).join('')}<p class="note">${T('里程碑拿到就保留；要在排行榜上顯示哪個稱號，到「個人檔案 › 稱號」選。「歡喜布施」算在商店兌換、供養、迴向用掉的福報；「參學」算收集到的付費場景。隨喜別人、被人隨喜累積到 5、20、50、100、200、500、1000 次，各另有福報獎勵。', 'Milestones are kept once earned; choose which title shows on the leaderboard under Profile › Titles. “Joyful giving” counts merit spent in the shop, on offerings and on dedications; “Pilgrimage” counts the paid scenes you have collected. Rejoicing in others, and being rejoiced in, also earn bonus merit at 5, 20, 50, 100, 200, 500 and 1000.')}</p></div>`;
 }
 
 /* 善哉提示 */
@@ -1337,6 +1345,20 @@ setTimeout(() => onFinish.push(() => setTimeout(() => {
   szShow(szQueue.concat(ev)); szQueue = [];
 }, 900)), 0);
 // 排行榜伺服器回傳新的隨喜數之後
+/* 個人檔案 › 稱號：一張清單，看門檻、點已得的稱號就裝備（12-06 David：做簡單一點） */
+function titlesPage() {
+  const bm = S.badges || {}, cur = msBest(bm, S.title), unitOf = k => k === 'm.day' ? T('天', ' days') : k === 'm.gv' ? T('點', ' pts') : k === 'm.sc' ? T('幅', ' scenes') : T('次', ' times');
+  const what = { 'm.day': T('連續修學', 'Daily streak of'), 'm.jg': T('隨喜別人', 'Rejoice in others'), 'm.jr': T('被人隨喜', 'Be rejoiced in'), 'm.gv': T('福報布施', 'Spend merit'), 'm.sc': T('收集付費場景', 'Collect paid scenes') };
+  const opt = (eq, label, sub, ok) => `<button class="ttl${(S.title || '') === eq ? ' on' : ''}" data-eq="${eq}" ${ok ? '' : 'disabled'}><i></i><span><b>${label}</b><small>${sub}</small></span></button>`;
+  app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button><h1>${T('稱號', 'Titles')}</h1>
+  <p class="ttlnow">${T('排行榜上顯示：', 'Shown on the board: ')}${cur ? `<span class="mstt ms${cur.l}">${esc(cur.t)}</span>` : `<b>${T('不顯示', 'none')}</b>`}</p>
+  <div class="ttls">${opt('', T('自動', 'Automatic'), T('顯示拿到的最高稱號', 'Show my highest title'), true)}${opt('off', T('不顯示', 'Hide'), T('排行榜上不放稱號', 'No title on the board'), true)}</div>
+  ${MS_KEYS.map(k => { const m = SAIZAI.m[k], l = bm[k] ? +bm[k].l || 0 : 0, v = msVal(k);
+    return `<h2 class="ttlh">${esc(T(m.name[0], m.name[1]))}<small>${T(`目前 ${v}`, `Now ${v}`)}${unitOf(k)}</small></h2><div class="ttls">${m.at.map((a, i) =>
+      opt(k.slice(2) + ':' + (i + 1), esc(msTitleOf(k, i + 1)), l > i ? T(`已得到・${what[k]} ${a}${unitOf(k)}`, `Earned · ${what[k]} ${a}${unitOf(k)}`) : T(`${what[k]} ${a}${unitOf(k)}・還差 ${Math.max(0, a - v)}`, `${what[k]} ${a}${unitOf(k)} · ${Math.max(0, a - v)} to go`), l > i)).join('')}</div>`; }).join('')}`;
+  app.querySelectorAll('.ttl[data-eq]').forEach(b => b.onclick = () => { S.title = b.dataset.eq; save(); if (PROFILE.sync) PROFILE.sync(); titlesPage(); });
+  bindMeRows();
+}
 // 商店花了點數、換了場景之後（merit.js 呼叫）
 const msSoon = () => setTimeout(() => S.msInit && msAfterSync(), 400);
 function msAfterSync() {
@@ -1355,6 +1377,14 @@ const fmtAgo = t => { if (!t) return ''; const m = Math.max(0, Math.floor(Date.n
 (() => {
   const css = `.mstt{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font:600 10.5px/1.6 var(--sans,inherit);letter-spacing:.04em;vertical-align:1px;white-space:nowrap}
   .mstt.ms1{background:#f3dcc8;color:#7a4320}.mstt.ms2{background:#e6ebef;color:#4d5a66}.mstt.ms3{background:#f8e7a8;color:#7a5508}
+  .mssrc .msen{display:block;margin:3px 0 2px;font-style:italic}
+  .menu .metl{font-style:normal;font-size:12.5px;color:var(--muted);margin-right:2px}
+  .ttlnow{margin:4px 0 14px;font-size:14px}.ttlh{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;margin:18px 0 6px}.ttlh small{font-size:12px;color:var(--muted);font-weight:400}
+  .ttls{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .ttl{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;border-top:1px solid var(--line)}.ttl:first-child{border-top:0}
+  .ttl span{display:flex;flex-direction:column;gap:2px}.ttl b{font-size:14.5px}.ttl small{font-size:12px;color:var(--muted)}
+  .ttl i{flex:none;width:18px;height:18px;border-radius:50%;border:1.6px solid var(--muted)}.ttl.on i{border-color:var(--accent,#d97757);background:radial-gradient(circle,var(--accent,#d97757) 0 4.5px,transparent 5px)}
+  .ttl:hover:not([disabled]){background:color-mix(in srgb,var(--ink) 5%,transparent)}.ttl:focus-visible{outline:2px solid var(--accent,#d97757);outline-offset:-2px}.ttl[disabled]{cursor:default;opacity:.5}
   .mswall{display:flex;flex-direction:column;gap:14px}.msrow{border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px}
   .msrow h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px;font-size:15px}.msrow h3 small{font-size:12px;color:var(--muted);font-weight:400}
   .mslv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.mslv figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -3799,8 +3829,8 @@ function render() {
   VIEWS[view]();
 }
 // 分頁登記表：公開版會由 build 插入排行榜（lb.js），在這裡加上 board 分頁
-const VIEWS = { home, books, me, badges: badgesPage, zushi: zushiPage, settings, dict, stats, wrong, level };
-const SUBVIEWS = ['books', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats', 'wrong', 'level'];
+const VIEWS = { home, books, me, badges: badgesPage, zushi: zushiPage, settings, dict, stats, wrong, level, ...(typeof titlesPage === 'function' ? { titles: titlesPage } : {}) };
+const SUBVIEWS = ['books', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats', 'wrong', 'level', 'titles'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
@@ -4952,7 +4982,7 @@ async function lbUpload() {
 const LB_PER = 10, LB_MAX = 100; let lbPage = -1;
 function lbListHtml(rows) {
   const pages = Math.ceil(rows.length / LB_PER), pg = Math.min(Math.max(lbPage, 0), pages - 1), a = pg * LB_PER;
-  const items = rows.slice(a, a + LB_PER).map((r, k) => { const i = a + k, l = lbLevel(r.s), R = lbRealmOf(r); return `<li class="${r.me ? 'me' : ''}${R && R.k ? ` rl rl-${R.k}` : ''}">${R && R.k ? lbOrn(R.k) : ''}<button class="lbrow" data-i="${i}" aria-label="${esc(T(`看 ${r.n} 的主頁`, `Open ${r.n}'s profile`))}"><span class="lbrk">${i + 1}</span>${frameWrap(lbAvatar(l, 40), r.fr)}<span class="lbwho"><b>${esc(r.n)}${r.lp ? lampSvg(15) : ''}${msChip(msMapOf(r))}</b><small>${esc(lbTitle(l))}</small>${lbWhere(R)}</span><span class="lbpts">${r.s}</span></button>${lbJoyBtn(r, i)}</li>`; }).join('');
+  const items = rows.slice(a, a + LB_PER).map((r, k) => { const i = a + k, l = lbLevel(r.s), R = lbRealmOf(r); return `<li class="${r.me ? 'me' : ''}${R && R.k ? ` rl rl-${R.k}` : ''}">${R && R.k ? lbOrn(R.k) : ''}<button class="lbrow" data-i="${i}" aria-label="${esc(T(`看 ${r.n} 的主頁`, `Open ${r.n}'s profile`))}"><span class="lbrk">${i + 1}</span>${frameWrap(lbAvatar(l, 40), r.fr)}<span class="lbwho"><b>${esc(r.n)}${r.lp ? lampSvg(15) : ''}${msChipOf(r)}</b><small>${esc(lbTitle(l))}</small>${lbWhere(R)}</span><span class="lbpts">${r.s}</span></button>${lbJoyBtn(r, i)}</li>`; }).join('');
   const nav = pages > 1 ? `<nav class="lbpg" aria-label="${T('名次分頁', 'Standings pages')}"><button data-p="${pg - 1}" ${pg ? '' : 'disabled'} aria-label="${T('上一頁', 'Previous page')}">‹</button>${Array.from({ length: pages }, (_, p) => `<button data-p="${p}" aria-label="${T(`第 ${p * LB_PER + 1}–${Math.min(rows.length, (p + 1) * LB_PER)} 名`, `Ranks ${p * LB_PER + 1}–${Math.min(rows.length, (p + 1) * LB_PER)}`)}"${p === pg ? ' aria-current="page"' : ''}>${p + 1}</button>`).join('')}<button data-p="${pg + 1}" ${pg < pages - 1 ? '' : 'disabled'} aria-label="${T('下一頁', 'Next page')}">›</button></nav>` : '';
   return `<ol class="lblist" start="${a + 1}">${items}</ol>${nav}`;
 }
@@ -4974,7 +5004,7 @@ function board() {
   const when = me.at ? new Date(me.at).toLocaleString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   app.innerHTML = `<p class="eyebrow">${T('排行榜', 'Leaderboard')}</p><h1>${T('一起熏習', 'Practise together')}</h1>
     <p class="lead">${T('答對一題得一分。分數累積，先一路遇見經中的護法七十位，從鬼王、羅剎女、天龍八部到諸天，再沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, you first meet seventy Dharma protectors from the sūtras, from ghost kings and rākṣasīs through the eight classes to the devas, then move through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
-    <section class="lbme${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? ` rl rl-${LB_REALM[shopS().scene].k}` : ''}">${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? lbOrn(LB_REALM[shopS().scene].k) : ''}${frameWrap(lbAvatar(li, 64), shopS().frame)}<div class="lbme-t"><b>${esc(lbTitle(li))}${msChip(S.badges)}</b>${lbWhere(LB_REALM[shopS().scene], 'span')}
+    <section class="lbme${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? ` rl rl-${LB_REALM[shopS().scene].k}` : ''}">${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? lbOrn(LB_REALM[shopS().scene].k) : ''}${frameWrap(lbAvatar(li, 64), shopS().frame)}<div class="lbme-t"><b>${esc(lbTitle(li))}${msChip(S.badges, S.title)}</b>${lbWhere(LB_REALM[shopS().scene], 'span')}
       <span>${T(`${pts} 分`, `${pts} points`)}${next ? T(`・再 ${next.min - pts} 分到「${lbName(next)}」`, ` · ${next.min - pts} to “${lbName(next)}”`) : T('・已走完五十七位', ' · all fifty-seven stages')}</span>
       <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       ${lbCredit(LB_LEVELS[li], 'small')}<button class="lbranks" id="lbrk">${T('看升級表：每一位出自哪部經、發什麼願 ›', 'All ranks: where each comes from, what each vowed ›')}</button></div></section>
@@ -5079,7 +5109,7 @@ function lbProfile(r, rank) {
     .concat(ago ? [[ago, T('上次上線', 'Last seen')]] : []).concat(used ? [[fmtUse(used), T('在 app 修學', 'Time in the app')]] : []);
   const R = lbRealmOf(r), dlg = document.createElement('dialog'); dlg.className = 'lbdlg' + (R && R.k ? ` rl rl-${R.k}` : '');
   dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button>
-    <div class="lbph">${R && R.k ? lbOrn(R.k, 'rlo2 l') + lbOrn(R.k, 'rlo2 r') : ''}${frameWrap(lbAvatar(li, 96), r.me ? shopS().frame : r.fr)}<h2>${esc(r.n)}${r.lp ? lampSvg(18) : ''}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}${msChip(msMapOf(r))}</p>${lbWhere(R, 'p')}
+    <div class="lbph">${R && R.k ? lbOrn(R.k, 'rlo2 l') + lbOrn(R.k, 'rlo2 r') : ''}${frameWrap(lbAvatar(li, 96), r.me ? shopS().frame : r.fr)}<h2>${esc(r.n)}${r.lp ? lampSvg(18) : ''}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}${msChipOf(r)}</p>${lbWhere(R, 'p')}
     ${lbCredit(L, 'p')}${r.p && !r.me ? `<button class="lbjoybig" id="lbjoy2" ${lbGave().has(r.p) ? 'disabled' : ''}>${lbGave().has(r.p) ? T('今天已隨喜', 'Rejoiced today') : T('隨喜功德', 'Rejoice in their merit')}</button>` : ''}</div>
     <div class="lbtiles">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><small>${l}</small></div>`).join('')}</div>
     <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
