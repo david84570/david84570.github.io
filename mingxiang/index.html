@@ -2742,7 +2742,7 @@ function riteSukhaArt(id) {
   <rect class="x2" x="-1300" y="612" width="3000" height="600" fill="#e8c060" opacity=".22"/>
   <g stroke="#e8b860" stroke-width="1.2" opacity=".9"><path d="M-1300 610H1700M-1300 604H1700" fill="none"/>${rtR(22, i => `<path d="M${-20 + i * 20} 602v12"/><circle cx="${-20 + i * 20}" cy="601" r="1.4" fill="#ffe8a0" stroke="none"/>`)}</g>
   <g fill="#fff3c0" opacity=".5">${rtR(8, i => `<rect class="tw" style="animation-delay:${i * .5}s" x="${170 - i * 6}" y="${620 + i * 9}" width="${60 + i * 12}" height="1.6" rx=".8"/>`)}</g>
-  <rect class="fig" x="60" y="440" width="280" height="194" fill="none"/>
+  <rect class="fig" x="40" y="446" width="320" height="216" fill="none"/>
   <rect class="dzb" x="50" y="440" width="300" height="200" fill="none"/>
   <g transform="translate(200 610) scale(1.02)">${sceneBuddha(id, { robe: '#b8432a', trim: '#f0c860', fold: '#8a2e1a', lining: '#f6c8a0', inner: '#d8603a', hands: 'mi' })}</g>
   ${[[92, 1], [308, -1]].map(([x, f]) => `<g transform="translate(${x} 616) scale(${.58 * f} .58)">${sceneGuanyin(id).replace(/class="sga"/g, '')}</g>`).join('')}
