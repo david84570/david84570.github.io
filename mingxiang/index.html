@@ -495,6 +495,30 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .btile b{font:600 12.5px/1.3 var(--serif)}.btile small{font-size:11px;color:var(--muted)}
 .btile .lv1{color:#a8632f}.btile .lv2{color:#6f7b86}.btile .lv3{color:var(--gold)}
 .btile.lock b{color:var(--muted);font-weight:400}
+.zugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px 8px}
+.zutile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 10px;margin:0;border:0;border-radius:14px;background:transparent;color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:transform .15s,background .2s}
+.zutile:hover{background:var(--surface)}.zutile:active{transform:scale(.97)}.zutile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.zutile b{font-size:13.5px;line-height:1.3}.zutile small{font-size:11.5px;color:var(--muted)}.zutile small.ok{color:var(--accent);font-weight:700}
+.zutile.soon b{color:var(--muted)}.zucard{display:block;filter:drop-shadow(0 3px 6px rgba(60,40,20,.18))}.zucard.soon{filter:none;opacity:.75}
+.zustar{font-size:10px;letter-spacing:1px;color:#c9962c}.zustar i{font-style:normal;color:var(--line)}
+.zugrp h2{font-size:15px;margin:22px 0 6px;letter-spacing:.04em;color:var(--ink-2)}
+.zusum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}.zusum div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.zusum dd{margin:0;font-size:22px;font-weight:700;font-family:var(--serif)}.zusum dt{font-size:11.5px;color:var(--muted)}
+.zudlg{border:0;border-radius:22px;padding:22px 20px 18px;width:min(92vw,440px);max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.zudlg::backdrop{background:rgba(20,14,8,.45)}
+.zux{position:absolute;top:10px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:var(--surface-2);font-size:22px;line-height:1;color:var(--ink-2)}
+.zuhd{display:flex;gap:14px;align-items:flex-start;margin-top:4px}.zuhd h2{margin:2px 0 4px;font-size:21px;font-family:var(--serif)}
+.zua{margin:0 0 6px;font-size:13px;color:var(--ink-2)}.zus{margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.zus span{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink-2);background:var(--surface);box-shadow:inset 3px 0 0 var(--c)}.zus small{font-size:12px;color:var(--muted)}
+.zust{margin:0;font-size:13px;font-weight:700;color:var(--accent)}
+.zub{font-size:14.5px;line-height:1.8;margin:14px 0 10px}.zudlg h3{font-size:14px;margin:10px 0 6px;color:var(--ink-2)}
+.zuw{list-style:none;margin:0;padding:0}.zuw li{display:flex;gap:8px;align-items:center;padding:9px 4px;border-top:1px solid var(--line);font-size:14px}
+.zuw li[data-bk]{cursor:pointer}.zuw li[data-bk]:hover{background:var(--surface)}.zuw span{flex:1}
+.zurole{font-style:normal;font-size:11px;padding:1px 5px;border-radius:5px;background:var(--surface-2);color:var(--ink-2)}
+.zuw em{font-style:normal;font-size:12px;white-space:nowrap}.zusoon{color:var(--muted)}.zuneed{color:var(--ink-2)}.zugot{color:var(--m);font-weight:700}
+.zushelf h3{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin:14px 0 6px}.zushelf h3 small{font-weight:400;color:var(--muted)}
+.zurow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.zuchip{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;font:inherit;font-size:11px;color:var(--ink-2);min-width:58px}
+.mecard.mc-zu{grid-column:1/-1;order:3;flex-direction:row;align-items:center;min-height:0}.mc-zu .mcz{display:flex;gap:4px;margin-left:auto}
 .newbadge{background:var(--accent-soft);border-radius:16px;padding:12px 12px 6px;margin:12px 0}
 .newbadge .k{margin:0 0 8px;font-weight:700;color:var(--accent);font-size:14px;letter-spacing:.06em}
 .newbadge .btile{animation:bpop .5s cubic-bezier(.2,1.4,.4,1) both}
@@ -989,6 +1013,7 @@ function me() {
     ${PROFILE.board && !name ? `<p class="metitle">${T('到排行榜可以設定名字', 'Set a name on the leaderboard')}</p>` : ''}</section>
   <div class="mecards">
     ${hasMerit ? `<button class="mecard mc-merit" data-row="shop"><span class="mck">${T('福報商店', 'Merit shop')}${ICON.chev}</span><b>${ICON.shop}${meritBal()}</b><small>${T('場景・頭像框・供養', 'Scenes · frames · offerings')}</small></button>` : ''}
+    ${(() => { const live = ZUSHI.filter(z => !zuState(z, bm).soon), n = zuMerged(bm).length; return `<button class="mecard mc-zu" data-row="zushi"><span class="mck">${T('祖師冊', 'Masters')}${ICON.chev}</span><small>${T(`已合成 ${n} / ${live.length}`, `${n} / ${live.length} complete`)}</small><span class="mcz">${zuMini(bm) || ZUSHI.slice(0, 3).map(z => zuCard(z, Object.assign(zuState(z, bm), { soon: true }), 26)).join('')}</span></button>`; })()}
     <button class="mecard" data-row="badges"><span class="mck">${T('徽章', 'Badges')}${ICON.chev}</span><span class="mcb">${got.length ? got.slice(0, 4).map(([k, v]) => badgeSvg(k, v.l, 30)).join('') : `<small>${T('還沒有', 'None yet')}</small>`}</span><small>${T(`已得 ${got.length}`, `${got.length} earned`)}</small></button>
   </div>
   <dl class="mestats">${stats.map(([n, l]) => `<div><dd>${n}</dd><dt>${l}</dt></div>`).join('')}</dl>
@@ -1112,6 +1137,238 @@ document.addEventListener('click', e => {
   w.querySelectorAll('[data-btab]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
   w.querySelectorAll('[data-bpane]').forEach(p => { p.hidden = p.dataset.bpane !== badgeTab; });
 });
+
+/* ---------- 祖師冊：讀完祖師在 app 裡的一本書（獎章銅級以上）得一片碎片，集滿合成這位祖師 ----------
+   2026-12-05 David 定案：著作越多越難集；點進去看簡介、宗派、別稱、著作；著作還沒做進 app 的祖師先列出、標「未推出」。
+   碎片完全由書的獎章算出，所以別人的祖師冊可以直接從排行榜上傳的徽章碼算，不必改後端。
+   近代祖師（宣化上人、妙境長老等）先不放。 */
+const ZU_GROUPS = [
+  // [代碼, 中文, 英文, 底色, 墨色, 印文]
+  ['in', '印度論師', 'Indian masters', '#f3e4c6', '#7a4a1c', '論'],
+  ['th', '南傳論師', 'Theravāda masters', '#ece3c9', '#6d5520', '南'],
+  ['sl', '三論宗', 'Three Treatise school', '#e9e2d6', '#5b4a3a', '三'],
+  ['fx', '法相唯識宗', 'Faxiang (Yogācāra) school', '#dfe7ef', '#2e4a66', '識'],
+  ['tt', '天台宗', 'Tiantai school', '#e2ecdf', '#38593a', '台'],
+  ['hy', '華嚴宗', 'Huayan school', '#f0e1e6', '#7a3550', '華'],
+  ['pl', '淨土宗', 'Pure Land school', '#e3eaf3', '#2f4f7a', '淨'],
+  ['ch', '禪宗', 'Chan school', '#e7e5dd', '#3d3a33', '禪'],
+  ['vn', '律宗', 'Vinaya school', '#efe4d6', '#6e4326', '律'],
+];
+// w：[書名, 英文, app 裡的書 id 或 null（未推出）, 關係：'' 著／'譯'／'說'／'疏'／'傳']
+const ZUSHI = [
+  { id: 'nagarjuna', g: 'in', n: '龍樹菩薩', ne: 'Nāgārjuna', a: '龍猛、龍勝', ae: 'Nāgārjuna', y: '約 150–250', s: '中觀學派・八宗共祖', se: 'Madhyamaka; honored by all eight Chinese schools',
+    b: '南印度人。出家後讀盡當時的三藏，相傳大龍菩薩引他入龍宮，得見大乘方等經典。以緣起性空破斥執有，開創中觀學派。漢傳各宗都尊他為祖師，所以稱「八宗共祖」。',
+    be: 'From South India. Tradition says that after mastering the canon he was led into the dragon palace and shown the Mahāyāna sūtras. He founded the Madhyamaka by refuting belief in inherent existence through dependent arising and emptiness. Every Chinese school counts him as a patriarch.',
+    w: [['中論', 'Middle Treatise', 'zl'], ['中論的論證：八不・苦集', 'Arguments of the Middle Treatise I', 'zlz.1'], ['中論的論證：滅道・論證方法', 'Arguments of the Middle Treatise II', 'zlz.2'], ['中論的論證：為什麼・跨宗對照', 'Arguments of the Middle Treatise III', 'zlz.3'], ['大智度論', 'Great Treatise on the Perfection of Wisdom', 'zd.1'], ['十住毘婆沙論', 'Daśabhūmika-vibhāṣā', null], ['十二門論', 'Twelve Gate Treatise', null]] },
+  { id: 'aryadeva', g: 'in', n: '提婆菩薩', ne: 'Āryadeva', a: '聖天、迦那提婆', ae: 'Kāṇadeva', y: '約三世紀', s: '中觀學派', se: 'Madhyamaka',
+    b: '龍樹菩薩的弟子，以辯才破斥外道，相傳最後為外道所害。三論宗所依的「三論」中，《百論》是他所造。',
+    be: 'Disciple of Nāgārjuna, famed for defeating rival teachers in debate; tradition says he was killed by one of them. Of the “three treatises” of the Sanlun school, the Hundred Treatise is his.',
+    w: [['百論', 'Hundred Treatise', null], ['廣百論本（四百論）', 'Four Hundred Verses', null]] },
+  { id: 'asvaghosa', g: 'in', n: '馬鳴菩薩', ne: 'Aśvaghoṣa', a: '', ae: '', y: '約一至二世紀', s: '大乘論師', se: 'Mahāyāna poet and master',
+    b: '中印度人，原是外道論師，後來歸依佛法。善於用詩文弘法，《佛所行讚》以詩體記述佛陀一生。',
+    be: 'From central India, at first a non-Buddhist debater who later took refuge. He taught through poetry; the Buddhacarita tells the Buddha’s life in verse.',
+    w: [['佛所行讚', 'Buddhacarita', null], ['大乘起信論', 'Awakening of Faith', null, '傳']] },
+  { id: 'maitreya', g: 'in', n: '彌勒菩薩', ne: 'Maitreya', a: '慈氏、阿逸多', ae: 'Ajita', y: '', s: '瑜伽行派（唯識）', se: 'Yogācāra',
+    b: '一生補處菩薩，現居兜率內院，當來下生成佛。漢傳相傳無著菩薩上兜率天，請彌勒菩薩說《瑜伽師地論》，是唯識宗的根本論。',
+    be: 'The bodhisattva one life from buddhahood, now in Tuṣita heaven. Chinese tradition holds that Asaṅga ascended to Tuṣita and Maitreya spoke the Yogācārabhūmi, the root treatise of Yogācāra.',
+    w: [['瑜伽師地論', 'Yogācārabhūmi', 'yg.1', '說'], ['瑜伽菩薩戒（菩薩地・戒品）', 'Bodhisattva precepts of the Yogācārabhūmi', 'jl.6', '說'], ['辯中邊論頌', 'Madhyāntavibhāga verses', null], ['大乘莊嚴經論頌', 'Mahāyānasūtrālaṃkāra verses', null]] },
+  { id: 'asanga', g: 'in', n: '無著菩薩', ne: 'Asaṅga', a: '阿僧伽', ae: '', y: '約四世紀', s: '瑜伽行派（唯識）', se: 'Yogācāra',
+    b: '北印度犍陀羅人，世親菩薩的哥哥。先學小乘，後依彌勒菩薩學大乘，弘揚瑜伽唯識，並勸弟弟世親回小向大。',
+    be: 'From Gandhāra, elder brother of Vasubandhu. He first studied the Hīnayāna, then learned the Mahāyāna from Maitreya, spread Yogācāra and turned his brother to the Mahāyāna.',
+    w: [['攝大乘論', 'Mahāyānasaṃgraha', null], ['顯揚聖教論', 'Exposition of the Noble Teaching', null], ['大乘阿毘達磨集論', 'Abhidharmasamuccaya', null]] },
+  { id: 'vasubandhu', g: 'in', n: '世親菩薩', ne: 'Vasubandhu', a: '天親、婆藪槃豆', ae: '', y: '約四至五世紀', s: '瑜伽行派（唯識）', se: 'Yogācāra',
+    b: '早年造《俱舍論》，集說一切有部教義的大成；後受哥哥無著感化轉學大乘，造論極多，有「千部論主」之稱。',
+    be: 'In his early years he wrote the Abhidharmakośa, the summa of Sarvāstivāda doctrine. Turned to the Mahāyāna by his brother Asaṅga, he wrote so many treatises that he is called “master of a thousand treatises”.',
+    w: [['唯識三十頌', 'Thirty Verses', 'song'], ['大乘百法明門論', 'Hundred Dharmas', 'bf'], ['阿毘達磨俱舍論', 'Abhidharmakośa', 'kosha'], ['往生論（無量壽經優波提舍）', 'Treatise on Rebirth', 'jt.8'], ['唯識二十論', 'Twenty Verses', null]] },
+  { id: 'dignaga', g: 'in', n: '陳那菩薩', ne: 'Dignāga', a: '域龍、大域龍', ae: '', y: '約 480–540', s: '瑜伽行派・因明', se: 'Yogācāra; logic',
+    b: '新因明的創立者，把古因明的五支作法改為宗、因、喻三支。《觀所緣緣論》從所緣緣討論外境是否實有。',
+    be: 'Founder of the new Buddhist logic, reducing the old five-part syllogism to thesis, reason and example. His Ālambanaparīkṣā asks whether outer objects really exist.',
+    w: [['觀所緣緣論', 'Ālambanaparīkṣā', null], ['集量論', 'Pramāṇasamuccaya', null], ['因明正理門論', 'Nyāyamukha', null]] },
+  { id: 'buddhaghosa', g: 'th', n: '覺音論師', ne: 'Buddhaghosa', a: '佛音', ae: '', y: '五世紀', s: '上座部', se: 'Theravāda',
+    b: '生於印度，渡海到斯里蘭卡大寺，把僧伽羅文的註釋整理成巴利文。所造《清淨道論》依戒、定、慧三學總攝上座部的修行。',
+    be: 'Born in India, he went to the Mahāvihāra in Sri Lanka and rendered the Sinhala commentaries into Pāli. His Visuddhimagga sets out the whole Theravāda path through morality, concentration and wisdom.',
+    w: [['清淨道論', 'Visuddhimagga', 'vsm']] },
+  { id: 'anuruddha', g: 'th', n: '阿耨樓陀論師', ne: 'Ācariya Anuruddha', a: '', ae: '', y: '約十至十二世紀', s: '上座部阿毗達摩', se: 'Theravāda Abhidhamma',
+    b: '斯里蘭卡論師。所造《攝阿毗達摩義論》用極短的篇幅綜述上座部阿毗達摩，至今是南傳學阿毗達摩的入門書。菩提比丘《阿毗達摩概要精解》就是這部論的英譯與解說。',
+    be: 'A Sri Lankan master. His Abhidhammattha Saṅgaha sums up Theravāda Abhidhamma in a few pages and is still the standard primer; Bhikkhu Bodhi’s Comprehensive Manual translates and explains it.',
+    w: [['攝阿毗達摩義論（阿毗達摩概要精解）', 'Abhidhammattha Saṅgaha', 'pali']] },
+  { id: 'kumarajiva', g: 'sl', n: '鳩摩羅什', ne: 'Kumārajīva', a: '童壽、羅什三藏', ae: '', y: '344–413', s: '三論宗・譯經三藏', se: 'Sanlun; translator',
+    b: '龜茲人。後秦時到長安主持譯場，譯出三十五部近三百卷，譯文流暢易讀。《金剛經》《法華經》《阿彌陀經》至今多用他的譯本，龍樹的《中論》《大智度論》也由他傳入中國。',
+    be: 'From Kucha. In Chang’an he led a translation bureau that produced some three hundred fascicles in a clear, readable style. The Diamond, Lotus and Amitābha sūtras are still read in his versions, and he brought Nāgārjuna’s treatises to China.',
+    w: [['阿彌陀經', 'Amitābha Sūtra', 'jt.1', '譯'], ['梵網經', 'Brahmā Net Sūtra', 'jl.5', '譯'], ['中論', 'Middle Treatise', 'zl', '譯'], ['大智度論', 'Great Treatise on the Perfection of Wisdom', 'zd.1', '譯'], ['妙法蓮華經', 'Lotus Sūtra', null, '譯'], ['金剛般若波羅蜜經', 'Diamond Sūtra', null, '譯']] },
+  { id: 'jizang', g: 'sl', n: '吉藏大師', ne: 'Jizang', a: '嘉祥大師', ae: 'Master Jiaxiang', y: '549–623', s: '三論宗', se: 'Sanlun',
+    b: '三論宗的集大成者，住會稽嘉祥寺講經，所以稱嘉祥大師。為三論與多部大乘經作疏。',
+    be: 'The great systematizer of the Sanlun school, named after Jiaxiang Temple where he lectured. He wrote commentaries on the three treatises and many Mahāyāna sūtras.',
+    w: [['三論玄義', 'Profound Meaning of the Three Treatises', null], ['中觀論疏', 'Commentary on the Middle Treatise', null]] },
+  { id: 'xuanzang', g: 'fx', n: '玄奘大師', ne: 'Xuanzang', a: '三藏法師、唐三藏', ae: 'Tripiṭaka Master of Tang', y: '602–664', s: '法相唯識宗', se: 'Faxiang (Yogācāra)',
+    b: '西行求法十七年，在那爛陀寺從戒賢論師學《瑜伽師地論》。回國後譯出七十五部一千三百多卷。《成唯識論》是他糅合十大論師對《唯識三十頌》的註釋譯成。',
+    be: 'He spent seventeen years travelling to India and studied the Yogācārabhūmi under Śīlabhadra at Nālandā. Back in China he translated seventy-five works in over 1,300 fascicles. The Cheng weishi lun blends ten Indian commentaries on the Thirty Verses.',
+    w: [['成唯識論：二執與第八識', 'Cheng weishi lun I', 'cwx.1', '譯'], ['成唯識論：末那・生死・因果', 'Cheng weishi lun II', 'cwx.2', '譯'], ['成唯識論：位次・轉依・佛果', 'Cheng weishi lun III', 'cwx.3', '譯'], ['成唯識論：五十一心所', 'Cheng weishi lun: mental factors', 'cwsl', '譯'], ['瑜伽師地論', 'Yogācārabhūmi', 'yg.1', '譯'], ['大唐西域記', 'Records of the Western Regions', null]] },
+  { id: 'kuiji', g: 'fx', n: '窺基大師', ne: 'Kuiji', a: '慈恩大師、百本疏主', ae: 'Master Ci’en', y: '632–682', s: '法相唯識宗初祖', se: 'First patriarch of Faxiang',
+    b: '玄奘大師的弟子，參與《成唯識論》的翻譯並作《述記》。一生著疏近百部，所以稱「百本疏主」；住慈恩寺，也稱慈恩大師。',
+    be: 'Xuanzang’s disciple, who helped translate the Cheng weishi lun and wrote its great commentary. He wrote nearly a hundred commentaries and lived at Ci’en Temple, hence his titles.',
+    w: [['大乘百法明門論解', 'Commentary on the Hundred Dharmas', 'bf', '疏'], ['成唯識論述記', 'Commentary on the Cheng weishi lun', null]] },
+  { id: 'huisi', g: 'tt', n: '慧思大師', ne: 'Huisi', a: '南嶽大師', ae: 'Master Nanyue', y: '515–577', s: '天台宗二祖', se: 'Second Tiantai patriarch',
+    b: '智者大師的老師。晚年住南嶽衡山，所以稱南嶽大師。重視禪觀，依《法華經》講安樂行，教弟子修法華三昧。',
+    be: 'Teacher of Zhiyi. He spent his last years on Mount Heng (Nanyue), stressing meditation; he taught the peaceful practices of the Lotus Sūtra and the Lotus samādhi.',
+    w: [['法華經安樂行義', 'Meaning of the Peaceful Practices', null], ['大乘止觀法門', 'Mahāyāna Calm and Insight', null, '傳']] },
+  { id: 'zhiyi', g: 'tt', n: '智者大師', ne: 'Zhiyi', a: '智顗、天台大師、東土小釋迦', ae: 'Master Tiantai', y: '538–597', s: '天台宗', se: 'Tiantai',
+    b: '在慧思大師座下證得法華三昧前方便。後來住天台山，以「五時八教」判一代佛法，以止觀總攝修行，人稱「東土小釋迦」。',
+    be: 'Under Huisi he attained the preliminary stage of the Lotus samādhi. On Mount Tiantai he classified the whole teaching into five periods and eight teachings and gathered all practice under calm and insight.',
+    w: [['小止觀（修習止觀坐禪法要）', 'Essentials of Calm and Insight', 'xzg'], ['淨土十疑論', 'Ten Doubts about the Pure Land', 'jt.7', '傳'], ['摩訶止觀', 'Great Calm and Insight', null], ['法華玄義', 'Profound Meaning of the Lotus', null]] },
+  { id: 'fazang', g: 'hy', n: '法藏大師', ne: 'Fazang', a: '賢首國師、香象大師', ae: 'National Master Xianshou', y: '643–712', s: '華嚴宗三祖', se: 'Third Huayan patriarch',
+    b: '華嚴宗教理的集大成者，參與八十卷《華嚴經》的翻譯。為武則天講十玄門時，指殿前金獅子作譬喻，就是《金師子章》。',
+    be: 'Systematizer of Huayan thought, who took part in translating the eighty-fascicle Avataṃsaka. Explaining the ten mysteries to Empress Wu, he pointed to a golden lion: the Essay on the Golden Lion.',
+    w: [['華嚴五教章', 'Five Teachings', null], ['華嚴經探玄記', 'Investigating the Profound', null], ['金師子章', 'Essay on the Golden Lion', null]] },
+  { id: 'chengguan', g: 'hy', n: '澄觀大師', ne: 'Chengguan', a: '清涼國師、華嚴疏主', ae: 'National Master Qingliang', y: '738–839', s: '華嚴宗四祖', se: 'Fourth Huayan patriarch',
+    b: '久住五台山（清涼山），為八十卷《華嚴經》作《疏》與《隨疏演義鈔》，後世讀八十華嚴多依他的疏鈔。歷九朝，為七帝之師。',
+    be: 'He lived long on Mount Wutai (Qingliang) and wrote the commentary and subcommentary on the eighty-fascicle Avataṃsaka that later readers follow. He taught seven emperors.',
+    w: [['華嚴經：三十九品', 'Avataṃsaka: the 39 chapters', 'hy.1', '疏'], ['華嚴經：信分', 'Avataṃsaka: faith', 'hy.2', '疏'], ['華嚴經：十信', 'Avataṃsaka: ten faiths', 'hy.3', '疏'], ['華嚴經：十住・十行', 'Avataṃsaka: abodes and practices', 'hy.4', '疏'], ['華嚴經：十迴向', 'Avataṃsaka: dedications', 'hy.5', '疏'], ['華嚴經疏鈔', 'Commentary and subcommentary', null]] },
+  { id: 'huiyuan', g: 'pl', n: '慧遠大師', ne: 'Huiyuan', a: '廬山慧遠', ae: 'Huiyuan of Lushan', y: '334–416', s: '淨土宗初祖', se: 'First Pure Land patriarch',
+    b: '住廬山東林寺三十多年，影不出山。與一百二十三人在阿彌陀佛像前發願往生，世稱「白蓮社」。',
+    be: 'He stayed over thirty years at Donglin Temple on Mount Lu without leaving. With 123 companions he vowed rebirth before an image of Amitābha: the White Lotus Society.',
+    w: [['沙門不敬王者論', 'Monks Do Not Bow to Kings', null], ['大乘大義章', 'Questions to Kumārajīva', null]] },
+  { id: 'tanluan', g: 'pl', n: '曇鸞大師', ne: 'Tanluan', a: '神鸞', ae: '', y: '476–542', s: '淨土宗', se: 'Pure Land',
+    b: '原研究四論與佛性，為求長生向陶弘景學仙經。回程遇菩提流支授以《觀無量壽經》，當場焚燒仙經，專修淨土。',
+    be: 'A scholar of the Madhyamaka treatises who went seeking Daoist longevity texts. Bodhiruci gave him the Contemplation Sūtra; he burned the Daoist texts and practiced Pure Land alone.',
+    w: [['往生論註', 'Commentary on the Treatise on Rebirth', 'jt.9', '疏']] },
+  { id: 'daochuo', g: 'pl', n: '道綽大師', ne: 'Daochuo', a: '西河禪師', ae: '', y: '562–645', s: '淨土宗', se: 'Pure Land',
+    b: '原專研《涅槃經》，在玄中寺讀曇鸞大師碑文而歸心淨土。每天念佛七萬聲，教人用小豆計數。',
+    be: 'A Nirvāṇa Sūtra scholar who turned to the Pure Land after reading Tanluan’s memorial stele. He recited the Buddha’s name seventy thousand times a day and taught people to count with beans.',
+    w: [['安樂集', 'Collection on Peace and Bliss', 'jt.10']] },
+  { id: 'shandao', g: 'pl', n: '善導大師', ne: 'Shandao', a: '終南大師、光明和尚', ae: '', y: '613–681', s: '淨土宗二祖', se: 'Second Pure Land patriarch',
+    b: '隨道綽大師學淨土，到長安弘化三十多年，親手抄寫《阿彌陀經》數萬卷。所作《觀經疏》被稱為「古今楷定」。',
+    be: 'He learned the Pure Land from Daochuo and taught in Chang’an for over thirty years, copying the Amitābha Sūtra tens of thousands of times. His commentary on the Contemplation Sūtra became the standard.',
+    w: [['觀經四帖疏', 'Commentary on the Contemplation Sūtra', 'jt.11', '疏'], ['往生禮讚', 'Hymns of Rebirth', null]] },
+  { id: 'yanshou', g: 'pl', n: '永明延壽大師', ne: 'Yongming Yanshou', a: '永明大師', ae: '', y: '904–975', s: '淨土宗六祖・法眼宗三祖', se: 'Sixth Pure Land and third Fayan patriarch',
+    b: '禪淨雙修的代表，作「四料簡」說明禪與淨土的關係。所編《宗鏡錄》一百卷會通各宗。',
+    be: 'The model of combining Chan and Pure Land, explained in his “four alternatives”. His hundred-fascicle Zongjing lu reconciles the schools.',
+    w: [['宗鏡錄', 'Records of the Source Mirror', null], ['萬善同歸集', 'Myriad Goods Return to One', null]] },
+  { id: 'lianchi', g: 'pl', n: '蓮池大師', ne: 'Lianchi Zhuhong', a: '袾宏、雲棲大師', ae: 'Master Yunqi', y: '1535–1615', s: '淨土宗八祖', se: 'Eighth Pure Land patriarch',
+    b: '明末四大師之一，住杭州雲棲寺，提倡持名念佛與戒殺放生。',
+    be: 'One of the four great masters of the late Ming, at Yunqi Temple in Hangzhou. He taught recitation of the Buddha’s name, not killing and releasing life.',
+    w: [['阿彌陀經疏鈔', 'Commentary on the Amitābha Sūtra', null], ['竹窗隨筆', 'Jottings by the Bamboo Window', null]] },
+  { id: 'ouyi', g: 'pl', n: '蕅益大師', ne: 'Ouyi Zhixu', a: '智旭、八不道人', ae: '', y: '1599–1655', s: '淨土宗九祖', se: 'Ninth Pure Land patriarch',
+    b: '明末四大師之一，通台、賢、性、相各宗，最後歸心淨土。所作《阿彌陀經要解》九天寫成，印光大師讚為古今第一。',
+    be: 'One of the four great masters of the late Ming, versed in every school, who settled in the Pure Land. He wrote the Essentials of the Amitābha Sūtra in nine days; Yinguang called it the finest ever written.',
+    w: [['阿彌陀經要解', 'Essentials of the Amitābha Sūtra', 'jt.6', '疏'], ['靈峰宗論', 'Collected Works of Lingfeng', null]] },
+  { id: 'bodhidharma', g: 'ch', n: '菩提達摩', ne: 'Bodhidharma', a: '達磨祖師', ae: '', y: '？–536（傳）', s: '禪宗初祖', se: 'First Chan patriarch',
+    b: '南印度人，梁時渡海來華。相傳在少林寺面壁九年，傳法給慧可，是中國禪宗的初祖。',
+    be: 'From South India, he reached China by sea in the Liang dynasty. Tradition says he sat facing a wall at Shaolin for nine years and passed the Dharma to Huike.',
+    w: [['二入四行論', 'Two Entrances and Four Practices', null, '傳']] },
+  { id: 'huineng', g: 'ch', n: '六祖慧能', ne: 'Huineng', a: '曹溪大師', ae: 'Master Caoxi', y: '638–713', s: '禪宗六祖', se: 'Sixth Chan patriarch',
+    b: '嶺南人，賣柴時聽人誦《金剛經》而開悟，到黃梅求法，得五祖弘忍傳衣缽。弟子記錄他的開示成《六祖壇經》。',
+    be: 'From the far south, he awakened on hearing the Diamond Sūtra while selling firewood, went to Huangmei and received the robe from the Fifth Patriarch Hongren. His talks were recorded as the Platform Sūtra.',
+    w: [['六祖法寶壇經', 'Platform Sūtra', null]] },
+  { id: 'daoxuan', g: 'vn', n: '道宣律師', ne: 'Daoxuan', a: '南山律師', ae: 'Vinaya Master Nanshan', y: '596–667', s: '南山律宗初祖', se: 'First patriarch of the Nanshan Vinaya school',
+    b: '住終南山弘揚《四分律》，開創南山律宗，漢傳出家戒律至今依他的註疏。也參與玄奘大師的譯場。',
+    be: 'On Mount Zhongnan he taught the Four-Part Vinaya and founded the Nanshan school, whose commentaries Chinese monastics still follow. He also served in Xuanzang’s translation bureau.',
+    w: [['四分律刪繁補闕行事鈔', 'Commentary on Vinaya Practice', null], ['續高僧傳', 'Further Biographies of Eminent Monks', null]] },
+];
+const zuGroup = Object.fromEntries(ZU_GROUPS.map(g => [g[0], g]));
+const zuById = Object.fromEntries(ZUSHI.map(z => [z.id, z]));
+// 一位祖師的狀態：books 是 app 裡有的書；got 是每片拿到沒（獎章 ≥ 1）；lv 是合成後的等級（各書最低獎章）
+function zuState(z, badges) {
+  const books = z.w.filter(w => w[2] && bookById[w[2]]).map(w => w[2]);
+  const lvOf = b => ((badges || {})[b] || { l: 0 }).l || 0;
+  const got = books.map(b => lvOf(b) >= 1);
+  const done = books.length > 0 && got.every(Boolean);
+  return { books, got, have: got.filter(Boolean).length, done, lv: done ? Math.min(...books.map(lvOf)) : 0, soon: !books.length };
+}
+const zuStars = n => n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : 1; // 難度：碎片越多越難
+const zuMerged = badges => ZUSHI.filter(z => zuState(z, badges).done);
+// 合成通知：S.zu 記已合成的 { id: 等級 }；第一次打開時默默補記
+function checkZushi() {
+  const had = S.zu || null, now = {}, got = [];
+  ZUSHI.forEach(z => { const s = zuState(z, S.badges); if (s.done) { now[z.id] = s.lv; if (had && !(had[z.id] >= s.lv)) got.push(z.id); } });
+  S.zu = now;
+  return got;
+}
+if (!S.zu) { checkZushi(); save(); }
+
+/* 卡面：直書名號＋宗派印；收集中時依碎片數切成直條，拿到的上色、沒拿到的灰 */
+let zuSeq = 0;
+function zuCard(z, s, w = 104) {
+  const G = zuGroup[z.g], id = 'zu' + (++zuSeq), n = Math.max(1, s.books.length), W = 60, H = 84;
+  const L = s.done ? BADGE_LV[s.lv] : null, rim = L ? L[3] : '#b9b2a6';
+  const strips = s.done || s.soon ? '' : s.got.map((g, i) => {
+    const x = 3 + (W - 6) * i / n, ww = (W - 6) / n;
+    return g ? '' : `<rect x="${x.toFixed(2)}" y="3" width="${ww.toFixed(2)}" height="${H - 6}" fill="#8d877c" opacity=".78"/>`;
+  }).join('') + Array.from({ length: n - 1 }, (_, i) => { const x = 3 + (W - 6) * (i + 1) / n; return `<path d="M${x.toFixed(2)} 3v${H - 6}" stroke="#fff" stroke-width=".9" stroke-dasharray="2.4 1.8" opacity=".9"/>`; }).join('');
+  const name = Array.from(z.n.replace(/(菩薩|大師|論師|律師|祖師)$/, '') || z.n).slice(0, 5);
+  const fs = name.length > 4 ? 9.4 : name.length > 3 ? 11 : 13, gap = fs * 1.12, y0 = 40 - (name.length - 1) * gap / 2 - 4;
+  const ink = s.soon ? '#9c958a' : G[4];
+  return `<svg class="zucard${s.soon ? ' soon' : ''}" width="${w}" height="${(w * H / W).toFixed(0)}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <defs><clipPath id="${id}"><rect x="3" y="3" width="${W - 6}" height="${H - 6}" rx="4"/></clipPath>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="6" fill="${s.soon ? '#ece8e1' : G[3]}" stroke="${rim}" stroke-width="${L ? 2.4 : 1}" ${L || s.soon ? '' : 'stroke-dasharray="3 2"'}/>
+    <g clip-path="url(#${id})">
+      <rect x="3" y="3" width="${W - 6}" height="${H - 6}" fill="url(#${id}g)"/>
+      <path d="M10 13h40M10 71h40" stroke="${ink}" stroke-width=".6" opacity=".45"/>
+      ${name.map((c, i) => `<text x="30" y="${(y0 + i * gap).toFixed(1)}" text-anchor="middle" dominant-baseline="central" style="font-family:var(--serif)" font-size="${fs}" font-weight="700" fill="${ink}">${esc(c)}</text>`).join('')}
+      <g transform="translate(46 71)"><rect x="-6" y="-6" width="12" height="12" rx="1.6" fill="${s.soon ? '#b9b2a6' : '#b8322a'}" opacity="${s.soon ? .6 : .92}"/><text y=".4" text-anchor="middle" dominant-baseline="central" style="font-family:var(--serif)" font-size="8" font-weight="700" fill="#fff8ee">${G[5]}</text></g>
+      ${strips}
+    </g>
+    ${L ? `<g transform="translate(13 74)">${[0, 1, 2].slice(0, s.lv).map(i => `<circle cx="${i * 4.4}" cy="0" r="1.6" fill="${L[3]}"/>`).join('')}</g>` : ''}
+  </svg>`;
+}
+const zuStarHtml = n => `<span class="zustar" aria-label="${T(`難度 ${n}`, `Difficulty ${n}`)}">${'★'.repeat(n)}<i>${'★'.repeat(4 - n)}</i></span>`;
+function zuTile(z, badges, btn = true) {
+  const s = zuState(z, badges);
+  const tag = s.soon ? T('未推出', 'Coming soon') : s.done ? lvName(s.lv) : T(`${s.have} / ${s.books.length} 片`, `${s.have} / ${s.books.length} pieces`);
+  const inner = `${zuCard(z, s)}<b>${esc(T(z.n, z.ne))}</b><small class="${s.done ? 'ok' : ''}">${tag}</small>${s.soon ? '' : zuStarHtml(zuStars(s.books.length))}`;
+  return btn ? `<button class="zutile${s.soon ? ' soon' : ''}" data-zu="${z.id}">${inner}</button>` : `<figure class="zutile">${inner}</figure>`;
+}
+
+// 祖師冊頁
+function zushiPage() {
+  const all = ZUSHI.map(z => [z, zuState(z, S.badges)]), live = all.filter(([, s]) => !s.soon);
+  const done = live.filter(([, s]) => s.done).length, pieces = live.reduce((a, [, s]) => a + s.have, 0), total = live.reduce((a, [, s]) => a + s.books.length, 0);
+  app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button>
+  <p class="eyebrow">${T('收集冊', 'Collection')}</p><h1>${T('祖師冊', 'Masters of the lineages')}</h1>
+  <p class="lead">${T('讀完祖師的一部著作（那本書每張都答對過）得一片碎片，集滿就合成這位祖師。著作越多的祖師越難集滿；書都熟了，卡框會從銅升到銀、金。', 'Finish one of a master’s works (every card in that book answered right once) to earn a piece; collect them all to complete the master. Masters with more works take longer. As the books ripen, the frame goes from bronze to silver to gold.')}</p>
+  <dl class="zusum"><div><dd>${done}</dd><dt>${T(`已合成／${live.length}`, `complete / ${live.length}`)}</dt></div><div><dd>${pieces}</dd><dt>${T(`碎片／${total}`, `pieces / ${total}`)}</dt></div><div><dd>${all.length - live.length}</dd><dt>${T('未推出', 'coming soon')}</dt></div></dl>
+  ${ZU_GROUPS.map(G => { const zs = ZUSHI.filter(z => z.g === G[0]); return zs.length ? `<section class="zugrp"><h2>${T(G[1], G[2])}</h2><div class="zugrid">${zs.map(z => zuTile(z, S.badges)).join('')}</div></section>` : ''; }).join('')}
+  <p class="note">${T('簡介依各家僧傳與宗派通說；年代多為約數。標「傳」的著作是傳為他所作。', 'Biographies follow the traditional accounts; dates are often approximate. Works marked “attrib.” are traditionally attributed.')}</p>`;
+  bindMeRows();
+  app.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => zuOpen(b.dataset.zu, S.badges, true));
+}
+const ZU_ROLE = { '': ['', ''], '譯': ['譯', 'tr.'], '說': ['說', 'taught'], '疏': ['疏', 'comm.'], '傳': ['傳', 'attrib.'] };
+// 詳細：mine＝自己的（可以點書去學）；別人的只看
+function zuOpen(id, badges, mine) {
+  const z = zuById[id], s = zuState(z, badges), G = zuGroup[z.g];
+  const works = z.w.map(([t, te, b, r = '']) => {
+    const inApp = b && bookById[b], lv = inApp ? (((badges || {})[b] || {}).l || 0) : 0;
+    const role = r ? `<i class="zurole">${T(ZU_ROLE[r][0], ZU_ROLE[r][1])}</i>` : '';
+    const st = !inApp ? `<em class="zusoon">${T('未推出', 'Coming soon')}</em>` : lv ? `<em class="zugot" style="--m:${BADGE_LV[lv][3]}">✓ ${lvName(lv)}</em>` : `<em class="zuneed">${T('還沒讀完', 'Not finished')}</em>`;
+    return `<li${inApp && mine ? ` data-bk="${b}"` : ''}>${role}<span>${esc(T(t, te))}</span>${st}</li>`;
+  }).join('');
+  const dlg = document.createElement('dialog'); dlg.className = 'zudlg';
+  dlg.innerHTML = `<button class="lbx zux" aria-label="${T('關閉', 'Close')}">×</button>
+    <div class="zuhd">${zuCard(z, s, 120)}<div><h2>${esc(T(z.n, z.ne))}</h2>
+      ${z.a ? `<p class="zua">${T('又稱', 'Also')}：${esc(T(z.a, z.ae || z.a))}</p>` : ''}
+      <p class="zus"><span style="--c:${G[4]}">${esc(T(z.s, z.se))}</span>${z.y ? `<small>${esc(z.y)}</small>` : ''}</p>
+      <p class="zust">${s.soon ? T('著作還沒做進 app，敬請期待。', 'None of the works are in the app yet.') : s.done ? T(`已合成・${lvName(s.lv)}`, `Complete · ${lvName(s.lv)}`) : T(`碎片 ${s.have} / ${s.books.length}`, `Pieces ${s.have} / ${s.books.length}`)}${s.soon ? '' : ' ' + zuStarHtml(zuStars(s.books.length))}</p></div></div>
+    <p class="zub">${esc(T(z.b, z.be))}</p>
+    <h3>${T('著作', 'Works')}</h3><ul class="zuw">${works}</ul>`;
+  document.body.append(dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.querySelector('.lbx').onclick = close;
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.querySelectorAll('[data-bk]').forEach(li => { li.tabIndex = 0; li.onclick = () => { close(); go('books'); }; });
+  dlg.showModal();
+}
+// 個人檔案上的小卡、排行榜個人頁上的合成列
+function zuMini(badges, max = 5) {
+  const m = zuMerged(badges);
+  return m.length ? m.slice(0, max).map(z => zuCard(z, zuState(z, badges), 26)).join('') : '';
+}
+function zuShelf(badges, mine) {
+  const m = zuMerged(badges);
+  return `<section class="zushelf"><h3>${T('祖師冊', 'Masters')}<small>${T(`已合成 ${m.length} 位`, `${m.length} complete`)}</small></h3>
+    ${m.length ? `<div class="zurow">${m.map(z => `<button class="zuchip" data-zu2="${z.id}">${zuCard(z, zuState(z, badges), 44)}<span>${esc(T(z.n, z.ne))}</span></button>`).join('')}</div>` : `<p class="note">${T('還沒有合成的祖師。', 'No masters completed yet.')}</p>`}</section>`;
+}
+function bindZuShelf(root, badges, mine) { root.querySelectorAll('[data-zu2]').forEach(b => b.onclick = () => zuOpen(b.dataset.zu2, badges, mine)); }
 
 /* ---------- 新手導覽：在首頁逐一框出每個按鈕，說明用處 ----------
    做完推薦問卷後自動開始；還沒看過的舊使用者，下次回到首頁也會看到一次（S.toured）。
@@ -2187,11 +2444,12 @@ function detail(c, verdict) {
 function finish() {
   const acc = sess.total ? Math.round(sess.right / sess.total * 100) : 0;
   const mastered = DATA.cards.filter(c => st(c.id).b >= MASTER).length;
-  const got = checkBadges(); if (got.length) save();
+  const got = checkBadges(), zgot = checkZushi(); if (got.length || zgot.length) save();
   view = 'done'; syncTabs();
   app.innerHTML = `<section class="done"><div class="seal">勤</div><h1>${T('這一回合圓滿', 'Round complete')}</h1>
     <p class="lead">${T('「勇表勝進」——《成唯識論》解釋精進的「勇」字。今天往前走了一步。', '"Courage means pressing forward" — the Demonstration of Consciousness Only on vigor. You took a step forward today.')}</p></section>
     ${got.length ? `<section class="newbadge" aria-label="${T('得到新徽章', 'New badges')}"><p class="k">${T('得到新徽章', 'New badge' + (got.length > 1 ? 's' : ''))}</p><div class="bwall">${got.map(k => badgeTile(k, S.badges[k].l, 76)).join('')}</div></section>` : ''}
+    ${zgot.length ? `<section class="newbadge" aria-label="${T('合成祖師', 'Master completed')}"><p class="k">${T('合成祖師', 'Master completed')}</p><div class="zugrid">${zgot.map(id => zuTile(zuById[id], S.badges, false)).join('')}</div></section>` : ''}
     <div class="stats3"><div class="stat"><b>${sess.total}</b><small>${T('題', 'questions')}</small></div><div class="stat"><b>${acc}%</b><small>${T('一次答對', 'right first time')}</small></div><div class="stat"><b>${streak()}</b><small>${T('連續天數', 'day streak')}</small></div></div>
     ${sess.wrong.size ? `<p class="h2">${T('這回合答錯的', 'Missed this round')}</p>${[...sess.wrong].map(id => { const c = byId[id]; return `<div class="weak"><b>${esc(label(c))}</b><span>${esc(gloss(c))}</span></div>`; }).join('')}` : ''}
     <p class="note">${T(`目前已熟 ${mastered} / ${DATA.cards.length} 個名相。`, `Mastered so far: ${mastered} / ${DATA.cards.length} terms.`)}</p>
@@ -2573,8 +2831,8 @@ function render() {
   VIEWS[view]();
 }
 // 分頁登記表：公開版會由 build 插入排行榜（lb.js），在這裡加上 board 分頁
-const VIEWS = { home, books, me, badges: badgesPage, settings, dict, stats, wrong, level };
-const SUBVIEWS = ['books', 'me', 'badges', 'settings', 'dict', 'stats', 'wrong', 'level'];
+const VIEWS = { home, books, me, badges: badgesPage, zushi: zushiPage, settings, dict, stats, wrong, level };
+const SUBVIEWS = ['books', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats', 'wrong', 'level'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
@@ -3814,11 +4072,13 @@ function lbProfile(r, rank) {
     <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
     <p class="lbnext">${next ? T(`再 ${next.min - r.s} 分到「${lbName(next)}」`, `${next.min - r.s} points to “${lbName(next)}”`) : T('已走完五十七位', 'All fifty-seven stages')}</p>
     <button class="lbranks" id="lbrk2">${T('看升級表 ›', 'All ranks ›')}</button>
+    ${zuShelf(r.me ? (S.badges || {}) : parseBadges(r.g), r.me)}
     <div class="lbwall">${badgeWall(r.me ? (S.badges || {}) : parseBadges(r.g), r.me)}</div>
     ${r.g || r.me ? '' : `<p class="lbsoon">${T('他還沒上傳徽章：用新版上傳一次成績就會出現。', 'No badges uploaded yet: they appear after the next score upload.')}</p>`}`;
   document.body.append(dlg);
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.querySelector('.lbx').onclick = close;
+  bindZuShelf(dlg, r.me ? (S.badges || {}) : parseBadges(r.g), r.me);
   dlg.querySelector('#lbrk2').onclick = () => { close(); go('ranks'); };
   dlg.querySelector('#lbjoy2')?.addEventListener('click', () => { close(); lbJoyPick(r); });
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
