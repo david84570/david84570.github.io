@@ -520,6 +520,15 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hdock{display:flex;justify-content:space-around;margin-top:12px}
 .hdock button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:rgba(255,255,255,.82);font-size:11px;min-width:56px;min-height:44px;padding:4px}
 .hdock button:active{color:#fff}
+/* 白字在中等亮度的場景（極樂、藥師、綠度母）也看得清楚：加一層淡陰影 */
+.hero:not(.lite) .hdock button,.hero:not(.lite) .glass span{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+/* 12-06 底部是亮色的場景（白雲、淨土地面）：學習／複習按鈕、底部選單改成深色字，免得白字看不見 */
+.hero.lite .glass{background:rgba(255,252,246,.62);border-color:rgba(70,45,30,.2);color:#2b1d38;box-shadow:0 6px 18px rgba(60,35,20,.16)}
+.hero.lite .glass:hover{background:rgba(255,252,246,.78)}
+.hero.lite .glass b{color:#a35a12}.hero.lite .glass[disabled]{opacity:.6}.hero.lite .glass[disabled] b{color:rgba(43,29,56,.55)}
+.hero.lite .hdock button{color:rgba(43,29,56,.85)}.hero.lite .hdock button:active{color:#1a1024}
+.hero.lite .hbk{background:rgba(255,252,246,.7);color:#2b1d38}
+.hero.lite .glass:focus-visible,.hero.lite .hdock button:focus-visible{outline-color:#8a4a10}
 /* 我的書：線裝書封面（題簽在左上、右側裝訂線） */
 .covers{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 28px) / 3.3);gap:14px;margin:4px 0 6px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}
 .covers>.cover{scroll-snap-align:start}
@@ -1019,7 +1028,7 @@ function home() {
   const p = plan(); const sk = streak();
   const goalHit = !p.fresh.length && p.more > 0; // 今天的目標達成，但還有新卡可學：鼓勵，不鎖按鈕
   const dock = [['hall', T('萬佛殿', 'Hall')], ['books', T('我的書', 'My books')], ['dict', T('詞典', 'Dictionary')], ['stats', T('進度', 'Progress')]].concat(PROFILE.board ? [['board', T('排行', 'Board')]] : []);
-  app.innerHTML = `<section class="hero" aria-label="${T('首頁', 'Home')}">${sceneSvg()}<div class="hin">
+  app.innerHTML = `<section class="hero${sceneLite() ? ' lite' : ''}" aria-label="${T('首頁', 'Home')}">${sceneSvg()}<div class="hin">
     <header class="htop">
       <button class="hme" id="gome" aria-label="${T('個人檔案', 'Profile')}">${avatarHtml(40)}</button>
       <span class="hstreak">${sk ? T(`連續 ${sk} 天`, `${sk}-day streak`) : T('今天是第一天', 'Day one')}</span>
@@ -1293,6 +1302,23 @@ function msWall(map, own) {
 }
 
 /* 善哉提示 */
+// Q 版佛陀比讚（12-06 David：取代原本的「善哉」印章）：大頭、肉髻、螺髮、瞇眼微笑、白毫，一手比讚；背後圓光
+function szBuddha() {
+  const curls = [];
+  for (const [y, n, w] of [[-58, 5, 34], [-50, 7, 46], [-42, 8, 54]]) for (let i = 0; i < n; i++) curls.push(`<circle cx="${(-w / 2 + (w / (n - 1)) * i).toFixed(1)}" cy="${y}" r="3.6"/>`);
+  return `<svg viewBox="-60 -96 120 116" width="118" height="114">
+    <circle class="szhalo" cx="0" cy="-34" r="46" fill="#ffd978" opacity=".28"/><circle cx="0" cy="-34" r="38" fill="none" stroke="#ffe7a8" stroke-width="1.4" opacity=".7"/>
+    <path d="M-34 20Q-36-6-18-12H18Q36-6 34 20Z" fill="#d9772f"/><path d="M-18-12Q-4 0 10 20" stroke="#b85a1e" stroke-width="2" fill="none"/><path d="M-8-12Q0-6 8-12" stroke="#f3c27a" stroke-width="2" fill="none"/>
+    <g class="szthumb"><path d="M24 2Q34-2 34-12" stroke="#d9772f" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <rect x="27" y="-22" width="14" height="12" rx="4" fill="#f6d2a6" stroke="#c98d5a" stroke-width=".9"/><rect x="29" y="-33" width="6" height="14" rx="3" fill="#f6d2a6" stroke="#c98d5a" stroke-width=".9"/></g>
+    <ellipse cx="-30" cy="-30" rx="5" ry="9" fill="#f6d2a6"/><ellipse cx="30" cy="-30" rx="5" ry="9" fill="#f6d2a6"/>
+    <circle cx="0" cy="-34" r="27" fill="#f6d2a6"/>
+    <g fill="#3a4a8a">${curls.join('')}</g><ellipse cx="0" cy="-66" rx="10" ry="8" fill="#3a4a8a"/>
+    <circle cx="0" cy="-42" r="2" fill="#fff" stroke="#e0b070" stroke-width=".6"/>
+    <path d="M-14-32Q-9-37-4-32M4-32Q9-37 14-32" stroke="#5a3a22" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <ellipse cx="-15" cy="-24" rx="4.5" ry="2.6" fill="#f3a08a" opacity=".55"/><ellipse cx="15" cy="-24" rx="4.5" ry="2.6" fill="#f3a08a" opacity=".55"/>
+    <path d="M-6-22Q0-17 6-22" stroke="#a8503a" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>`;
+}
 let szQueue = [];
 const szPick = k => { const a = SAIZAI.q[k] || SAIZAI.q.any; return a[(today() + szQueue.length) % a.length]; };
 function szShow(ev) {
@@ -1300,7 +1326,7 @@ function szShow(ev) {
   if (sess || document.querySelector('dialog.szd')) { szQueue = szQueue.concat(ev); return; }   // 答題中、或已經開著：先記著
   const kind = (ev.find(e => e.k !== 'any') || ev[0]).k, [z, e, sz, se] = szPick(kind);
   const dlg = document.createElement('dialog'); dlg.className = 'szd';
-  dlg.innerHTML = `<div class="szseal" aria-hidden="true">${isEn() ? 'Sādhu' : '善哉'}</div><h2>${T('善哉！', 'Sādhu!')}</h2>
+  dlg.innerHTML = `<div class="szbud" aria-hidden="true">${szBuddha()}</div><h2>${T('善哉！', 'Sādhu!')}</h2>
     <ul>${ev.map(x => `<li>${x.html || esc(x.t)}</li>`).join('')}</ul>
     <blockquote lang="zh-Hant">${esc(z)}</blockquote>${isEn() ? `<p class="szen">${esc(e)}</p>` : ''}<cite>${esc(T(sz, se))}</cite>
     <button class="big" autofocus>${T('隨喜', 'Rejoice')}</button>`;
@@ -1392,7 +1418,7 @@ const fmtAgo = t => { if (!t) return ''; const m = Math.max(0, Math.floor(Date.n
   .mssrc{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted)}
   dialog.szd{border:0;border-radius:20px;padding:26px 22px 20px;max-width:min(380px,92vw);background:var(--surface,#fffaf0);color:var(--ink);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
   dialog.szd::backdrop{background:rgba(20,14,6,.55)}
-  .szseal{width:64px;height:64px;margin:0 auto 8px;border-radius:12px;display:grid;place-items:center;background:#b8372a;color:#fff6e6;font:700 19px/1 var(--serif);letter-spacing:.06em;box-shadow:inset 0 0 0 3px #b8372a,inset 0 0 0 4.5px #f6dcc0;transform:rotate(-4deg);animation:szin .6s cubic-bezier(.2,1.6,.4,1) both}
+  .szbud{display:flex;justify-content:center;margin:-6px auto 2px;animation:szin .6s cubic-bezier(.2,1.6,.4,1) both}.szbud .szthumb{transform-box:fill-box;transform-origin:30% 100%;animation:szok .5s .55s ease-out 2 alternate}.szbud .szhalo{transform-box:fill-box;transform-origin:center;animation:szglow 2.4s ease-in-out infinite alternate}@keyframes szok{to{transform:rotate(-14deg) translateY(-2px)}}@keyframes szglow{to{transform:scale(1.08);opacity:.42}}
   @keyframes szin{from{transform:scale(.3) rotate(-30deg);opacity:0}}
   dialog.szd h2{margin:4px 0 10px;font:700 24px/1.2 var(--serif)}
   dialog.szd ul{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.5}
@@ -1401,7 +1427,7 @@ const fmtAgo = t => { if (!t) return ''; const m = Math.max(0, Math.floor(Date.n
   dialog.szd .szen{margin:0 0 6px;font-size:13px;line-height:1.6;text-align:left;color:var(--muted)}
   dialog.szd cite{display:block;font-size:12px;color:var(--muted);text-align:right;font-style:normal;margin-bottom:16px}
   dialog.szd .big{width:100%}
-  @media (prefers-reduced-motion:reduce){.szseal{animation:none}}`;
+  @media (prefers-reduced-motion:reduce){.szbud,.szbud *{animation:none}}`;
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
 })();
 
@@ -1784,6 +1810,7 @@ function startTour() {
 // 回到首頁時，還沒看過導覽就自動開始（新使用者做完問卷後、舊使用者更新後各一次）
 function maybeTour() { if (!S.toured && view === 'home' && S.onboarded) setTimeout(startTour, 350); }
 
+const SCENE_STORY = {"desert": {"t": ["大漠西行", "The Desert Road"], "s": ["玄奘大師從小出家，立志「遠紹如來，近光遺法」。他遍訪長安、成都各地的名師，發現各家說法不一，經論也有隱有顯，不知道該依哪一家。於是發誓西行，到印度求取《十七地論》，也就是後來的《瑜伽師地論》。貞觀年間他獨自出關，走進八百里莫賀延磧，水囊打翻、迷了路，也不肯回頭一步。這是他尋找善知識的開始。", "Xuanzang left home as a boy, resolved to carry on the Tathāgata’s work and bring light to the Dharma he left behind. He studied with the great teachers of Chang’an and Chengdu, but found that they disagreed and the texts left much unclear. So he vowed to go west to India and bring back the Treatise on the Seventeen Stages, the work we now call the Yogācārabhūmi. He left the frontier alone and entered the eight-hundred-li Gobi; his waterskin spilled and he lost the way, yet he would not take one step back east. This is where his search for good teachers began."], "q": [["意欲遠紹如來，近光遺法。", "I wish to carry on the Tathāgata from afar, and bring light to the Dharma he left behind.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"], ["乃誓遊西方以問所惑，并取《十七地論》以釋眾疑，即今之《瑜伽師地論》也。", "So he vowed to travel west to ask about his doubts, and to bring back the Treatise on the Seventeen Stages to resolve everyone’s questions: the work now called the Yogācārabhūmi.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"], ["寧可就西而死，豈歸東而生！", "Better to die going west than to live by turning back east!", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"]]}, "lotus": {"t": ["月夜蓮池", "Lotus Pond by Moonlight"], "s": ["走出沙漠，經過一路的考驗，玄奘大師終於在一處池邊歇腳。月光下蓮花從泥水裡長出來，卻一點也不沾染。他想起《法華經》說菩薩「不染世間法，如蓮華在水」，心裡就嚮往著：要到佛陀當年宣說《法華經》的靈鷲山去看一看。", "Out of the desert and past many trials, Xuanzang at last rests beside a pond. Under the moon the lotuses rise from the mud yet are not stained by it. He remembers the Lotus Sūtra’s words, that bodhisattvas are untouched by the world like a lotus in water, and longs to see Vulture Peak, where the Buddha taught that sūtra."], "q": [["善學菩薩道，不染世間法，如蓮華在水", "They learned the bodhisattva way well and are untouched by worldly things, like a lotus in water.", "《妙法蓮華經》", "Lotus Sūtra (T262)"]]}, "vulture": {"t": ["靈鷲山晨光", "Dawn on Vulture Peak"], "s": ["靈鷲山在王舍城東北，山頂像一隻鷲鳥，又像一座高臺。佛陀在世五十年，多半住在這裡說法，《法華經》也是在這裡講的。玄奘大師來到山上參學、禮拜，在《大唐西域記》裡記下了這座山的樣子，連頻毘娑羅王為了上山聽法而修的石階都記得清清楚楚。", "Vulture Peak rises north-east of Rājagṛha; its summit looks like a vulture, or a high terrace. In his fifty years of teaching the Buddha lived here more than anywhere, and here he taught the Lotus Sūtra. Xuanzang climbed it to pay homage and learn, and in his Records of the Western Regions he described the mountain closely, down to the stone steps King Bimbisāra built so he could go up to hear the Dharma."], "q": [["如來御世垂五十年，多居此山，廣說妙法。", "For nearly fifty years of his life in the world, the Tathāgata lived mostly on this mountain and taught the wondrous Dharma widely.", "《大唐西域記》", "Great Tang Records on the Western Regions (T2087)"]]}, "bodhi": {"t": ["菩提樹下", "Beneath the Bodhi Tree"], "s": ["這裡是世尊成道的地方。世尊在菩提樹下觀察十二因緣：此有故彼有，此起故彼起；順著觀、逆著觀，就此成佛。玄奘大師來到樹下，禮拜慈氏菩薩所造的成道像，五體投地，悲歎自己業障深重：佛成道的時候，不知自己漂流在哪一道，到了像法時期才來到這裡。旁邊數千位僧眾看了，沒有不跟著落淚的。", "This is where the World-Honoured One attained awakening. Beneath the bodhi tree he contemplated the twelve links of dependent arising: when this exists, that exists; when this arises, that arises. Seeing them forward and back, he became a buddha. Xuanzang came to the tree, bowed before the image of the awakening made by Maitreya, and lay prostrate, grieving for his heavy karma: when the Buddha awoke, who knows in what realm he was drifting, and only now, in the age of semblance Dharma, had he arrived. Thousands of monks who saw him wept with him."], "q": [["此有故彼有，此起故彼起", "When this exists, that exists; when this arises, that arises.", "《雜阿含經》", "Saṃyuktāgama (T99)"], ["佛成道時，不知漂淪何趣。今於像季方乃至斯。", "When the Buddha attained the Way, who knows in what realm I was drifting. Only now, in the age of semblance, have I come here.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"]]}, "nalanda": {"t": ["那爛陀暮色", "Nālandā at Dusk"], "s": ["那爛陀寺是當時印度最大的佛教大學：院落四重樓閣，常住加上客僧有一萬人，大乘、小乘十八部都學，連吠陀、因明、聲明、醫方、算術也一併研究。玄奘大師到了這裡，拜見住持戒賢論師，說自己是「從支那國來，欲依師學《瑜伽論》」。戒賢論師是當時最精通《瑜伽師地論》的人，聽了哭起來，因為他早就夢到有一位中國僧人要來跟他學。", "Nālandā was the greatest Buddhist university in India: four-storeyed halls, ten thousand resident and visiting monks, studying the Mahāyāna and all eighteen schools, along with the Vedas, logic, grammar, medicine and mathematics. Xuanzang arrived and bowed to the abbot Śīlabhadra, saying he had come from China to study the Yogācārabhūmi with him. Śīlabhadra, the greatest master of that treatise in his day, wept when he heard it: he had dreamt long before that a Chinese monk would come to learn from him."], "q": [["僧徒主客常有萬人，並學大乘兼十八部", "Resident and visiting monks always numbered ten thousand, and they studied the Mahāyāna together with the eighteen schools.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"], ["從支那國來，欲依師學《瑜伽論》。", "I have come from China, wishing to study the Yogācārabhūmi under you.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"]]}, "tusita": {"t": ["兜率內院", "The Inner Court of Tuṣita"], "s": ["兜率內院是彌勒菩薩現在說法的地方。當年無著菩薩夜裡上兜率天，從彌勒菩薩那裡聽受《瑜伽師地論》，白天下來為大眾宣說。玄奘大師一生為這部論奔走、翻譯，臨終時發願往生兜率內院，在彌勒菩薩座下繼續修學，等彌勒下生時再隨佛來人間廣作佛事。", "Tuṣita’s inner court is where Maitreya teaches now. Long ago Asaṅga rose to Tuṣita by night to receive the Yogācārabhūmi from Maitreya, and came down by day to teach it. Xuanzang spent his life travelling for this treatise and translating it, and at his death he vowed to be reborn in Tuṣita’s inner court, to keep studying under Maitreya and to come down with him when he is born as the next Buddha."], "q": [["菩薩夜昇覩史多天，於慈氏菩薩所受《瑜伽論》", "By night the bodhisattva rose to Tuṣita heaven and received the Yogācārabhūmi from Maitreya.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"], ["願以所修福慧迴施有情，共諸有情同生覩史多天彌勒內眷屬中奉事慈尊", "May the merit and wisdom I have cultivated go to all beings, and may I be born with them among Maitreya’s inner circle in Tuṣita, to serve the Compassionate One.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"]]}, "yaoshi": {"t": ["琉璃光明世界", "The World of Lapis Light"], "s": ["東方淨琉璃世界是藥師琉璃光如來的淨土。玄奘大師回國後親自翻譯了《藥師琉璃光如來本願功德經》，就是今天寺院最常誦的那一本。經中藥師佛的第二大願，願自己成佛時身如琉璃、內外明徹，光明照破眾生的黑暗。這是玄奘大師心中要去參訪的佛國之一。", "The eastern World of Pure Lapis is the pure land of the Medicine Buddha. After returning home Xuanzang himself translated the Sūtra of the Medicine Buddha’s Original Vows, the version most often chanted in temples today. In his second great vow the Medicine Buddha wishes that on attaining buddhahood his body be like lapis, clear inside and out, its light breaking the darkness of beings. It is one of the buddha-lands Xuanzang longed to visit."], "q": [["願我來世得菩提時，身如琉璃，內外明徹", "May my body, when I attain awakening in a future life, be like lapis, clear inside and out.", "《藥師琉璃光如來本願功德經》（玄奘譯）", "Medicine Buddha Sūtra, Xuanzang’s translation (T450)"]]}, "guanyin": {"t": ["綠度母", "Green Tārā"], "s": ["綠度母（多羅菩薩）是從觀世音菩薩的慈悲化現的救度母，速疾救護一切怖畏。玄奘大師在印度參訪時，在一座大寺的精舍裡見到她的鑄像：中間是佛陀立像，左邊多羅菩薩，右邊觀自在菩薩，記在《大唐西域記》裡。可見當時印度對多羅菩薩的恭敬。", "Green Tārā is the saviour mother born of Avalokiteśvara’s compassion, quick to rescue all who are afraid. On his travels in India Xuanzang saw her image in a great monastery: a standing Buddha in the centre, Tārā on the left and Avalokiteśvara on the right, which he recorded in the Records of the Western Regions. It shows how deeply Tārā was revered in India then."], "q": [["中精舍佛立像高三丈，左多羅菩薩像，右觀自在菩薩像。", "In the central shrine stands a Buddha thirty feet tall, with Tārā on the left and Avalokiteśvara on the right.", "《大唐西域記》", "Great Tang Records on the Western Regions (T2087)"]]}, "sukhavati": {"t": ["西方極樂世界", "The Land of Bliss"], "s": ["西方極樂世界是阿彌陀佛的淨土。大家熟悉的《阿彌陀經》是鳩摩羅什大師譯的；玄奘大師也譯過同一部經，叫《稱讚淨土佛攝受經》，譯得更詳細，佛號譯作「無量壽及無量光」。他一路參學，也把淨土的經典帶回來、譯出來，讓後人都能發願往生。", "The Land of Bliss in the west is Amitābha’s pure land. The familiar Amitābha Sūtra was translated by Kumārajīva; Xuanzang translated the same sūtra again as the Sūtra in Praise of the Pure Land, in fuller detail, rendering the Buddha’s name as Immeasurable Life and Immeasurable Light. He brought back the Pure Land scriptures too and translated them, so that those who came after could vow to be reborn there."], "q": [["於是西方，去此世界過百千俱胝那庾多佛土，有佛世界名曰極樂。", "Far to the west, beyond hundreds of thousands of millions of buddha-lands, is a buddha-world called Bliss.", "《稱讚淨土佛攝受經》（玄奘譯）", "Sūtra in Praise of the Pure Land, Xuanzang’s translation (T367)"]]}, "sixpaths": {"t": ["觀音遍入六道", "Guanyin in the Six Paths"], "s": ["觀世音菩薩（玄奘大師譯作「觀自在菩薩」）尋聲救苦，遍入六道救度眾生。玄奘大師獨自走在八百里莫賀延磧，四顧無人，夜裡鬼火、白天風沙，靠的就是一心念觀音菩薩和《般若心經》。今天大家最常誦的《心經》，就是他翻譯的。", "Avalokiteśvara, whom Xuanzang rendered as “the Bodhisattva Who Sees Freely”, hears the cries of the suffering and enters all six paths to save them. Alone in the eight-hundred-li Gobi, with no one in sight, ghost-fires by night and sandstorms by day, Xuanzang relied on reciting Avalokiteśvara’s name and the Heart Sūtra. The Heart Sūtra most people chant today is his translation."], "q": [["是時顧影唯一，但念觀音菩薩及《般若心經》。", "With only his shadow for company, he simply recited the name of Avalokiteśvara and the Heart Sūtra.", "《大慈恩寺三藏法師傳》", "Biography of the Tripiṭaka Master (T2053)"], ["觀自在菩薩行深般若波羅蜜多時，照見五蘊皆空，度一切苦厄。", "When the Bodhisattva Who Sees Freely practised the deep perfection of wisdom, he saw that the five aggregates are all empty and passed beyond all suffering.", "《般若波羅蜜多心經》（玄奘譯）", "Heart Sūtra, Xuanzang’s translation (T251)"]]}, "dizang": {"t": ["地藏菩薩入地獄", "Kṣitigarbha in the Hells"], "s": ["地藏菩薩發願地獄不空、誓不成佛，在五濁惡世無佛的時代成熟眾生。玄奘大師翻譯了《大乘大集地藏十輪經》，經中佛陀讚歎地藏菩薩有無量、無數、不可思議的殊勝功德。這是玄奘大師心中最深的一位參訪對象：一位甘願留在最苦的地方的菩薩。", "Kṣitigarbha vowed not to become a buddha until the hells are empty, and ripens beings in an evil age when no buddha is in the world. Xuanzang translated the Sūtra of the Ten Wheels of Kṣitigarbha, in which the Buddha praises Kṣitigarbha’s countless, inconceivable virtues. He is the deepest of the teachers Xuanzang set out to meet: a bodhisattva who chooses to stay where suffering is worst."], "q": [["是地藏菩薩摩訶薩，有無量、無數、不可思議、殊勝功德之所莊嚴。", "This great bodhisattva Kṣitigarbha is adorned with immeasurable, countless and inconceivable excellent virtues.", "《大乘大集地藏十輪經》（玄奘譯）", "Sūtra of the Ten Wheels of Kṣitigarbha, Xuanzang’s translation (T411)"]]}};
 /* ---------- 首頁背景場景：大漠西行（預設）＋福報商店可換的四幅（全部自繪 SVG，只動 transform／opacity） ----------
    sceneSvg(key, sid, vb)：sid 讓同一頁畫好幾幅時 id 不重複（商店預覽）；vb 可只取中段當縮圖。 */
 let sceneStars = null;
@@ -2132,6 +2159,9 @@ const giftIcon = (kind, sz = 64) => {
   return `<svg width="${sz}" height="${sz}" viewBox="-32 -32 64 64" aria-hidden="true"><defs></defs>${aura}${body}</svg>`;
 };
 const sceneKey = () => (S.shop && S.shop.scene) || 'desert';
+// 底部亮的場景：首頁按鈕改深色字（12-06 David）。用 headless 截圖量按鈕後面的平均亮度定的，新場景要重量
+const SCENE_LITE = new Set(['tusita']); // 12-06 量測（0–255）：兜率 230；極樂 118、藥師 87、綠度母 86 屬中間，白字加陰影即可；其餘 6–27
+const sceneLite = () => SCENE_LITE.has(sceneKey());
 let giftN = {};
 function sceneGive(key) {
   const g = SCENE_GIFTS[key]; if (!g) return;
@@ -2507,6 +2537,38 @@ function talkPlace(hero, say, a) {
   say.style.setProperty('--tx', Math.max(14, Math.min(p.w - 14, cx - x)) + 'px');
   return true;
 }
+
+/* ---------- 背景故事：福報商店場景左上角「i」（12-06 David）。以玄奘大師為主角，一幅一段，附逐字核對的經論原文（scene_story.py） ---------- */
+function storyShow(key) {
+  const st = SCENE_STORY[key]; if (!st) return;
+  const en = isEn(), d = document.createElement('dialog'); d.className = 'ssd';
+  d.innerHTML = `<div class="ssban">${sceneSvg(key, '-st' + key, '0 330 400 420')}<h2>${esc(T(...st.t))}</h2><button class="ssx" aria-label="${T('關閉', 'Close')}">×</button></div>
+    <div class="ssbody"><p class="ssk">${T('玄奘西行・參學記', 'Xuanzang’s journey west')}</p><p class="sstxt">${esc(T(...st.s))}</p>
+    ${st.q.map(([z, e, sz, se]) => `<blockquote><p lang="zh-Hant">${esc(z)}</p>${en ? `<p class="ssen">${esc(e)}</p>` : ''}<cite>${esc(T(sz, se))}</cite></blockquote>`).join('')}</div>`;
+  // 互動場景的佛菩薩要點過才出現（.rt 上的 s1–s12）；頂圖直接顯示圓滿的樣子
+  d.querySelectorAll('.rt').forEach(g => { for (let k = 1; k <= 12; k++) g.classList.add('s' + k); });
+  document.body.append(d);
+  const close = () => { d.close(); d.remove(); };
+  d.querySelector('.ssx').onclick = close;
+  d.addEventListener('click', e => { if (e.target === d) close(); });
+  d.addEventListener('close', () => d.remove());
+  d.showModal(); d.querySelector('.ssbody').scrollTop = 0;
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+.spv .sinfo{position:absolute;top:6px;left:6px;z-index:2;width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,236,190,.75);background:rgba(10,8,30,.55);color:#ffe9b8;font:italic 600 14px/22px Georgia,'Times New Roman',serif;padding:0;cursor:pointer;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:transform .15s,background .15s}
+.spv .sinfo:hover{background:rgba(224,181,92,.85);color:#1b1430;transform:scale(1.08)}.spv .sinfo:focus-visible{outline:2px solid #ffe2a0;outline-offset:2px}
+.ssd{width:min(92vw,460px);max-height:86vh;padding:0;border:0;border-radius:20px;background:var(--surface,#1d1a24);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.ssd:not([open]){display:none}.ssd::backdrop{background:rgba(6,5,16,.62);backdrop-filter:blur(3px)}
+.ssban{position:relative;flex:none;height:190px;overflow:hidden;background:#0b0d26}.ssban .scene{position:absolute;inset:0;width:100%;height:100%}
+.ssban::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(10,8,24,.82) 100%)}
+.ssban h2{position:absolute;left:20px;bottom:12px;z-index:1;margin:0;color:#fff;font:600 26px/1.2 var(--serif);letter-spacing:.12em;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.ssx{position:absolute;top:10px;right:10px;z-index:2;width:32px;height:32px;border-radius:50%;border:0;background:rgba(10,8,30,.5);color:#fff;font-size:20px;line-height:32px;padding:0;cursor:pointer}
+.ssbody{overflow:auto;padding:16px 20px 22px}.ssk{margin:0 0 6px;font-size:12px;letter-spacing:.12em;color:#c9a35a}
+.sstxt{margin:0 0 14px;font:400 16px/1.85 var(--serif);text-wrap:pretty}
+.ssbody blockquote{margin:12px 0 0;padding:10px 14px;border-left:3px solid #e0b55c;border-radius:0 12px 12px 0;background:color-mix(in srgb,#e0b55c 10%,transparent)}
+.ssbody blockquote p{margin:0;font:500 15.5px/1.7 var(--serif)}.ssbody .ssen{margin-top:4px;font:italic 400 14px/1.55 var(--serif);opacity:.85}
+.ssbody cite{display:block;margin-top:4px;font-size:12px;font-style:normal;color:var(--muted)}
+</style>`);
 
 /* ---------- 觀音遍入六道（12-06 David 重做）：觀世音菩薩立於中央大蓮臺，四周六道眾生齊備
    地獄（火山、獄卒、罪人）・刀山・火湯・餓鬼（瘦骨、髒亂地面）・畜生（群獸）・修羅（右側交戰）・天道（上方雲台天眾聽法）。
@@ -2970,6 +3032,23 @@ function riteTusArt(id) {
     ${[-1, 1].map(f => `<g transform="translate(${f * 52} -20) scale(${f} 1)"><path d="M-10 0Q-12-14-2-18Q8-18 10-8L12 0Z" fill="#f2c650"/><circle cx="2" cy="-20" r="7" fill="#e8b048"/><g fill="#c8862a">${[0, 60, 120, 180, 240, 300].map(a => `<circle cx="${(2 + Math.cos(a * Math.PI / 180) * 7).toFixed(1)}" cy="${(-20 + Math.sin(a * Math.PI / 180) * 7).toFixed(1)}" r="2.4"/>`).join('')}</g><circle cx="4" cy="-21" r=".9" fill="#3a2010"/></g>`).join('')}</g>`;
   const rays = rtR(24, i => { const a = (i / 24) * Math.PI * 2, b = a + .07; return `<path d="M0 0L${(Math.cos(a) * 300).toFixed(0)} ${(Math.sin(a) * 300).toFixed(0)}L${(Math.cos(b) * 300).toFixed(0)} ${(Math.sin(b) * 300).toFixed(0)}Z"/>`; });
   const devas = [[30, 650, 1.1, '#3a7a6a', 0], [-14, 640, 1, '#6a5aa8', 0], [370, 650, 1.1, '#c8603a', 1], [414, 640, 1, '#6a5aa8', 1]].map(a => deva(...a)).join('');
+  // 天女繞著寶宮飛（12-06 David：「兜率內院不是有天女嗎？」）：四位，兩位由左往右、兩位由右往左，飄帶隨風，手持花；穿過光裡時亮、到邊上淡出
+  const apsara = (sk, rib) => `<g transform="scale(${sk} 1)"><circle cx="13" cy="-9" r="6" fill="none" stroke="#ffe9a8" stroke-width=".7" opacity=".7"/>
+    <path d="M-6 0Q-30 10-52 2Q-70-6-88 5" stroke="${rib}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".9"/>
+    <path d="M-2-6Q-16-18-34-10Q-46-4-60-12" stroke="#ffe3ec" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".85"/>
+    <path d="M-4-3Q-22-2-36 7Q-20 7-2 4Z" fill="#e8708a"/><path d="M-4-4Q4-9 10-5Q8 1-2 3Z" fill="#f6d2b0"/>
+    <path d="M8-5Q15-1 20-6" stroke="#f6d2b0" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="21" cy="-7" r="2.2" fill="#ffd34a"/>
+    <circle cx="13" cy="-9" r="3.6" fill="#f6d2b0"/><circle cx="11.6" cy="-12.6" r="2.3" fill="#2a1a2a"/><path d="M10-13.5l3.6-2.4" stroke="#ffd34a" stroke-width=".9"/></g>`;
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const flyers = [[1, '#bfe4ff', 'M-40 470Q60 430 130 456Q200 482 270 440Q340 400 440 430', 19, 0, .62],
+    [-1, '#ffd8a8', 'M440 400Q340 372 270 402Q200 432 130 392Q60 352-40 380', 23, 6, .55],
+    [1, '#ffc8e0', 'M-40 540Q50 500 120 520Q200 546 280 508Q350 476 440 500', 27, 12, .7],
+    [-1, '#c8f0d8', 'M440 350Q350 320 260 350Q200 370 140 336Q70 300-40 330', 31, 3, .5]].map(([dir, rib, path, dur, beg, sc], k) => still
+      ? `<g transform="translate(${[90, 300, 150, 250][k]} ${[455, 395, 520, 345][k]}) scale(${sc})" opacity=".9">${apsara(dir, rib)}</g>`
+      : `<g opacity="0">
+        <animateMotion dur="${dur}s" begin="-${beg}s" repeatCount="indefinite" path="${path}"/>
+        <animate attributeName="opacity" dur="${dur}s" begin="-${beg}s" repeatCount="indefinite" values="0;.95;.95;0" keyTimes="0;.14;.86;1"/>
+        <g transform="scale(${sc})"><g class="rtfloat">${apsara(dir, rib)}</g></g></g>`).join('');
   const flowers = rtR(22, () => { const x = (r() * 440 - 20).toFixed(0), y = (420 + r() * 210).toFixed(0), c = ['#f8c8d8', '#fff4e0', '#f6d27a'][Math.floor(r() * 3)]; return `<g class="tw" style="animation-delay:${(r() * 5).toFixed(1)}s" transform="translate(${x} ${y}) rotate(${(r() * 90).toFixed(0)})" fill="${c}"><ellipse rx="3" ry="1.3"/><ellipse rx="3" ry="1.3" transform="rotate(60)"/><ellipse rx="3" ry="1.3" transform="rotate(120)"/></g>`; });
   return `${riteDefs(id)}<pattern id="${id('win')}" width="7" height="5.2" patternUnits="userSpaceOnUse" x="200"><rect width="7" height="5.2" fill="#b8382e"/><rect x="2" y="1.2" width="3" height="3" rx="1.2" fill="#ffd870"/><rect x="0" width="1" height="5.2" fill="#8a2420"/></pattern>
   <g class="rt">
@@ -2986,6 +3065,7 @@ function riteTusArt(id) {
   <rect class="dzb" x="40" y="440" width="320" height="210" fill="none"/>
   ${throne}<g class="x9"><g class="rtrise2" transform="translate(200 618) scale(.92)">${sceneBuddha(id, { robe: '#d8862a', trim: '#f6dc8a', fold: '#a8621a', lining: '#3a8a7a', inner: '#3a7a6a', hands: 'teach', crown: true })}</g></g>
   ${devas}
+  <g class="x4 rtaps">${flyers}</g>
   <g class="x1 rtup">${god}</g>
   <g class="x3">${gems}</g>
   <g>${flowers}</g>
@@ -3033,6 +3113,7 @@ function rtHit(hero, key) {
   ${S0} .rtbloom{transform-box:fill-box;transform-origin:50% 100%}${S0} .rtbloom:not(:where(.s1 .x1,.s2 .x2,.s3 .x3,.s4 .x4,.s5 .x5,.s6 .x6,.s7 .x7,.s8 .x8,.s9 .x9,.s10 .x10)){transform:scale(.3)}
   ${S0} .rtrain .pt{opacity:0}${S0}.s4 .rtrain .pt{animation:sxr 5.5s linear var(--dl) 2 both}
   ${S0} .rtfly{opacity:0}${S0}.s5 .rtfly{animation:rtfly 3.4s ease-out var(--dl) both}@keyframes rtfly{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(400deg)}}
+  ${S0} .rtfloat{animation:rtbob 2.6s ease-in-out infinite alternate}@keyframes rtbob{to{transform:translateY(-4px)}}
   ${S0}.s6 .rtnote{animation:rtnote 1.6s ease-out infinite}@keyframes rtnote{from{transform:translateY(0)}to{transform:translateY(-8px);opacity:0}}
   ${S0}.s7 .rtsway{animation:rtsway 1.4s ease-in-out infinite alternate}@keyframes rtsway{to{transform:translateX(1.6px)}}
   ${S0} .rtst{transform-box:fill-box;transform-origin:50% 100%;opacity:0}${S0}.s4 .rtst{animation:rtst .5s ease-out calc(var(--i) * 70ms) both}@keyframes rtst{from{opacity:0;transform:translateY(-14px) scaleX(.6)}to{opacity:1;transform:none}}
@@ -3856,7 +3937,7 @@ const DED_VERSE = ['願以此功德　莊嚴佛淨土', '上報四重恩　下�
 
 const SHOP_DEF = { gift: 0, scene: 'desert', frame: '', sound: '', lamp: 0, spent: 0, ded: 0, seenE: 0 };
 // 同一個物件一直用下去（只補缺的欄位），免得各處拿到不同的副本
-function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; if (!s.of || typeof s.of !== 'object' || Array.isArray(s.of)) s.of = {}; if (!Array.isArray(s.tab)) s.tab = []; return s; }
+function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; if (!s.of || typeof s.of !== 'object' || Array.isArray(s.of)) s.of = {}; if (!Array.isArray(s.tab)) s.tab = []; if (!Array.isArray(s.dlog)) s.dlog = []; return s; }
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
 const meritEarned = () => (shopS().gift || 0) + (shopS().study || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + joyBonus() + ((S.hall && S.hall.days) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
@@ -3922,7 +4003,7 @@ const frameWrap = (html, fr) => (FRAME_ART[fr] ? `<span class="frw">${html}<svg 
 let shopMsg = '';
 function shopItem([key, cls, cost, zh, en]) {
   const s = shopS(), have = owns(cls, key), cur = cls === 'sc' ? s.scene === key : cls === 'fr' ? s.frame === key : s.sound === key;
-  const prev = cls === 'sc' ? `<span class="spv">${sceneSvg(key, '-p' + key, '0 360 400 380')}</span>`
+  const prev = cls === 'sc' ? `<span class="spv">${sceneSvg(key, '-p' + key, '0 360 400 380')}${typeof SCENE_STORY !== 'undefined' && SCENE_STORY[key] ? `<button class="sinfo" data-story="${key}" aria-label="${esc(T(`「${zh}」的故事`, `The story of ${en}`))}">i</button>` : ''}</span>`
     : cls === 'fr' ? `<span class="spa">${frameWrap(avatarHtml(52), key)}</span>`
     : `<span class="spso" aria-hidden="true">${{ wood: '木', inkin: '磬', bell: '鐘' }[key]}</span>`;
   const lack = cost - meritBal();
@@ -3943,7 +4024,7 @@ function shop() {
   const ded = lb ? `<section class="sded">
       <p class="sdv">${DED_VERSE.map(l => `<span>${l}</span>`).join('')}</p>${isEn() ? `<p class="sdve">May this merit adorn the Buddhas’ pure lands, repay the four kindnesses above and relieve the suffering of the three lower paths below. May all who see or hear of it bring forth the mind of awakening, and at the end of this life be born together in the Land of Bliss.</p>` : ''}
       <p class="snote">${T('把點數迴向給一切眾生。大家迴向的點數加在一起，顯示在首頁。', 'Give points to all beings. Everyone’s dedications add up, shown on the home screen.')}${S.dedTotal ? T(`目前大家共迴向 ${S.dedTotal} 點；你迴向過 ${s.ded} 點。`, ` So far everyone has dedicated ${S.dedTotal}; you have dedicated ${s.ded}.`) : ''}</p>
-      <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section>` : '';
+      <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section>${dedLogHtml(s)}` : '';
   const body = {
     sc: sec('sc', T('首頁場景', 'Home scenes'), T('換到的會一直留著，可以隨時換回來。', 'What you redeem stays yours; switch back any time.')),
     dress: (lb ? sec('fr', T('頭像外框', 'Avatar frames'), T('排行榜上大家都看得到。', 'Everyone on the leaderboard can see it.')) : '') + sec('so', T('答對音效', 'Sound for a right answer'), T('答對時響一聲。手機要打開聲音才聽得到。', 'Plays when you answer right. Your phone’s sound needs to be on.')),
@@ -3970,6 +4051,7 @@ function shop() {
   app.querySelector('#sgiftf').onsubmit = e => { e.preventDefault(); const v = app.querySelector('#sgifti').value; if (v.trim()) meritGift(v); };
   app.querySelectorAll('[data-try]').forEach(b => b.onclick = () => meritChime(b.dataset.try));
   app.querySelectorAll('[data-use]').forEach(b => b.onclick = () => shopUse(...b.dataset.use.split(':')));
+  app.querySelectorAll('[data-story]').forEach(b => b.onclick = () => storyShow(b.dataset.story));
   app.querySelectorAll('[data-off]').forEach(b => b.onclick = () => shopUse(b.dataset.off, ''));
   app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const [cls, key, cost] = b.dataset.buy.split(':');
@@ -3987,7 +4069,7 @@ function shop() {
     app.querySelectorAll('[data-ded]').forEach(x => x.disabled = true);
     try {
       const r = await PROFILE.ded(n);
-      s.spent += n; s.ded += n; S.dedTotal = r.ded || S.dedTotal; save(); if (typeof msSoon === 'function') msSoon();
+      s.spent += n; s.ded += n; S.dedTotal = r.ded || S.dedTotal; s.dlog.unshift([Date.now(), n, S.dedTotal || 0]); s.dlog.length = Math.min(s.dlog.length, DED_LOG_MAX); save(); if (typeof msSoon === 'function') msSoon();
       shopMsg = T(`已迴向 ${n} 點。願一切眾生離苦得樂。`, `Dedicated ${n}. May all beings be free from suffering.`);
     } catch (e) {
       shopMsg = /no row/.test(e.message) ? T('先到排行榜上傳一次成績，才能迴向。', 'Upload your score on the leaderboard once before dedicating.')
@@ -3996,6 +4078,24 @@ function shop() {
     }
     if (view === 'shop') shop();
   });
+}
+// 迴向紀錄（12-06 David：讓大家看到福報沒有白花）：每筆 [時間, 點數, 當時大家共迴向]，只存在這台手機
+const DED_LOG_MAX = 300;
+function dedLogHtml(s) {
+  const log = s.dlog, logged = log.reduce((a, x) => a + x[1], 0), early = Math.max(0, s.ded - logged);
+  if (!s.ded) return `<p class="h2">${T('我的迴向紀錄', 'My dedications')}</p><p class="snote">${T('還沒有迴向過。迴向之後，每一筆都會記在這裡。', 'Nothing yet. Each dedication you make is recorded here.')}</p>`;
+  const fmt = ms => new Date(ms).toLocaleString(T('zh-TW', 'en'), { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const days = new Set(log.map(x => new Date(x[0]).toDateString())).size;
+  return `<p class="h2">${T('我的迴向紀錄', 'My dedications')}</p>
+    <section class="sdlog">
+      <div class="sdsum"><div><b>${s.ded}</b><span>${T('我迴向的點數', 'points I dedicated')}</span></div><div><b>${log.length + (early ? 1 : 0)}</b><span>${T('迴向次數', 'dedications')}</span></div>${S.dedTotal ? `<div><b>${S.dedTotal}</b><span>${T('大家共迴向', 'by everyone')}</span></div>` : ''}</div>
+      ${S.dedTotal ? `<p class="sdpct">${T(`大家迴向的福報裡，有 ${Math.max(1, Math.round(s.ded / S.dedTotal * 100))}% 是你迴向的。`, `${Math.max(1, Math.round(s.ded / S.dedTotal * 100))}% of everyone’s dedicated merit came from you.`)}</p>` : ''}
+      <table class="sdtab"><thead><tr><th>${T('時間', 'When')}</th><th>${T('點數', 'Points')}</th><th>${T('當時大家共', 'Everyone then')}</th></tr></thead><tbody>
+        ${log.map(([t, n, all]) => `<tr><td>${fmt(t)}</td><td class="n">${n}</td><td class="n">${all || '—'}</td></tr>`).join('')}
+        ${early ? `<tr class="early"><td>${T('更早（那時還沒有逐筆紀錄）', 'Earlier (before this record began)')}</td><td class="n">${early}</td><td class="n">—</td></tr>` : ''}
+      </tbody></table>
+      <p class="snote">${T(`這份紀錄存在這台裝置上${days ? `，共 ${days} 天有迴向` : ''}。所迴向的福報，回向一切眾生，願同生淨土、共成佛道。`, `This record is kept on this device${days ? `, across ${days} day${days > 1 ? 's' : ''}` : ''}. The merit goes to all beings: may we be born together in the pure land and reach awakening together.`)}</p>
+    </section>`;
 }
 const shopSyncNote = () => (PROFILE.board ? ((S.lb && S.lb.at) ? T('排行榜稍後更新。', ' The board will update shortly.') : T('上傳一次成績後，排行榜就看得到。', ' It shows on the board after your next score upload.')) : '');
 function shopUse(cls, key) {
@@ -4066,7 +4166,15 @@ shopS();
 .sdve{margin:-4px 0 12px;font:italic 14px/1.6 Georgia,serif;color:var(--ink-2);text-align:center}
 .sgift{margin:8px 0 8px;font-size:13px;color:var(--muted)}.sgift summary{cursor:pointer;padding:6px 0}
 .sgift form{display:flex;gap:8px;margin-top:6px}.sgift input{flex:1;min-width:0;font:16px/1.4 var(--sans);padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.sgift .sbtn{width:auto;padding:0 18px}
-.sdbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}`;
+.sdbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sdlog{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.sdsum{display:flex;gap:8px}.sdsum div{flex:1;text-align:center;padding:8px 4px;border-radius:12px;background:var(--accent-soft)}
+.sdsum b{display:block;font:700 22px/1.2 var(--serif);color:var(--accent);font-variant-numeric:tabular-nums}.sdsum span{font-size:12px;color:var(--muted)}
+.sdpct{margin:10px 0 4px;text-align:center;font-size:13.5px;color:var(--ink-2)}
+.sdtab{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:13.5px}
+.sdtab th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.sdtab td{padding:7px 4px;border-bottom:1px solid var(--line);color:var(--ink)}.sdtab .n{text-align:right;font-variant-numeric:tabular-nums}.sdtab th:not(:first-child){text-align:right}
+.sdtab tr:first-child td{font-weight:600}.sdtab .early td{color:var(--muted);font-style:italic}`;
   document.head.append(css);
 }
 
