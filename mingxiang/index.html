@@ -2631,30 +2631,38 @@ function shopItem([key, cls, cost, zh, en]) {
     : `<button class="sbtn buy" data-buy="${cls}:${key}:${cost}" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? T(`還差 ${lack} 點`, `${lack} more needed`) : T(`兌換・${cost} 點`, `Redeem · ${cost}`)}</button>`;
   return `<li class="sitem${cur ? ' cur' : ''}">${prev}<b>${esc(T(zh, en))}</b>${cls === 'so' ? `<button class="slisten" data-try="${key}">${T('試聽', 'Listen')}</button>` : ''}${act}</li>`;
 }
+let shopTab = 'sc'; // 商店分頁：場景／裝扮（外框、音效）／供養（供品、牌位、供燈）／迴向
 function shop() {
   const s = shopS(), lb = PROFILE.board, t = today();
   const lampOn = s.lamp >= t, lampTill = lampOn ? new Date(s.lamp * 864e5).toLocaleDateString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', timeZone: 'UTC' }) : '';
   const sec = (cls, title, note) => `<p class="h2">${title}</p>${note ? `<p class="snote">${note}</p>` : ''}<ul class="sgrid s-${cls}">${cls === 'sc' ? shopItem(['desert', 'sc', 0, '大漠西行', 'The Desert Road']) : ''}${SHOP.filter(x => x[1] === cls).map(shopItem).join('')}</ul>`;
+  const tabs = [['sc', T('場景', 'Scenes')], ['dress', T('裝扮', 'Style')], ['offer', T('供養', 'Offerings')]].concat(lb ? [['ded', T('迴向', 'Dedicate')]] : []);
+  if (!tabs.some(x => x[0] === shopTab)) shopTab = 'sc';
+  const lamp = lb ? `<p class="h2">${T('供燈', 'Offer a lamp')}</p><section class="slamp">${lampSvg(30)}<div><p>${lampOn ? T(`你的燈亮到 ${lampTill}。排行榜上名字旁有一盞燈。`, `Your lamp is lit until ${lampTill}; a lamp shows next to your name on the board.`) : T(`點一盞燈，${LAMP_DAYS} 天內排行榜上你的名字旁會亮著。`, `Light a lamp: for ${LAMP_DAYS} days it shines next to your name on the board.`)}</p>
+      <button class="sbtn buy" id="slamp" ${meritBal() < LAMP_COST || s.lamp >= t + LAMP_MAX_AHEAD - LAMP_DAYS ? 'disabled' : ''}>${lampOn ? T(`再添 ${LAMP_DAYS} 天・${LAMP_COST} 點`, `Add ${LAMP_DAYS} days · ${LAMP_COST}`) : T(`供燈・${LAMP_COST} 點`, `Light it · ${LAMP_COST}`)}</button></div></section>` : '';
+  const ded = lb ? `<section class="sded">
+      <p class="sdv">${DED_VERSE.map(l => `<span>${l}</span>`).join('')}</p>${isEn() ? `<p class="sdve">May this merit adorn the Buddhas’ pure lands, repay the four kindnesses above and relieve the suffering of the three lower paths below. May all who see or hear of it bring forth the mind of awakening, and at the end of this life be born together in the Land of Bliss.</p>` : ''}
+      <p class="snote">${T('把點數迴向給一切眾生。大家迴向的點數加在一起，顯示在首頁。', 'Give points to all beings. Everyone’s dedications add up, shown on the home screen.')}${S.dedTotal ? T(`目前大家共迴向 ${S.dedTotal} 點；你迴向過 ${s.ded} 點。`, ` So far everyone has dedicated ${S.dedTotal}; you have dedicated ${s.ded}.`) : ''}</p>
+      <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section>` : '';
+  const body = {
+    sc: sec('sc', T('首頁場景', 'Home scenes'), T('換到的會一直留著，可以隨時換回來。', 'What you redeem stays yours; switch back any time.')),
+    dress: (lb ? sec('fr', T('頭像外框', 'Avatar frames'), T('排行榜上大家都看得到。', 'Everyone on the leaderboard can see it.')) : '') + sec('so', T('答對音效', 'Sound for a right answer'), T('答對時響一聲。手機要打開聲音才聽得到。', 'Plays when you answer right. Your phone’s sound needs to be on.')),
+    offer: offerShopHtml() + lamp,
+    ded,
+  }[shopTab];
   app.innerHTML = `<p class="eyebrow">${T('福報商店', 'Merit shop')}</p><h1>${T(`福報 ${meritBal()} 點`, `${meritBal()} merit points`)}</h1>
-    <p class="lead">${T('點數拿來兌換首頁場景、答對音效等等。換到的會一直留著，可以隨時換回來。', 'Spend points on home scenes, answer sounds and more. What you redeem stays yours; switch back any time.')}</p>
+    <div class="stabs" role="tablist" aria-label="${T('商店分類', 'Shop sections')}">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === shopTab}" class="${k === shopTab ? 'on' : ''}" data-stab="${k}">${l}</button>`).join('')}</div>
+    <p class="smsg" role="status">${esc(shopMsg)}</p>
+    <div class="spane" role="tabpanel">${body}</div>
+    <div class="sfoot">
     <details class="srule"><summary>${T('怎麼得到福報', 'How to earn merit')}</summary><ul>
       <li>${T('完成每天目標', 'Reach your daily goal')}<b>+${MERIT_GOAL}</b></li>
       <li>${T('拿到徽章：銅・銀・金', 'Earn a badge: bronze, silver, gold')}<b>+3・+5・+10</b></li>
       <li>${T('每天到萬佛殿禮佛三拜（一天一次）', 'Bow three times in the Hall (once a day)')}<b>+1</b></li>
       ${lb ? `<li>${T('在排行榜隨喜別人（同一位一天一次，一天最多 20 次）', 'Rejoice in someone on the board (once a day each, up to 20 a day)')}<b>+1</b></li><li>${T('被別人隨喜', 'Someone rejoices in you')}<b>+1</b></li>` : ''}
     </ul></details>
-    <p class="smsg" role="status">${esc(shopMsg)}</p>
-    ${sec('sc', T('首頁場景', 'Home scenes'))}
-    ${lb ? sec('fr', T('頭像外框', 'Avatar frames'), T('排行榜上大家都看得到。', 'Everyone on the leaderboard can see it.')) : ''}
-    ${sec('so', T('答對音效', 'Sound for a right answer'), T('答對時響一聲。手機要打開聲音才聽得到。', 'Plays when you answer right. Your phone’s sound needs to be on.'))}
-    ${offerShopHtml()}
-    ${lb ? `<p class="h2">${T('供燈', 'Offer a lamp')}</p><section class="slamp">${lampSvg(30)}<div><p>${lampOn ? T(`你的燈亮到 ${lampTill}。排行榜上名字旁有一盞燈。`, `Your lamp is lit until ${lampTill}; a lamp shows next to your name on the board.`) : T(`點一盞燈，${LAMP_DAYS} 天內排行榜上你的名字旁會亮著。`, `Light a lamp: for ${LAMP_DAYS} days it shines next to your name on the board.`)}</p>
-      <button class="sbtn buy" id="slamp" ${meritBal() < LAMP_COST || s.lamp >= t + LAMP_MAX_AHEAD - LAMP_DAYS ? 'disabled' : ''}>${lampOn ? T(`再添 ${LAMP_DAYS} 天・${LAMP_COST} 點`, `Add ${LAMP_DAYS} days · ${LAMP_COST}`) : T(`供燈・${LAMP_COST} 點`, `Light it · ${LAMP_COST}`)}</button></div></section>
-    <p class="h2">${T('迴向', 'Dedicate merit')}</p><section class="sded">
-      <p class="sdv">${DED_VERSE.map(l => `<span>${l}</span>`).join('')}</p>${isEn() ? `<p class="sdve">May this merit adorn the Buddhas’ pure lands, repay the four kindnesses above and relieve the suffering of the three lower paths below. May all who see or hear of it bring forth the mind of awakening, and at the end of this life be born together in the Land of Bliss.</p>` : ''}
-      <p class="snote">${T('把點數迴向給一切眾生。大家迴向的點數加在一起，顯示在首頁。', 'Give points to all beings. Everyone’s dedications add up, shown on the home screen.')}${S.dedTotal ? T(`目前大家共迴向 ${S.dedTotal} 點；你迴向過 ${s.ded} 點。`, ` So far everyone has dedicated ${S.dedTotal}; you have dedicated ${s.ded}.`) : ''}</p>
-      <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section>` : ''}
-    <details class="sgift"><summary>${T('輸入贈點代碼', 'Enter a gift code')}</summary><form id="sgiftf"><input id="sgifti" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('代碼', 'Code')}" aria-label="${T('贈點代碼', 'Gift code')}"><button class="sbtn">${T('兌換', 'Redeem')}</button></form></details>`;
+    <details class="sgift"><summary>${T('輸入贈點代碼', 'Enter a gift code')}</summary><form id="sgiftf"><input id="sgifti" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('代碼', 'Code')}" aria-label="${T('贈點代碼', 'Gift code')}"><button class="sbtn">${T('兌換', 'Redeem')}</button></form></details></div>`;
+  app.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { shopTab = b.dataset.stab; shop(); const tb = app.querySelector('.stabs'); if (tb && tb.getBoundingClientRect().top < 0) tb.scrollIntoView({ block: 'start' }); });
   shopMsg = '';
   offerShopBind();
   app.querySelector('#sgiftf').onsubmit = e => { e.preventDefault(); const v = app.querySelector('#sgifti').value; if (v.trim()) meritGift(v); };
@@ -2730,7 +2738,14 @@ shopS();
 .srule{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:4px 14px;margin:0 0 6px}
 .srule summary{cursor:pointer;padding:8px 0;font-weight:600;color:var(--accent)}
 .srule ul{list-style:none;margin:0 0 8px;padding:0}.srule li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.srule li b{color:var(--accent);white-space:nowrap}
-.smsg{min-height:1.4em;margin:6px 2px;font-size:13.5px;color:var(--ok)}
+.stabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;margin:14px -4px 0;padding:6px 4px;background:var(--bg)}
+.stabs button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:600 14px/1 var(--sans);padding:0 6px;transition:background .2s,color .2s,border-color .2s}
+.stabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.stabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.smsg{min-height:1.4em;margin:4px 2px;font-size:13.5px;color:var(--ok)}.smsg:empty{min-height:0;margin:0}
+.spane>.h2:first-child{margin-top:10px}
+.sfoot{margin-top:28px;padding-top:6px;border-top:1px solid var(--line)}.sfoot .srule{margin-top:14px}
+.sgrid.s-so{grid-template-columns:1fr;gap:8px}.sgrid.s-so .sitem{flex-direction:row;text-align:left;padding:10px 12px;gap:12px}.sgrid.s-so .sitem b{flex:1}.sgrid.s-so .spso{width:42px;height:42px;font-size:19px;flex:none}.sgrid.s-so .sbtn{width:auto;min-width:104px}.sgrid.s-so .slisten{flex:none}
 .snote{font-size:13px;color:var(--muted);margin:-4px 0 10px}
 .sgrid{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .sitem{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:center}
@@ -2749,7 +2764,7 @@ shopS();
 .sded{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .sdv{margin:0 0 12px;text-align:center;font:16px/1.9 var(--serif);color:var(--ink)}.sdv span{display:block}
 .sdve{margin:-4px 0 12px;font:italic 14px/1.6 Georgia,serif;color:var(--ink-2);text-align:center}
-.sgift{margin:26px 0 8px;font-size:13px;color:var(--muted)}.sgift summary{cursor:pointer;padding:6px 0}
+.sgift{margin:8px 0 8px;font-size:13px;color:var(--muted)}.sgift summary{cursor:pointer;padding:6px 0}
 .sgift form{display:flex;gap:8px;margin-top:6px}.sgift input{flex:1;min-width:0;font:16px/1.4 var(--sans);padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.sgift .sbtn{width:auto;padding:0 18px}
 .sdbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}`;
   document.head.append(css);
@@ -2883,10 +2898,10 @@ function offerShopBind() {
 }
 {
   const css = document.createElement('style');
-  css.textContent = `.ofgrid{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
-.ofitem{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-align:center}
+  css.textContent = `.ofgrid{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:1fr;gap:8px}
+.ofitem{display:grid;grid-template-columns:44px 1fr auto;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-align:left}.ofitem>svg{grid-row:1/3}.ofitem b{align-self:end}.ofitem small{align-self:start}
 .ofitem.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
-.ofitem small{font-size:12px;color:var(--muted)}.ofitem .sbtn{margin-top:4px;width:100%}
+.ofitem small{font-size:12px;color:var(--muted)}.ofitem .sbtn{grid-column:3;grid-row:1/3;width:auto;min-width:104px}
 .ofsm{animation:ofsm 3s ease-in-out infinite}@keyframes ofsm{50%{transform:translateY(-1px);opacity:.4}}
 .ofdh{margin:4px 0 18px;padding:12px 14px;border-radius:14px;background:var(--surface-2);font-size:13.5px;line-height:1.6}.ofdh b{display:block;font:600 15px/1.5 var(--serif)}.ofdh span{color:var(--muted)}
 .tabbox{padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}.tabbox .snote{margin-top:0}
@@ -3250,7 +3265,7 @@ function hallLampSheet() {
   document.body.append(dlg);
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.querySelector('.lbx').onclick = close;
-  dlg.querySelector('#hgoshop')?.addEventListener('click', () => { close(); go('shop'); });
+  dlg.querySelector('#hgoshop')?.addEventListener('click', () => { close(); shopTab = 'offer'; go('shop'); });
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   dlg.showModal();
@@ -3374,7 +3389,7 @@ function rbSheet(k) {
   document.body.append(dlg);
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.querySelector('.ofx').onclick = close;
-  dlg.querySelector('#rbgo').onclick = () => { close(); tabDraft.k = k; go('shop'); setTimeout(() => app.querySelector('#stab')?.scrollIntoView({ block: 'start' }), 50); };
+  dlg.querySelector('#rbgo').onclick = () => { close(); tabDraft.k = k; shopTab = 'offer'; go('shop'); setTimeout(() => app.querySelector('#stab')?.scrollIntoView({ block: 'start' }), 50); };
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   dlg.showModal();
@@ -3395,7 +3410,7 @@ function rebirth() {
       <label class="rbvol"><span>${T('音量', 'Volume')}</span><input type="range" id="rbvol" min="0" max="1" step=".05" value="${p.vol}" aria-label="${T('念佛音量', 'Chant volume')}"></label>
       <div class="hall-acts"><button class="glass" id="rbtab"><span>${T('立牌位', 'Tablets')}</span><b>${T('福報商店', 'Merit Shop')}</b></button><button class="glass" id="rbchant" aria-pressed="false"></button></div></div></section>`;
   app.querySelector('#rbback').onclick = () => go('hall');
-  app.querySelector('#rbtab').onclick = () => { go('shop'); setTimeout(() => app.querySelector('#stab')?.scrollIntoView({ block: 'start' }), 50); };
+  app.querySelector('#rbtab').onclick = () => { shopTab = 'offer'; go('shop'); setTimeout(() => app.querySelector('#stab')?.scrollIntoView({ block: 'start' }), 50); };
   app.querySelectorAll('[data-rack]').forEach(g => g.addEventListener('click', () => rbSheet(g.dataset.rack)));
   app.querySelector('#rbvol').oninput = e => { p.vol = +e.target.value; ambSetVol(p.vol); save(); };
   app.querySelector('#rbchant').onclick = () => { if (ambKind === 'chant') { ambStop(); p.chant = false; } else { ambVol = p.vol; ambStart('chant'); p.chant = true; } save(); rbChantUi(); };
