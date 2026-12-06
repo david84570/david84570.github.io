@@ -417,7 +417,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .htop{display:flex;align-items:center;gap:10px}
 .hme{border:0;padding:2px;background:rgba(255,255,255,.18);border-radius:50%;line-height:0;box-shadow:0 2px 10px rgba(0,0,0,.3);transition:transform .15s}
 .hme:active{transform:scale(.94)}
-.hstreak{flex:1;font-size:13px;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.hstreak{flex:1;min-width:0;line-height:1.25;font-size:13px;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.4)}
 .hlang{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;min-height:34px;padding:0 12px;font-size:12px;font-weight:700;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .hmid{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:4vh 0 18px;scrollbar-width:none}
 .hscene{margin:0 0 16px;text-align:center;font:600 34px/1.2 var(--serif);letter-spacing:.18em;text-shadow:0 2px 14px rgba(0,0,0,.45)}
@@ -504,9 +504,19 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 /* 個人檔案 */
 .mehead{display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 0 8px}
 .mehead h1{margin-top:12px}.metitle{margin:0;font-size:13.5px;color:var(--muted)}
-.metiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:16px 0}
-.metiles div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.metiles b{display:block;font:700 26px/1.2 var(--serif)}.metiles small{font-size:12.5px;color:var(--muted)}
+.mecards{display:grid;grid-template-columns:1.15fr 1fr;gap:10px;margin:18px 0 6px}
+.mecard{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px 14px 12px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;min-height:112px;transition:transform .15s,box-shadow .2s}
+.mecard:hover{box-shadow:0 6px 18px rgba(0,0,0,.1)}.mecard:active{transform:scale(.97)}.mecard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mck{display:flex;align-items:center;width:100%;font-size:14px;font-weight:700}.mck .chev{margin-left:auto;width:16px;height:16px;color:var(--muted)}
+.mecard>small{font-size:12px;color:var(--muted)}
+.mc-merit{border-color:color-mix(in srgb,var(--gold) 55%,transparent);background:linear-gradient(150deg,color-mix(in srgb,var(--gold) 16%,var(--surface)),var(--surface) 70%)}
+.mc-merit b{display:flex;align-items:center;gap:6px;font:700 30px/1 var(--serif);color:var(--gold)}.mc-merit b .i{width:24px;height:24px}
+.mcb{display:flex;gap:2px;align-items:center;min-height:34px}.mcb small{color:var(--muted);font-size:13px}
+.mestats{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 0 16px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.mestats div{text-align:center}.mestats dd{margin:0;font:700 20px/1.2 var(--serif)}.mestats dt{font-size:11.5px;color:var(--muted)}
+.menu+.menu{margin-top:12px}.menu .mdot{width:8px;height:8px;border-radius:50%;background:#ff6b4a;margin-right:4px}
+.hmerit{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(242,201,107,.7);background:rgba(242,201,107,.18);color:#fbe7b0;border-radius:99px;min-height:34px;padding:0 12px 0 9px;font:inherit;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 14px rgba(242,201,107,.25);transition:transform .15s}
+.hmerit .i{width:17px;height:17px}.hmerit b{font-weight:700}.hmerit:active{transform:scale(.95)}.hmerit:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
 .menu{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 14px;border:0;background:none;text-align:left;font-size:15px}
 .menu button+button{border-top:1px solid var(--line)}.menu button span{flex:1}
@@ -887,6 +897,7 @@ const ICON = {
   shop: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3c2.5 3 2.6 6.4 0 9.6C9.4 9.4 9.5 6 12 3zM4.5 9.5c3.6.3 6 2.5 7.5 6-4.4.4-7.3-1.8-7.5-6zM19.5 9.5c-3.6.3-6 2.5-7.5 6 4.4.4 7.3-1.8 7.5-6zM5 19h14"/></svg>',
   hall: '<svg class="i" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v10h14V10M3 20h18M10 20v-5a2 2 0 0 1 4 0v5"/></svg>',
   fb: '<svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>',
+  gear: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.6 1.5M17.2 16l2.6 1.5M4.2 17.5 6.8 16M17.2 8l2.6-1.5"/><circle cx="12" cy="12" r="6.5"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
 };
 // 沒有排行榜（Claude 版、下載版）時的頭像：米色底上一朵蓮花
@@ -907,6 +918,7 @@ function home() {
     <header class="htop">
       <button class="hme" id="gome" aria-label="${T('個人檔案', 'Profile')}">${avatarHtml(40)}</button>
       <span class="hstreak">${sk ? T(`連續 ${sk} 天`, `${sk}-day streak`) : T('今天是第一天', 'Day one')}</span>
+      ${typeof meritBal === 'function' ? `<button class="hmerit" id="gomerit" aria-label="${T(`福報商店，${meritBal()} 點`, `Merit shop, ${meritBal()} points`)}">${ICON.shop}<b>${meritBal()}</b></button>` : ''}
       ${PROFILE.mail ? `<button class="hmail${PROFILE.mail() ? ' dot' : ''}" id="gomail" aria-label="${T('信箱', 'Mailbox')}${PROFILE.mail() ? T('（有新信）', ' (new)') : ''}">${ICON.mail}</button>` : ''}
       <button class="hlang" id="hlang" aria-label="切換語言 Switch language">${T('EN', '中文')}</button>
     </header>
@@ -924,6 +936,7 @@ function home() {
   app.querySelector('#review').onclick = () => startMode('review');
   app.querySelector('#gome').onclick = () => go('me');
   app.querySelector('#gomail')?.addEventListener('click', () => go('mail'));
+  app.querySelector('#gomerit')?.addEventListener('click', () => { shopTab = 'sc'; go('shop'); });
   app.querySelector('#hlang').onclick = () => { toggleLang(); render(); };
   app.querySelector('#gobk')?.addEventListener('click', () => { openBackup = true; go('stats'); });
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
@@ -960,26 +973,52 @@ function books() {
 /* ---------- 個人檔案 ---------- */
 function redoWizard() { wz = { step: 0, level: null, likes: [], daily: S.daily || 20, picks: null }; S.onboarded = false; go('home'); }
 function me() {
-  const cs = Object.values(S.cards);
+  const cs = Object.values(S.cards), bm = S.badges || {};
   const name = PROFILE.name ? PROFILE.name() : '';
-  const tiles = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學名相', 'Terms learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('分數（答對次數）', 'Points (right answers)')]];
-  const rows = [['shop', ICON.shop, T(`福報商店・${meritBal()} 點`, `Merit shop · ${meritBal()} points`)]].concat(PROFILE.mail ? [['mail', ICON.mail, T('信箱・信件與收到的隨喜', 'Mailbox · letters and rejoicings')]] : []).concat([['books', ICON.books, T('我的書・書架與每天目標', 'My books · shelves and daily goal')], ['stats', ICON.stats, T('學習進度・備份與搬移', 'Progress · back up or move')]])
-    .concat(PROFILE.board ? [['board', ICON.board, T('排行榜・設定名字', 'Leaderboard · set your name')], ['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · where each comes from, what each vowed')]] : [])
-    .concat(PROFILE.remind ? [['remind', ICON.bell, T('提醒通知・每天提醒你修學', 'Reminders · a daily nudge to practise')]] : [])
-    .concat(PROFILE.feedback ? [['feedback', ICON.fb, T('意見回饋・告訴我們哪裡可以更好', 'Feedback · tell us how to improve the app')]] : [])
-    .concat([['hall', ICON.hall, T('萬佛殿・禮佛、看大家供的燈', 'Hall · bow and see everyone’s lamps')], ['tour', ICON.tour, T('新手導覽・再看一次首頁怎麼用', 'Tour · how the home screen works')], ['lang', ICON.lang, T('English', '中文')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]]);
+  const hasMerit = typeof meritBal === 'function';
+  const got = Object.entries(bm).filter(([, v]) => v && v.l).sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || b[1].l - a[1].l);
+  const stats = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學', 'Learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('答對', 'Correct')]];
+  const study = (PROFILE.mail ? [['mail', ICON.mail, T('信箱', 'Mailbox'), PROFILE.mail() ? '<i class="mdot"></i>' : '']] : [])
+    .concat([['books', ICON.books, T('我的書', 'My books'), ''], ['stats', ICON.stats, T('學習進度・備份', 'Progress · backup'), '']])
+    .concat(PROFILE.board ? [['board', ICON.board, T('排行榜', 'Leaderboard'), '']] : [])
+    .concat(hasMerit ? [['hall', ICON.hall, T('萬佛殿', 'Buddha hall'), '']] : []);
+  const row = ([k, ic, l, x]) => `<button data-row="${k}">${ic}<span>${l}</span>${x}${ICON.chev}</button>`;
   app.innerHTML = `<section class="mehead">${avatarHtml(88)}
     <h1>${esc(name || T('修學者', 'Practitioner'))}</h1>
-    ${PROFILE.title ? (PROFILE.board ? `<button class="metitle melink" data-row="ranks">${esc(PROFILE.title())}<span>${T('升級表 ›', 'Ranks ›')}</span></button>` : `<p class="metitle">${esc(PROFILE.title())}</p>`) : ''}
-    ${PROFILE.board && !name ? `<p class="metitle">${T('到排行榜可以設定名字', 'Set a name on the leaderboard')}</p>` : ''}
-    <button class="meshop" data-row="shop">${ICON.shop}<b>${T(`福報 ${meritBal()} 點`, `${meritBal()} merit`)}</b><span>${T('福報商店 ›', 'Merit shop ›')}</span></button></section>
-  <div class="metiles">${tiles.map(([n, l]) => `<div><b>${n}</b><small>${l}</small></div>`).join('')}</div>
-  <section class="mewall">${badgeWall(S.badges || {}, true)}</section>
-  <div class="menu">${rows.map(([k, ic, l]) => `<button data-row="${k}">${ic}<span>${l}</span>${ICON.chev}</button>`).join('')}</div>`;
+    ${PROFILE.title ? (PROFILE.board ? `<button class="metitle melink" data-row="ranks">${esc(PROFILE.title())}<span>›</span></button>` : `<p class="metitle">${esc(PROFILE.title())}</p>`) : ''}
+    ${PROFILE.board && !name ? `<p class="metitle">${T('到排行榜可以設定名字', 'Set a name on the leaderboard')}</p>` : ''}</section>
+  <div class="mecards">
+    ${hasMerit ? `<button class="mecard mc-merit" data-row="shop"><span class="mck">${T('福報商店', 'Merit shop')}${ICON.chev}</span><b>${ICON.shop}${meritBal()}</b><small>${T('場景・頭像框・供養', 'Scenes · frames · offerings')}</small></button>` : ''}
+    <button class="mecard" data-row="badges"><span class="mck">${T('徽章', 'Badges')}${ICON.chev}</span><span class="mcb">${got.length ? got.slice(0, 4).map(([k, v]) => badgeSvg(k, v.l, 30)).join('') : `<small>${T('還沒有', 'None yet')}</small>`}</span><small>${T(`已得 ${got.length}`, `${got.length} earned`)}</small></button>
+  </div>
+  <dl class="mestats">${stats.map(([n, l]) => `<div><dd>${n}</dd><dt>${l}</dt></div>`).join('')}</dl>
+  <div class="menu">${study.map(row).join('')}</div>
+  <div class="menu">${row(['settings', ICON.gear, T('更多設定', 'More settings'), ''])}</div>`;
+  bindMeRows();
+}
+function bindMeRows() {
   app.querySelectorAll('[data-row]').forEach(b => b.onclick = () => {
     const k = b.dataset.row;
-    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); } else go(k);
+    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); }
+    else { if (k === 'shop' && typeof shopTab !== 'undefined') shopTab = 'sc'; go(k); }
   });
+  app.querySelector('#meback')?.addEventListener('click', () => go('me'));
+}
+// 個人檔案的子頁：徽章牆、更多設定
+function badgesPage() {
+  app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button><h1>${T('徽章', 'Badges')}</h1>
+  <section class="mewall">${badgeWall(S.badges || {}, true)}</section>`;
+  bindMeRows();
+}
+function settings() {
+  const rows = (PROFILE.board ? [['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · sources and vows')]] : [])
+    .concat(PROFILE.remind ? [['remind', ICON.bell, T('提醒通知', 'Reminders')]] : [])
+    .concat([['lang', ICON.lang, T('語言・English', 'Language · 中文')]])
+    .concat([['tour', ICON.tour, T('新手導覽', 'Home screen tour')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]])
+    .concat(PROFILE.feedback ? [['feedback', ICON.fb, T('意見回饋', 'Feedback')]] : []);
+  app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button><h1>${T('更多設定', 'More settings')}</h1>
+  <div class="menu">${rows.map(([k, ic, l]) => `<button data-row="${k}">${ic}<span>${l}</span>${ICON.chev}</button>`).join('')}</div>`;
+  bindMeRows();
 }
 
 /* ---------- 徽章：每本書一枚圓形獎章；盾牌只給「由幾枚獎章組成的一套」（多冊的經、整個書架）；銅＝每張答對過、銀＝每張熟悉、金＝每張已熟 ---------- */
@@ -2534,8 +2573,8 @@ function render() {
   VIEWS[view]();
 }
 // 分頁登記表：公開版會由 build 插入排行榜（lb.js），在這裡加上 board 分頁
-const VIEWS = { home, books, me, dict, stats, wrong, level };
-const SUBVIEWS = ['books', 'me', 'dict', 'stats', 'wrong', 'level'];
+const VIEWS = { home, books, me, badges: badgesPage, settings, dict, stats, wrong, level };
+const SUBVIEWS = ['books', 'me', 'badges', 'settings', 'dict', 'stats', 'wrong', 'level'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡加「上傳成績」）
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
@@ -2732,8 +2771,6 @@ shopS();
 .hmail{position:relative;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .hmail .i{width:18px;height:18px}.hmail.dot::after{content:"";position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#ff6b4a;box-shadow:0 0 0 2px rgba(11,13,38,.8)}
 .hmail:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
-.meshop{display:inline-flex;align-items:center;gap:8px;margin-top:12px;min-height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--gold);background:var(--surface);color:var(--ink);font:inherit}
-.meshop .i{width:18px;height:18px;color:var(--accent)}.meshop b{font-weight:700}.meshop span{font-size:13px;color:var(--accent)}.meshop:active{transform:scale(.97)}.meshop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hded{margin:-8px 0 14px;text-align:center;font-size:12.5px;opacity:.8;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .srule{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:4px 14px;margin:0 0 6px}
 .srule summary{cursor:pointer;padding:8px 0;font-weight:600;color:var(--accent)}
