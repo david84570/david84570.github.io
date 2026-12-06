@@ -2272,21 +2272,28 @@ function dzPlace(hero) {
   const bl = r.left, br = r.right, bt = r.top;
   Object.assign(b.style, { left: bl - hr.left + 'px', top: bt - hr.top + 'px', width: br - bl + 'px', height: r.bottom - bt + 'px' });
   if (say.hidden) return;
-  const wrap = hero.querySelector('.hgw'), low = hero.querySelector('.hbk') || hero.querySelector('.hacts'), chip = hero.querySelector('.hyao');
+  const low = hero.querySelector('.hbk') || hero.querySelector('.hacts');
   const card = hero.querySelector('.hmid') && hero.querySelector('.hmid').lastElementChild;
-  const W = wrap.getBoundingClientRect(), C = chip.getBoundingClientRect(), bot0 = (low ? low.getBoundingClientRect().top : innerHeight) - 8;
-  const L = Math.max(12, card ? card.getBoundingClientRect().left : 14), capOn = !!hero.querySelector('.hsix .c1:not(:empty)');
-  const fits = (x, y, w, row) => { say.style.width = w + 'px'; const h = say.offsetHeight; return { x, y, w, h, ok: w >= 108 && y + h <= bot0 && (row || y >= W.bottom + 6) && (x + w <= bl - 6 || x >= br + 6 || y + h <= bt - 6) }; };
-  const cand = [];
-  if (!capOn) cand.push(() => fits(L, W.top, Math.min(340, C.left - 10 - L), true));              // 按鈕左邊
-  cand.push(() => fits(L, W.bottom + 8, Math.min(340, bl - 10 - L)));                        // 字幕下方、菩薩左側
-  cand.push(() => fits(br + 10, W.bottom + 8, Math.min(340, innerWidth - 12 - br - 10)));   // 菩薩右側
-  cand.push(() => { const w = Math.min(320, innerWidth - 28); const x = Math.max(14, Math.min(innerWidth - w - 14, (bl + br) / 2 - w / 2)); say.style.width = w + 'px'; return fits(x, bt - say.offsetHeight - 8, w); }); // 頭上
+  const R = e => e && e.getBoundingClientRect();
+  const K = R(card), capEl = hero.querySelector('.hsix .c1:not(:empty)') && hero.querySelector('.hsix');
+  const top = (K ? K.bottom : R(hero.querySelector('.hgw')).top - 8) + 8, bot0 = (low ? R(low).top : innerHeight) - 8;
+  const L = Math.max(12, K ? K.left : 14), Rt = Math.min(innerWidth - 12, K ? K.right : innerWidth - 14);
+  // 不可蓋到的東西：按鈕、靜音鍵、字幕、菩薩身體
+  const obs = [R(hero.querySelector('.hyao')), R(hero.querySelector('.hchant')), R(capEl), { left: bl, right: br, top: bt, bottom: r.bottom }].filter(Boolean);
+  const hit = (x, y, w, h) => obs.some(o => x < o.right + 6 && x + w > o.left - 6 && y < o.bottom + 6 && y + h > o.top - 6);
+  // 在一欄裡由上往下找第一個空位（優先貼近名言卡片下方＝左上空位）
+  const col = (x, w) => { if (w < 108) return null; if (w < 220) say.classList.add('tight'); say.style.width = w + 'px'; const h = say.offsetHeight;
+    for (let y = top; y + h <= bot0; y += 4) if (!hit(x, y, w, h)) return { x, y, w, h }; return null; };
+  const cand = [
+    () => col(L, Math.min(340, bl - 10 - L)),                       // 菩薩左側（左上空位）
+    () => col(br + 10, Math.min(340, Rt - br - 10)),                // 菩薩右側
+    () => { const w = Math.min(320, Rt - L), x = Math.max(L, Math.min(Rt - w, (bl + br) / 2 - w / 2)); return col(x, w); }, // 整行
+  ];
   say.classList.remove('tight');
   let p = null;
-  for (const tight of [false, true]) { say.classList.toggle('tight', tight); for (const c of cand) { const q = c(); if (q.ok) { p = q; break; } } if (p) break; }
-  if (!p) { // 實在沒位置：貼左下（寧可蓋到一點地獄眾生，也不蓋按鈕、字幕或菩薩的頭）
-    say.classList.add('tight'); const w = Math.min(340, innerWidth - 2 * L); p = fits(Math.max(L, (innerWidth - w) / 2), 0, w); p.y = Math.max(W.bottom + 8, bot0 - p.h);
+  for (const tight of [false, true]) { for (const c of cand) { say.classList.toggle('tight', tight); p = c(); if (p) break; } if (p) break; }
+  if (!p) { // 實在沒位置：貼左下（寧可蓋到一點地獄眾生，也不蓋按鈕、字幕或卡片）
+    say.classList.add('tight'); const w = Math.min(340, Rt - L); say.style.width = w + 'px'; p = { x: Math.max(L, (L + Rt - w) / 2), w, y: Math.max(top, bot0 - say.offsetHeight) };
   }
   Object.assign(say.style, { width: p.w + 'px', left: p.x - hr.left + 'px', top: p.y - hr.top + 'px' });
 }
