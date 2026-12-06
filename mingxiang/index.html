@@ -3807,7 +3807,22 @@ function mailRead(x) {
     <button class="mdel" id="mdel">${T('刪除這封', 'Delete')}</button>`;
   app.querySelector('#mback').addEventListener('click', () => { mailOpen = null; mail(); scrollTo(0, 0); });
   app.querySelector('#mdel').addEventListener('click', () => mailDelete([x.k]));
+  if (!x.joy) mailGiftBtn(x);
   scrollTo(0, 0);
+}
+// 信裡有贈點代碼（16 位英數字）就在信末放「領取」按鈕；信箱的字不能點連結，改用按鈕
+async function mailGiftBtn(x) {
+  const codes = [...new Set(String(x.body).match(/\b[0-9a-f]{16}\b/g) || [])];
+  for (const c of codes) {
+    let h = '';
+    try { h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c))), b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return; }
+    const n = GIFTS[h], art = app.querySelector('.mletter'); if (!n || !art) continue;
+    const got = () => (shopS().got || []).includes(h);
+    const b = document.createElement('button'); b.className = 'mgift';
+    const paint = () => { b.disabled = got(); b.textContent = got() ? T(`已領取 ${n} 點福報`, `${n} merit points received`) : T(`領取 ${n} 點福報`, `Receive ${n} merit points`); };
+    paint(); b.onclick = async () => { if (got()) return; await meritGift(c); paint(); };
+    art.after(b);
+  }
 }
 function mail() {
   const L = lbMail;
@@ -4031,7 +4046,7 @@ if (LB_URL) {
 .mback .i{width:18px;height:18px}
 .mletter{padding:16px 18px;margin:0 0 14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:14px;background:var(--surface)}
 .mletter>small{font-size:12px;color:var(--muted)}
-.mletter h3{margin:2px 0 10px;font:700 19px/1.4 var(--serif)}.mletter p{margin:0;white-space:pre-wrap;font-size:15.5px;line-height:1.85}
+.mletter h3{margin:2px 0 10px;font:700 19px/1.4 var(--serif)}.mletter p{margin:0;white-space:pre-wrap;font-size:15.5px;line-height:1.85}.mgift{display:block;width:100%;margin:14px 0 0;padding:13px 16px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font:600 15.5px/1.3 var(--sans)}.mgift:disabled{background:var(--line);color:var(--muted)}
 .mletter footer{margin-top:12px;text-align:right;font-size:13px;color:var(--ink-2)}
 .mjoyfull{border-left-color:var(--accent)}.mjoyfull q{display:block;font:18px/1.6 var(--serif)}.mjoyfull q::before,.mjoyfull q::after{content:""}
 .mdel{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid #b8432f;background:none;color:#b8432f;font:600 14px/1 var(--sans)}
