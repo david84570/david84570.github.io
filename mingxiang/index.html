@@ -452,7 +452,8 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .dzsay .dzn{color:#a8805a;font-size:10.5px;margin-top:5px}
 .dzsay.tight{padding:6px 10px 5px;font-size:12.5px;line-height:1.42}.dzsay.tight .dzz{display:none}.dzsay.tight small{font-size:10px;margin-top:2px}.dzsay.tight .dzn{display:none}
 .hsix.dzc:not(:has(.c1:not(:empty))){display:none}
-.hsix.sxc span{display:inline}.hsix.sxc{font-size:min(15px,3.55vw);letter-spacing:0}.hsix.sxc .c3{margin-top:1px}
+.hsix.sxc span{display:inline}
+.csay{cursor:pointer;animation:csin .45s ease-out}.csay .kar{margin:8px 0 6px}.csay .kar .kb{display:block}.csay .kar .ko{opacity:.92}.csay .kc{opacity:.16;animation:kar .5s var(--d) forwards}.csay .kar .kn{color:#ffe2a0}.csay .kback{display:block;margin-top:6px;font:400 11px/1.4 var(--sans,system-ui);opacity:.55}@keyframes kar{60%{opacity:1;text-shadow:0 0 10px rgba(255,214,120,.9)}to{opacity:1;text-shadow:none}}@keyframes csin{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.csay,.csay .kc{animation:none;opacity:1}}
 @media (max-height:720px){.hsix.dzc.en{font-size:12px;line-height:16px;min-height:0}.hsix.dzc .c3{font-size:10px}}
 .tsay{position:absolute;z-index:4;box-sizing:border-box;padding:7px 11px 6px;border-radius:12px;background:rgba(255,250,236,.94);color:#2e2216;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 1px rgba(232,196,120,.8);font:500 13px/1.5 'Noto Serif TC','Songti TC',serif;pointer-events:none}
 .tsay b{display:block;font:700 11px/1.4 var(--sans,system-ui);letter-spacing:.04em;color:#9a5a1a;margin-bottom:1px}.tsay p{margin:0}.tsay small{display:block;margin-top:3px;font:400 10.5px/1.35 var(--sans,system-ui);color:#8a6a4a}
@@ -2188,12 +2189,44 @@ function sceneFit(hero, top, bot) {
    直接點地藏菩薩本人（不是按鈕）：他開口說話，三句輪流（DZ_SAY 由 scene_vows.py 產生，前兩句逐字核對《地藏經》）。 */
 let dzT = [], dzI = 0;
 const DZ_CAP = [['眾生度盡，方證菩提；', 'Only when all beings are freed will I attain Bodhi;'], ['地獄未空，誓不成佛', 'until the hells are empty, I vow not to become a Buddha.']];
+// 佛菩薩說話、特效偈頌都暫時取代「經論法語」卡片（卡片先藏起來），像卡拉 OK 字幕一字一字亮起來。
+// 點這張卡片、或換頁再回首頁，就復原成原本的經論法語。
+// parts：[{ t: 文字, neu: 這次新說的（要逐字亮起）, br: 自成一行 }]
+function cardSay(o) {
+  const hero = app.querySelector('.hero'), enc = hero && hero.querySelector('#enc'); if (!enc) return;
+  let c = hero.querySelector('.csay');
+  if (!c) {
+    c = document.createElement('figure'); c.className = 'enc csay'; c.tabIndex = 0; c.setAttribute('role', 'button');
+    c.onclick = () => cardReset();
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cardReset(); } };
+    enc.after(c); enc.style.display = 'none';
+  }
+  c.dataset.kind = o.kind;
+  c.setAttribute('aria-label', T('點一下回到經論法語', 'Tap to return to the scripture quotes'));
+  const fast = matchMedia('(prefers-reduced-motion: reduce)').matches, en = isEn();
+  const step = fast ? 0 : en ? 85 : 120; let d = 0;
+  const bits = t => en ? t.split(/(\s+)/).filter(Boolean) : [...t];
+  const part = q => {
+    const inner = q.neu ? bits(q.t).map(ch => /^\s+$/.test(ch) ? ch : `<span class="kc" style="--d:${(d++ * step)}ms">${esc(ch)}</span>`).join('') : esc(q.t);
+    return `<span class="${q.br ? 'kb ' : ''}${q.neu ? 'kn' : 'ko'}">${inner}</span>`;
+  };
+  c.innerHTML = `<p class="k"><span>${esc(o.who)}</span><span>${esc(o.hint || '')}</span></p>
+    <blockquote class="kar${en ? ' en' : ''}" lang="${en ? 'en' : 'zh-Hant'}" aria-live="polite">${o.parts.map(part).join(en ? ' ' : '')}</blockquote>
+    <cite>${esc(o.src)}</cite><small class="kback">${T('點這張卡片回到經論法語', 'Tap this card to return to the quotes')}</small>`;
+  dispatchEvent(new Event('resize'));
+}
+function cardReset(kind) {
+  const hero = app.querySelector('.hero'), c = hero && hero.querySelector('.csay');
+  if (!c || (kind && c.dataset.kind !== kind)) return;
+  c.remove(); const enc = hero.querySelector('#enc'); if (enc) enc.style.display = '';
+  dispatchEvent(new Event('resize'));
+}
+const DZ_CAP_SRC = ['宣化上人開示常引', 'Often quoted by Venerable Master Hsuan Hua'];
 function dzCap(n) {
-  const p = app.querySelector('.hero .hsix'); if (!p) return;
-  p.querySelector('.c1').textContent = n ? T(...DZ_CAP[0]) : '';
-  p.querySelector('.c2').textContent = n ? T(...DZ_CAP[1]) : ''; // 還沒請菩薩時字幕列不佔位
-  p.classList.toggle('shown', n > 1);
-  const h = p.offsetHeight; if (h !== +p.dataset.h) { p.dataset.h = h; dispatchEvent(new Event('resize')); }
+  if (!n) return cardReset('cap');
+  const [a, b] = DZ_CAP.map(x => T(...x));
+  cardSay({ kind: 'cap', who: T('地藏菩薩大願', 'The great vow of Kṣitigarbha'), src: T(...DZ_CAP_SRC),
+    parts: n === 1 ? [{ t: a, neu: 1, br: 1 }] : [{ t: a, br: 1 }, { t: b, neu: 1, br: 1 }] });
 }
 function dzStep(btn) {
   const g = app.querySelector('.hero .scene .dz'); if (!g) return;
@@ -2210,20 +2243,13 @@ function dzStep(btn) {
 // 點地藏菩薩本人：透明按鈕蓋在菩薩身上，對話框出現在頭上
 function dzHit(hero) {
   const b = document.createElement('button'); b.className = 'dzhit'; b.setAttribute('aria-label', T('地藏菩薩說話', 'Kṣitigarbha speaks'));
-  const say = document.createElement('div'); say.className = 'dzsay'; say.setAttribute('aria-live', 'polite'); say.hidden = true;
-  let timer = 0;
-  const hide = () => { clearTimeout(timer); say.hidden = true; dzI = 0; document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc1); };
-  const away = e => { if (e.target !== b) hide(); };        // 點畫面其他地方就收起來
-  const esc1 = e => { if (e.key === 'Escape') hide(); };
-  // 三句輪流；說完第三句再點一次就收起來（下次從第一句開始）。沒動作 12 秒也自動收起
+  const say = document.createElement('div'); say.className = 'dzsay'; say.hidden = true;   // 舊的浮動對話框不再使用，話改說在經論法語卡片上
+  // 三句輪流；說完第三句再點一次就回到經論法語（下次從第一句開始）
   b.onclick = () => {
-    if (dzI >= DZ_SAY.length) return hide();
+    if (dzI >= DZ_SAY.length) { dzI = 0; return cardReset(); }
     const [z, e, sz, se] = DZ_SAY[dzI]; dzI++;
-    say.innerHTML = `<p><b>${T('地藏菩薩：', 'Kṣitigarbha: ')}</b>${esc(T(z, e))}</p><small>${esc(T(sz, se))}</small><small class="dzn">${dzI < DZ_SAY.length ? T(`再點菩薩聽下一句（${dzI}/${DZ_SAY.length}）`, `Tap him again for the next (${dzI}/${DZ_SAY.length})`) : T('再點一次收起', 'Tap again to close')}</small>`;
-    say.hidden = false; say.classList.remove('in'); say.getBoundingClientRect(); say.classList.add('in');
-    dzPlace(hero);
-    clearTimeout(timer); timer = setTimeout(hide, 12000);
-    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc1);
+    cardSay({ kind: 'say', who: T('地藏菩薩', 'Kṣitigarbha'), src: T(sz, se), parts: [{ t: T(z, e), neu: 1 }],
+      hint: dzI < DZ_SAY.length ? T(`再點菩薩 ${dzI}/${DZ_SAY.length}`, `Tap him again ${dzI}/${DZ_SAY.length}`) : T('再點收起', 'Tap again to close') });
     if (shopS().chant && dzI === 1) chantSay('地藏王菩薩');
   };
   hero.append(b, say);
@@ -2542,16 +2568,11 @@ function sxApply(n) {
   for (let k = 0; k < 6; k++) { g.classList.toggle('d' + k, k < done); g.classList.toggle('f' + k, k === focus); g.classList.toggle('l' + (k + 1), k < done); }
 }
 function sxCap(n) {
-  const p = app.querySelector('.hero .hsix'); if (!p) return;
-  const [a, b] = SIX_CAP;
-  if (isEn()) n = 0;                                                          // 英文模式不出字幕（英文太長，擋住場景）
-  p.querySelector('.c1').textContent = n ? T(a[0], a[1]) : '';
-  p.querySelector('.c2').textContent = n > 1 ? T(b[0], b[1]) : '';
-  const c3 = p.querySelector('.c3'); if (c3) c3.textContent = n > 1 ? T(...SIX_CAP_SRC) : '';
-  p.classList.toggle('shown', n > 1);
-  const h = p.offsetHeight; if (h !== +p.dataset.h) { p.dataset.h = h; dispatchEvent(new Event('resize')); }
+  if (!n) return cardReset('cap');
+  const [a, b] = SIX_CAP.map(x => T(...x));
+  cardSay({ kind: 'cap', who: T('世尊偈答', 'The Buddha answers in verse'), src: T(...SIX_CAP_SRC),
+    parts: n === 1 ? [{ t: a, neu: 1 }] : [{ t: a }, { t: b, neu: 1 }] });
 }
-// 按鈕：大地六種震動、天雨寶華，字幕現《普門品》偈；之後變「求甘露」
 function sxQuake(btn) {
   const g = sxRoot(); if (!g) return;
   const lab = t => { btn.querySelector('span').textContent = t; };
@@ -2567,23 +2588,15 @@ function sxQuake(btn) {
 }
 function sxHit(hero) {
   const b = document.createElement('button'); b.className = 'dzhit'; b.setAttribute('aria-label', T('觀世音菩薩說大悲願', 'Guanyin speaks the vows of great compassion'));
-  const say = document.createElement('div'); say.className = 'dzsay'; say.setAttribute('aria-live', 'polite'); say.hidden = true;
-  let timer = 0;
-  const off = () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc1); };
-  const hide = () => { clearTimeout(timer); say.hidden = true; off(); };       // 收起對話框；六道的轉變保留
-  const away = e => { if (e.target !== b) hide(); };
-  const esc1 = e => { if (e.key === 'Escape') hide(); };
+  const say = document.createElement('div'); say.className = 'dzsay'; say.hidden = true;     // 話說在經論法語卡片上
   const N = SIX_SAY.length * 2;
   b.onclick = () => {
-    if (sxI >= N) { hide(); sxI = 0; sxApply(0); return; }                    // 六句說完再點：收起並回到最初
+    if (sxI >= N) { sxI = 0; sxApply(0); return cardReset(); }                  // 六句說完再點：回到經論法語，六道回到最初
     const k = Math.floor(sxI / 2), [z1, e1, z2, e2] = SIX_SAY[k], second = sxI % 2 === 1; sxI++;
-    const text = second ? `<span class="dzz0">${esc(T(z1, e1))}</span>${esc(T(z2, e2))}` : esc(T(z1, e1));
-    const hint = sxI < N ? T(`再點菩薩（${sxI}/${N}）`, `Tap again (${sxI}/${N})`) : T('六道都轉了；再點一次收起，從頭開始', 'All six paths are transformed. Tap again to close and start over');
-    say.innerHTML = `<p><b>${T('觀世音菩薩：', 'Guanyin: ')}</b>${text}</p><small>${esc(T(...SIX_SRC))}</small><small class="dzn">${hint}</small>`;
-    say.hidden = false; say.classList.remove('in'); say.getBoundingClientRect(); say.classList.add('in');
-    sxApply(sxI); dzPlace(hero);
-    clearTimeout(timer); timer = setTimeout(hide, 14000);
-    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc1);
+    const parts = second ? [{ t: T(z1, e1) }, { t: T(z2, e2), neu: 1 }] : [{ t: T(z1, e1), neu: 1 }];
+    const hint = sxI < N ? T(`點畫面 ${sxI}/${N}`, `Tap the scene ${sxI}/${N}`) : T('六道都轉了，再點從頭', 'All six transformed · tap to restart');
+    cardSay({ kind: 'say', who: T('觀世音菩薩', 'Guanyin Bodhisattva'), src: T(...SIX_SRC), parts, hint });
+    sxApply(sxI);
     if (shopS().chant && sxI === 1) chantSay('觀音菩薩');
   };
   hero.append(b, say);
