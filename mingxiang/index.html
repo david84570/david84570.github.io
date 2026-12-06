@@ -322,7 +322,9 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .heat{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px;margin-top:8px}
 .heat i{aspect-ratio:1;border-radius:4px;background:var(--surface-2)}
 .weak{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
-.weak span{color:var(--bad);font-size:13px;white-space:nowrap}
+.weak span{flex:0 1 48%;min-width:0;color:var(--bad);font-size:13px;line-height:1.45;text-align:right;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.weak b{flex:1 1 52%;min-width:0}
+html{overflow-x:clip}
 .weak b{font-weight:500;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* 錯題本 */
 .wentry{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -450,6 +452,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .dzsay .dzn{color:#a8805a;font-size:10.5px;margin-top:5px}
 .dzsay.tight{padding:6px 10px 5px;font-size:12.5px;line-height:1.42}.dzsay.tight .dzz{display:none}.dzsay.tight small{font-size:10px;margin-top:2px}.dzsay.tight .dzn{display:none}
 .hsix.dzc:not(:has(.c1:not(:empty))){display:none}
+.hsix.sxc span{display:inline}.hsix.sxc{font-size:min(15px,3.55vw);letter-spacing:0}.hsix.sxc .c3{margin-top:1px}
 @media (max-height:720px){.hsix.dzc.en{font-size:12px;line-height:16px;min-height:0}.hsix.dzc .c3{font-size:10px}}
 .tsay{position:absolute;z-index:4;box-sizing:border-box;padding:7px 11px 6px;border-radius:12px;background:rgba(255,250,236,.94);color:#2e2216;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 1px rgba(232,196,120,.8);font:500 13px/1.5 'Noto Serif TC','Songti TC',serif;pointer-events:none}
 .tsay b{display:block;font:700 11px/1.4 var(--sans,system-ui);letter-spacing:.04em;color:#9a5a1a;margin-bottom:1px}.tsay p{margin:0}.tsay small{display:block;margin-top:3px;font:400 10.5px/1.35 var(--sans,system-ui);color:#8a6a4a}
@@ -2121,7 +2124,7 @@ function sceneHook() {
   const wrap = document.createElement('div'); wrap.className = 'hgw';
   wrap.innerHTML = `<button class="hyao" aria-label="${T(...g.aria)}">${giftIcon(g.item, 22)}<span>${T(...g.chip)}</span></button><button class="hchant" aria-pressed="${!!shopS().chant}" aria-label="${T('念佛音效：', 'Chanting sound: ') + g.chant}">${chantIcon(!!shopS().chant)}</button>`;
   const capd = key === 'sixpaths' || key === 'dizang';
-  if (capd) { wrap.classList.add('six'); wrap.insertAdjacentHTML('beforeend', `<p class="hsix dzc${isEn() ? ' en' : ''}" aria-live="polite"><span class="c1"></span><span class="c2"></span>${key === 'sixpaths' ? '<small class="c3"></small>' : ''}</p>`); }
+  if (capd) { wrap.classList.add('six'); wrap.insertAdjacentHTML('beforeend', `<p class="hsix dzc${isEn() ? ' en' : ''}${key === 'sixpaths' ? ' sxc' : ''}" aria-live="polite"><span class="c1"></span><span class="c2"></span>${key === 'sixpaths' ? '<small class="c3"></small>' : ''}</p>`); }
   hero.append(wrap);
   const chip = wrap.querySelector('.hyao');
   if (key === 'sixpaths') {
@@ -2233,6 +2236,11 @@ function dzPlace(hero) {
   // 點擊範圍＝菩薩身體（.dzb：頭頂到蓮座，含錫杖）
   const bl = r.left, br = r.right, bt = r.top;
   Object.assign(b.style, { left: bl - hr.left + 'px', top: bt - hr.top + 'px', width: br - bl + 'px', height: r.bottom - bt + 'px' });
+  if (sceneKey() === 'sixpaths') {                                            // 六道：點場景任何地方都能觸發（按鈕列以下、學習卡以上）
+    const gw = hero.querySelector('.hgw'), lw = hero.querySelector('.hbk') || hero.querySelector('.hacts');
+    const t0 = (gw ? gw.getBoundingClientRect().bottom : bt) + 4, b0 = (lw ? lw.getBoundingClientRect().top : r.bottom) - 4;
+    Object.assign(b.style, { left: '0px', width: hr.width + 'px', top: t0 - hr.top + 'px', height: Math.max(40, b0 - t0) + 'px', borderRadius: '0' });
+  }
   if (say.hidden) return;
   const low = hero.querySelector('.hbk') || hero.querySelector('.hacts');
   const card = hero.querySelector('.hmid') && hero.querySelector('.hmid').lastElementChild;
@@ -2536,6 +2544,7 @@ function sxApply(n) {
 function sxCap(n) {
   const p = app.querySelector('.hero .hsix'); if (!p) return;
   const [a, b] = SIX_CAP;
+  if (isEn()) n = 0;                                                          // 英文模式不出字幕（英文太長，擋住場景）
   p.querySelector('.c1').textContent = n ? T(a[0], a[1]) : '';
   p.querySelector('.c2').textContent = n > 1 ? T(b[0], b[1]) : '';
   const c3 = p.querySelector('.c3'); if (c3) c3.textContent = n > 1 ? T(...SIX_CAP_SRC) : '';
