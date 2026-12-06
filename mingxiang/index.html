@@ -2061,16 +2061,18 @@ function chantLoad(name) {
   return (chantBufs[name] = new Promise(res => ac.decodeAudioData(u.buffer, res, () => res(null))));
 }
 function chantCtx() { try { chantAC = chantAC || new (window.AudioContext || window.webkitAudioContext)(); if (chantAC.state === 'suspended') chantAC.resume(); } catch (e) { chantAC = null; } return chantAC; }
-let chantSrc = null; // 正在播的真人錄音（關掉念佛或離開場景時要停）
+let chantSrc = null, chantGen = 0; // 正在播的真人錄音（關掉念佛或離開場景時要停）；chantGen：每次開／關換一代，舊的循環一律作廢
+const chantLive = new Set();      // 所有還在響的錄音，停的時候全部停掉
 // 在 at 秒（AudioContext 時間）唱出聖號；回傳 Promise<秒數>：真人錄音的長度，旋律則為 0
-function chantPlay(name, at) {
+function chantPlay(name, at, gen) {
   return chantLoad(name).then(buf => {
     const ac = chantAC; if (!ac) return 0;
+    if (gen !== undefined && gen !== chantGen) return -1;   // 解碼期間已經關掉或重開：這一輪不再出聲（避免兩條循環同時唱）
     const t0 = Math.max(at, ac.currentTime + .05);
     if (!buf) { chantMelody(name, t0); return 0; }
     const src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = buf; g.gain.value = 1.2; src.connect(g); g.connect(ac.destination); src.start(t0);
-    src._n = name; chantSrc = src; src.onended = () => { if (chantSrc === src) chantSrc = null; };
+    src._n = name; chantSrc = src; chantLive.add(src); src.onended = () => { chantLive.delete(src); if (chantSrc === src) chantSrc = null; };
     return buf.duration + (t0 - ac.currentTime);
   });
 }
@@ -2100,9 +2102,9 @@ function chantBeat() {
   if (!g || !shopS().chant || !document.querySelector('.hero .hchant')) return chantStop();
   chantCtx();
   if (!chantAC) return;
-  const ac = chantAC, t = ac.currentTime, my = chantTimer;
-  chantPlay(g.chant, t + .6).then(sec => {
-    if (chantTimer !== my) { if (chantSrc) { try { chantSrc.stop(); } catch (e) {} chantSrc = null; } return; }
+  const ac = chantAC, t = ac.currentTime, my = chantGen;
+  chantPlay(g.chant, t + .6, my).then(sec => {
+    if (chantGen !== my || sec < 0) return;
     if (!sec) {
       const out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
       const pad = ac.createGain(); pad.gain.setValueAtTime(.0001, t); pad.gain.exponentialRampToValueAtTime(.05, t + 1.5); pad.gain.setValueAtTime(.05, t + 5); pad.gain.exponentialRampToValueAtTime(.0001, t + 7.6); pad.connect(out);
@@ -2111,8 +2113,20 @@ function chantBeat() {
     chantTimer = setTimeout(chantBeat, sec ? (sec + 2) * 1000 : 8000);
   });
 }
-function chantStart() { if (chantTimer || !shopS().chant) return; chantTimer = -1; chantBeat(); }
-function chantStop() { clearTimeout(chantTimer); chantTimer = 0; if (chantSrc) { try { chantSrc.stop(); } catch (e) {} chantSrc = null; } }
+function chantStart() {
+  if (chantTimer || !shopS().chant) return;
+  if (typeof ambStop === 'function') ambStop();   // 首頁念佛和殿堂／禪園的背景聲不同時響
+  chantGen++; chantTimer = -1; chantBeat();
+}
+function chantStop() {
+  chantGen++; clearTimeout(chantTimer); chantTimer = 0; chantSrc = null;
+  chantLive.forEach(src => { try { src.stop(); } catch (e) {} }); chantLive.clear();
+}
+// 切到別的 App、鎖螢幕或另一個分頁：所有聲音暫停，回來再繼續。開著兩個分頁時，看不到的那個不會跟著唱
+document.addEventListener('visibilitychange', () => {
+  const ctxs = [chantAC, typeof ambCtx !== 'undefined' && ambCtx, typeof meritAudio !== 'undefined' && meritAudio].filter(Boolean);
+  ctxs.forEach(c => { try { document.hidden ? c.suspend() : c.resume(); } catch (e) {} });
+});
 const chantIcon = on => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/>${on ? '<path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/>' : '<path d="M17 9.5l5 5M22 9.5l-5 5"/>'}</svg>`;
 
 // 首頁換成這幾幅場景時：右側放「領法寶」與「念佛音效」兩顆按鈕，上緣不蓋法語卡、下緣不碰備份提示與學習按鈕
@@ -3825,6 +3839,7 @@ function ambStop() {
 function ambSetVol(v) { ambVol = v; if (ambOut && ambCtx) ambOut.gain.setTargetAtTime(v, ambCtx.currentTime, .1); }
 function ambStart(kind) {
   ambStop();
+  if (typeof chantStop === 'function') chantStop();   // 不和首頁念佛同時響
   if (!kind || kind === 'silence') return;
   const ac = ambAC(); if (!ac) return;
   ambKind = kind;
