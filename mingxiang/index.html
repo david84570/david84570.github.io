@@ -1141,7 +1141,7 @@ document.addEventListener('click', e => {
 /* ---------- 祖師冊：讀完祖師在 app 裡的一本書（獎章銅級以上）得一片碎片，集滿合成這位祖師 ----------
    2026-12-05 David 定案：著作越多越難集；點進去看簡介、宗派、別稱、著作；著作還沒做進 app 的祖師先列出、標「未推出」。
    碎片完全由書的獎章算出，所以別人的祖師冊可以直接從排行榜上傳的徽章碼算，不必改後端。
-   近代祖師（宣化上人、妙境長老等）先不放。 */
+   2026-12-06：加印光大師；近代大德先放印順導師、玅境長老（著作以後做進 app）；講記歸「疏」。 */
 const ZU_GROUPS = [
   // [代碼, 中文, 英文, 底色, 墨色, 印文]
   ['in', '印度論師', 'Indian masters', '#f3e4c6', '#7a4a1c', '論'],
@@ -1153,6 +1153,7 @@ const ZU_GROUPS = [
   ['pl', '淨土宗', 'Pure Land school', '#e3eaf3', '#2f4f7a', '淨'],
   ['ch', '禪宗', 'Chan school', '#e7e5dd', '#3d3a33', '禪'],
   ['vn', '律宗', 'Vinaya school', '#efe4d6', '#6e4326', '律'],
+  ['md', '近代大德', 'Modern masters', '#e8e4ee', '#4b3f6b', '近'],
 ];
 // w：[書名, 英文, app 裡的書 id 或 null（未推出）, 關係：'' 著／'譯'／'說'／'疏'／'傳']
 const ZUSHI = [
@@ -1252,6 +1253,10 @@ const ZUSHI = [
     b: '明末四大師之一，通台、賢、性、相各宗，最後歸心淨土。所作《阿彌陀經要解》九天寫成，印光大師讚為古今第一。',
     be: 'One of the four great masters of the late Ming, versed in every school, who settled in the Pure Land. He wrote the Essentials of the Amitābha Sūtra in nine days; Yinguang called it the finest ever written.',
     w: [['阿彌陀經要解', 'Essentials of the Amitābha Sūtra', 'jt.6', '疏'], ['靈峰宗論', 'Collected Works of Lingfeng', null]] },
+  { id: 'yinguang', g: 'pl', n: '印光大師', ne: 'Yinguang', a: '常慚愧僧', ae: 'Monk of Constant Shame', y: '1862–1940', s: '淨土宗十三祖', se: 'Thirteenth Pure Land patriarch',
+    b: '陝西郃陽人，二十一歲在終南山出家。一生不收剃度弟子、不做住持，用書信開導無數人老實念佛，信稿編成《印光法師文鈔》。晚年在蘇州靈巖山寺安詳往生。',
+    be: 'From Heyang in Shaanxi, ordained at twenty-one in the Zhongnan mountains. He never took tonsure disciples or served as abbot, yet guided countless people to recite the Buddha’s name through his letters, collected as the Writings of Master Yinguang. He passed away peacefully at Lingyan Temple in Suzhou.',
+    w: [['印光法師文鈔', 'Writings of Master Yinguang', null]] },
   { id: 'bodhidharma', g: 'ch', n: '菩提達摩', ne: 'Bodhidharma', a: '達磨祖師', ae: '', y: '？–536（傳）', s: '禪宗初祖', se: 'First Chan patriarch',
     b: '南印度人，梁時渡海來華。相傳在少林寺面壁九年，傳法給慧可，是中國禪宗的初祖。',
     be: 'From South India, he reached China by sea in the Liang dynasty. Tradition says he sat facing a wall at Shaolin for nine years and passed the Dharma to Huike.',
@@ -1264,6 +1269,14 @@ const ZUSHI = [
     b: '住終南山弘揚《四分律》，開創南山律宗，漢傳出家戒律至今依他的註疏。也參與玄奘大師的譯場。',
     be: 'On Mount Zhongnan he taught the Four-Part Vinaya and founded the Nanshan school, whose commentaries Chinese monastics still follow. He also served in Xuanzang’s translation bureau.',
     w: [['四分律刪繁補闕行事鈔', 'Commentary on Vinaya Practice', null], ['續高僧傳', 'Further Biographies of Eminent Monks', null]] },
+  { id: 'yinshun', g: 'md', n: '印順導師', ne: 'Yinshun', a: '印順法師', ae: 'Master Yinshun', y: '1906–2005', s: '人間佛教', se: 'Humanistic Buddhism',
+    b: '浙江海寧人，二十五歲出家，親近太虛大師。深入三藏與印度佛教史，提倡人間佛教；著作編成《妙雲集》《華雨集》等。1973 年以《中國禪宗史》獲日本大正大學博士。',
+    be: 'From Haining in Zhejiang, ordained at twenty-five, he studied under Master Taixu. A deep reader of the canon and of Indian Buddhist history, he championed Humanistic Buddhism; his writings fill the Miaoyun and Huayu collections. In 1973 Taishō University awarded him a doctorate for his History of Chinese Chan.',
+    w: [['成佛之道', 'The Way to Buddhahood', null], ['佛法概論', 'Outline of the Buddhadharma', null], ['學佛三要', 'Three Essentials of Learning Buddhism', null], ['中觀論頌講記', 'Lectures on the Middle Treatise', null, '疏']] },
+  { id: 'miaojing', g: 'md', n: '玅境長老', ne: 'Miaojing', a: '妙境長老、妙老', ae: 'Master Miu King', y: '1930–2003', s: '法雲寺開山', se: 'Founder of Fa Yun Monastery',
+    b: '黑龍江人，十八歲出家，依倓虛老法師受具足戒，倓老為他改名玅境。在香港東林念佛堂用功多年，1973 年赴美弘法，1990 年創立法雲寺，後遷新墨西哥州。一生講經論不斷，晚年講完《瑜伽師地論・本地分》五十卷。',
+    be: 'From Heilongjiang, ordained at eighteen, he received full ordination from Master Tanxu, who gave him the name Miaojing. After years of practice at Tung Lin Nien Fo Tang in Hong Kong he went to America in 1973 and founded Fa Yun Monastery in 1990, later moved to New Mexico. He lectured on sūtras and treatises all his life, completing the first fifty fascicles of the Yogācārabhūmi.',
+    w: [['好自端嚴（開示集）', 'Talks: Adorn Yourself Well', null], ['瑜伽師地論講記', 'Lectures on the Yogācārabhūmi', null, '疏'], ['妙法蓮華經講記', 'Lectures on the Lotus Sūtra', null, '疏'], ['攝大乘論講記', 'Lectures on the Mahāyānasaṃgraha', null, '疏']] },
 ];
 const zuGroup = Object.fromEntries(ZU_GROUPS.map(g => [g[0], g]));
 const zuById = Object.fromEntries(ZUSHI.map(z => [z.id, z]));
