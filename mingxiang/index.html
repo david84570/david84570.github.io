@@ -1008,6 +1008,7 @@ const ICON = {
   bell: '<svg class="i" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>',
   redo: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>',
   mail: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 7 8.5-7"/></svg>',
+  friends: '<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c3 .1 5.5 2.2 5.5 5.3"/></svg>',
   shop: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3c2.5 3 2.6 6.4 0 9.6C9.4 9.4 9.5 6 12 3zM4.5 9.5c3.6.3 6 2.5 7.5 6-4.4.4-7.3-1.8-7.5-6zM19.5 9.5c-3.6.3-6 2.5-7.5 6 4.4.4 7.3-1.8 7.5-6zM5 19h14"/></svg>',
   hall: '<svg class="i" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v10h14V10M3 20h18M10 20v-5a2 2 0 0 1 4 0v5"/></svg>',
   fb: '<svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>',
@@ -1033,7 +1034,7 @@ function home() {
       <button class="hme" id="gome" aria-label="${T('個人檔案', 'Profile')}">${avatarHtml(40)}</button>
       <span class="hstreak">${sk ? T(`連續 ${sk} 天`, `${sk}-day streak`) : T('今天是第一天', 'Day one')}</span>
       ${typeof meritBal === 'function' ? `<button class="hmerit" id="gomerit" aria-label="${T(`福報商店，${meritBal()} 點`, `Merit shop, ${meritBal()} points`)}">${ICON.shop}<b>${meritBal()}</b></button>` : ''}
-      ${PROFILE.mail ? `<button class="hmail${PROFILE.mail() ? ' dot' : ''}" id="gomail" aria-label="${T('信箱', 'Mailbox')}${PROFILE.mail() ? T('（有新信）', ' (new)') : ''}">${ICON.mail}</button>` : ''}
+      ${PROFILE.mail ? `<button class="hmail${PROFILE.mail() ? ' dot' : ''}" id="gomail" aria-label="${T('好友', 'Friends')}${PROFILE.mail() ? T('（有新消息）', ' (new)') : ''}">${ICON.friends}</button>` : ''}
       <button class="hlang" id="hlang" aria-label="切換語言 Switch language">${T('EN', '中文')}</button>
     </header>
     <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}">${esc(sceneName())}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}</div>
@@ -1093,7 +1094,7 @@ function me() {
   const hasMerit = typeof meritBal === 'function';
   const got = Object.entries(bm).filter(([, v]) => v && v.l).sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || b[1].l - a[1].l);
   const stats = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學', 'Learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('答對', 'Correct')]];
-  const study = (PROFILE.mail ? [['mail', ICON.mail, T('信箱', 'Mailbox'), PROFILE.mail() ? '<i class="mdot"></i>' : '']] : [])
+  const study = (PROFILE.mail ? [['mail', ICON.friends, T('好友・通知・信件', 'Friends · notices · letters'), PROFILE.mail() ? '<i class="mdot"></i>' : '']] : [])
     .concat([['books', ICON.books, T('我的書', 'My books'), ''], ['stats', ICON.stats, T('學習進度・備份', 'Progress · backup'), '']])
     .concat(PROFILE.board ? [['board', ICON.board, T('排行榜', 'Leaderboard'), '']] : [])
     .concat(hasMerit ? [['hall', ICON.hall, T('萬佛殿', 'Buddha hall'), '']] : [])
@@ -1215,13 +1216,14 @@ function badgeTile(key, lv, size = 52) {
 function badgeWall(map, own) {
   const shields = SETS.map(x => [x.key, (map[x.key] || { l: 0 }).l]);
   const vols = BOOKS.filter(b => map[b.id] && map[b.id].l).map(b => [b.id, map[b.id].l, map[b.id].at || 0]).sort((a, b) => b[2] - a[2] || b[1] - a[1]);
-  const tab = ['vol', 'ms'].includes(badgeTab) && (badgeTab !== 'ms' || typeof msWall === 'function') ? badgeTab : 'whole';
+  const msOn = own && typeof msWall === 'function'; // 12-06 David：里程碑（稱號）只給自己看；別人主頁只顯示對方裝備的那一個稱號
+  const tab = ['vol', 'ms'].includes(badgeTab) && (badgeTab !== 'ms' || msOn) ? badgeTab : 'whole';
   const msN = typeof MS_KEYS !== 'undefined' ? MS_KEYS.filter(k => map[k] && map[k].l).length : 0;
   return `<div class="bwrap"><div class="seg btabs" role="tablist" aria-label="${T('徽章', 'Badges')}">
       <button role="tab" data-btab="whole" aria-selected="${tab === 'whole'}" class="${tab === 'whole' ? 'on' : ''}">${T(`盾牌 ${shields.filter(s => s[1]).length} / ${shields.length}`, `Shields ${shields.filter(s => s[1]).length} / ${shields.length}`)}</button>
-      <button role="tab" data-btab="vol" aria-selected="${tab === 'vol'}" class="${tab === 'vol' ? 'on' : ''}">${T(`獎章 已得 ${vols.length}`, `Medals ${vols.length} earned`)}</button>${typeof msWall === 'function' ? `<button role="tab" data-btab="ms" aria-selected="${tab === 'ms'}" class="${tab === 'ms' ? 'on' : ''}">${T(`里程碑 ${msN} / ${MS_KEYS.length}`, `Milestones ${msN} / ${MS_KEYS.length}`)}</button>` : ''}</div>
+      <button role="tab" data-btab="vol" aria-selected="${tab === 'vol'}" class="${tab === 'vol' ? 'on' : ''}">${T(`獎章 已得 ${vols.length}`, `Medals ${vols.length} earned`)}</button>${msOn ? `<button role="tab" data-btab="ms" aria-selected="${tab === 'ms'}" class="${tab === 'ms' ? 'on' : ''}">${T(`里程碑 ${msN} / ${MS_KEYS.length}`, `Milestones ${msN} / ${MS_KEYS.length}`)}</button>` : ''}</div>
     <div class="bpane" data-bpane="whole" ${tab === 'whole' ? '' : 'hidden'}><div class="bwall">${shields.map(([k, l]) => badgeTile(k, l, 50)).join('')}</div></div>
-    <div class="bpane" data-bpane="vol" ${tab === 'vol' ? '' : 'hidden'}>${vols.length ? `<div class="bwall">${vols.map(([k, l]) => badgeTile(k, l, 46)).join('')}</div>` : `<p class="note">${own ? T('一本書的每張卡都答對過一次，就得到那本書的銅獎章；每張都熟悉是銀，每張都已熟是金。一套書（多冊的經、整個書架）每本都拿到，就合成那一套的盾牌。', 'Answer every card in a book right once for its bronze medal; silver when every card is familiar, gold when every card is mastered. Earn the medals of every book in a set (a multi-volume sūtra or a whole shelf) and they combine into that set’s shield.') : T('還沒有獎章。', 'No medals yet.')}</p>`}</div>${typeof msWall === 'function' ? `<div class="bpane" data-bpane="ms" ${tab === 'ms' ? '' : 'hidden'}>${msWall(map, own)}</div>` : ''}</div>`;
+    <div class="bpane" data-bpane="vol" ${tab === 'vol' ? '' : 'hidden'}>${vols.length ? `<div class="bwall">${vols.map(([k, l]) => badgeTile(k, l, 46)).join('')}</div>` : `<p class="note">${own ? T('一本書的每張卡都答對過一次，就得到那本書的銅獎章；每張都熟悉是銀，每張都已熟是金。一套書（多冊的經、整個書架）每本都拿到，就合成那一套的盾牌。', 'Answer every card in a book right once for its bronze medal; silver when every card is familiar, gold when every card is mastered. Earn the medals of every book in a set (a multi-volume sūtra or a whole shelf) and they combine into that set’s shield.') : T('還沒有獎章。', 'No medals yet.')}</p>`}</div>${msOn ? `<div class="bpane" data-bpane="ms" ${tab === 'ms' ? '' : 'hidden'}>${msWall(map, own)}</div>` : ''}</div>`;
 }
 // 盾牌／獎章切換：記住上次選的；用事件委派，個人檔案頁和排行榜主頁共用
 let badgeTab = 'whole';
@@ -1375,13 +1377,14 @@ setTimeout(() => onFinish.push(() => setTimeout(() => {
 function titlesPage() {
   const bm = S.badges || {}, cur = msBest(bm, S.title), unitOf = k => k === 'm.day' ? T('天', ' days') : k === 'm.gv' ? T('點', ' pts') : k === 'm.sc' ? T('幅', ' scenes') : T('次', ' times');
   const what = { 'm.day': T('連續修學', 'Daily streak of'), 'm.jg': T('隨喜別人', 'Rejoice in others'), 'm.jr': T('被人隨喜', 'Be rejoiced in'), 'm.gv': T('福報布施', 'Spend merit'), 'm.sc': T('收集付費場景', 'Collect paid scenes') };
-  const opt = (eq, label, sub, ok) => `<button class="ttl${(S.title || '') === eq ? ' on' : ''}" data-eq="${eq}" ${ok ? '' : 'disabled'}><i></i><span><b>${label}</b><small>${sub}</small></span></button>`;
+  // 12-06 David：框的顏色跟稱號等級一樣（銅、銀、金），一眼看出高級稱號
+  const opt = (eq, label, sub, ok, tier = 0) => `<button class="ttl${tier ? ' tt' + tier : ''}${(S.title || '') === eq ? ' on' : ''}" data-eq="${eq}" ${ok ? '' : 'disabled'}><i></i><span><b>${label}</b><small>${tier ? `<em>${[T('銅', 'Bronze'), T('銀', 'Silver'), T('金', 'Gold')][tier - 1]}</em>` : ''}${sub}</small></span></button>`;
   app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button><h1>${T('稱號', 'Titles')}</h1>
   <p class="ttlnow">${T('排行榜上顯示：', 'Shown on the board: ')}${cur ? `<span class="mstt ms${cur.l}">${esc(cur.t)}</span>` : `<b>${T('不顯示', 'none')}</b>`}</p>
   <div class="ttls">${opt('', T('自動', 'Automatic'), T('顯示拿到的最高稱號', 'Show my highest title'), true)}${opt('off', T('不顯示', 'Hide'), T('排行榜上不放稱號', 'No title on the board'), true)}</div>
   ${MS_KEYS.map(k => { const m = SAIZAI.m[k], l = bm[k] ? +bm[k].l || 0 : 0, v = msVal(k);
-    return `<h2 class="ttlh">${esc(T(m.name[0], m.name[1]))}<small>${T(`目前 ${v}`, `Now ${v}`)}${unitOf(k)}</small></h2><div class="ttls">${m.at.map((a, i) =>
-      opt(k.slice(2) + ':' + (i + 1), esc(msTitleOf(k, i + 1)), l > i ? T(`已得到・${what[k]} ${a}${unitOf(k)}`, `Earned · ${what[k]} ${a}${unitOf(k)}`) : T(`${what[k]} ${a}${unitOf(k)}・還差 ${Math.max(0, a - v)}`, `${what[k]} ${a}${unitOf(k)} · ${Math.max(0, a - v)} to go`), l > i)).join('')}</div>`; }).join('')}`;
+    return `<h2 class="ttlh">${esc(T(m.name[0], m.name[1]))}<small>${T(`目前 ${v}`, `Now ${v}`)}${unitOf(k)}</small></h2><div class="ttls tier">${m.at.map((a, i) =>
+      opt(k.slice(2) + ':' + (i + 1), esc(msTitleOf(k, i + 1)), l > i ? T(`已得到・${what[k]} ${a}${unitOf(k)}`, `Earned · ${what[k]} ${a}${unitOf(k)}`) : T(`${what[k]} ${a}${unitOf(k)}・還差 ${Math.max(0, a - v)}`, `${what[k]} ${a}${unitOf(k)} · ${Math.max(0, a - v)} to go`), l > i, i + 1)).join('')}</div>`; }).join('')}`;
   app.querySelectorAll('.ttl[data-eq]').forEach(b => b.onclick = () => { S.title = b.dataset.eq; save(); if (PROFILE.sync) PROFILE.sync(); titlesPage(); });
   bindMeRows();
 }
@@ -1410,6 +1413,12 @@ const fmtAgo = t => { if (!t) return ''; const m = Math.max(0, Math.floor(Date.n
   .ttl{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;border-top:1px solid var(--line)}.ttl:first-child{border-top:0}
   .ttl span{display:flex;flex-direction:column;gap:2px}.ttl b{font-size:14.5px}.ttl small{font-size:12px;color:var(--muted)}
   .ttl i{flex:none;width:18px;height:18px;border-radius:50%;border:1.6px solid var(--muted)}.ttl.on i{border-color:var(--accent,#d97757);background:radial-gradient(circle,var(--accent,#d97757) 0 4.5px,transparent 5px)}
+  .ttls.tier{border:0;border-radius:0;overflow:visible;gap:8px}
+  .ttls.tier .ttl{border:2px solid var(--tc);border-radius:14px;background:linear-gradient(100deg,color-mix(in srgb,var(--tc) 22%,var(--surface,transparent)),color-mix(in srgb,var(--tc) 6%,var(--surface,transparent)) 70%)}
+  .ttls.tier .ttl b{color:var(--tk)}.ttl em{font-style:normal;font-weight:700;font-size:11px;margin-right:6px;padding:0 6px;border-radius:6px;background:var(--tc);color:#fff}
+  .ttl.tt1{--tc:#b8733a;--tk:light-dark(#8a4f22,#e0a274)}.ttl.tt2{--tc:#8e9aa6;--tk:light-dark(#5b6874,#c3ccd5)}.ttl.tt3{--tc:#d4a017;--tk:light-dark(#94700a,#f0cd5a)}
+  .ttls.tier .ttl.tt3:not([disabled]){box-shadow:0 0 0 1px #f3d36b inset,0 3px 12px color-mix(in srgb,#d4a017 35%,transparent)}
+  .ttls.tier .ttl[disabled]{opacity:1;border-style:dashed;background:none;filter:grayscale(.5)}.ttls.tier .ttl[disabled] b,.ttls.tier .ttl[disabled] small{opacity:.6}
   .ttl:hover:not([disabled]){background:color-mix(in srgb,var(--ink) 5%,transparent)}.ttl:focus-visible{outline:2px solid var(--accent,#d97757);outline-offset:-2px}.ttl[disabled]{cursor:default;opacity:.5}
   .mswall{display:flex;flex-direction:column;gap:14px}.msrow{border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px}
   .msrow h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px;font-size:15px}.msrow h3 small{font-size:12px;color:var(--muted);font-weight:400}
@@ -4107,7 +4116,7 @@ function lampSvg(size = 14) { return `<svg class="lamp" width="${size}" height="
 
 /* 贈點連結：網址加 #gift=<代碼>。這裡只存代碼的 SHA-256，原碼不在網頁裡。
    同一個代碼再開一次就收回（測試用完可以還原）。代碼清單在 build 資料夾的 gift_codes.txt（不發布）。 */
-const GIFTS = { '1e147f83370dcdf8bdb7b143637f346000e5565861541b814425493a9911e782': 1000, '58ff3a7900a96d0754d3b53bdbbd18b2cb89db86d8dcd97a4a96a51acb2420ab': 500, '60dd9f077ebbbb970d737698051ffa6d882df4f1695e5c0afc4abd0e67d5bcb6': 1000, 'af1bbe6420835cf53d668c2a77498c9a22757dbadb2ddaf7a38bd0b90932d86d': 200, '28e96fa6b28d7882acf482a8f37432d2a840ff1c363f99a1169eefd8ebbafa6c': 200, '8f64ade4bd7a9a85569bcffc65eb10b98d5bfe4b85dbb58f6ddb90132ea6c1a1': 200, 'cadc5c15ee5ad56b7cc7cc259ff1bdecae1048a09e67ed999827f8946709b3e1': 100, '981d6ae21ef9cf5ff46058dc27c5ec43c7ff980818ec25900bb7fd5151a9ea36': 700, '93f2d1810a11ca948f3aa8e218b8d39f3d176fdead1c41a8537f455ba113109d': 700, '9d7491f9685c65307455009d41e35f61cb3b68b232e28b3a47c0919b6eaa1f48': 600, 'd2118fa0abf1a40cd7a7c06b4165a8cdbe3b61546504867ec2d65f7f54bcd59e': 600, '53078bea4dd1934664167b150d193eb97fa50c15b7b5af02510bb4b07d71c9ec': 600, 'fa114931693e62c14cbb9d56889f0952137b5eadb4a2f4f94af5c4f91779c0dd': 600, 'd6269a15dd4c214458798ea09a4d23ef626cc3cf44f2d758eaa41db281fb6dd7': 600, '7fa70fbf5eebe76d9ad2fac4cdc86a0a5107fcacf718bcd844a6ec1412c281ce': 600, 'f916a928edba57810fc2d26e55b63e2f817e0a69ba8fbf77ef5b4452477a3ddd': 600 };
+const GIFTS = { 'bc914c171a6210e9027a86215f393c5eb953c1c88e207ab89a18905b161ff68d': 99999, '1e147f83370dcdf8bdb7b143637f346000e5565861541b814425493a9911e782': 1000, '58ff3a7900a96d0754d3b53bdbbd18b2cb89db86d8dcd97a4a96a51acb2420ab': 500, '60dd9f077ebbbb970d737698051ffa6d882df4f1695e5c0afc4abd0e67d5bcb6': 1000, 'af1bbe6420835cf53d668c2a77498c9a22757dbadb2ddaf7a38bd0b90932d86d': 200, '28e96fa6b28d7882acf482a8f37432d2a840ff1c363f99a1169eefd8ebbafa6c': 200, '8f64ade4bd7a9a85569bcffc65eb10b98d5bfe4b85dbb58f6ddb90132ea6c1a1': 200, 'cadc5c15ee5ad56b7cc7cc259ff1bdecae1048a09e67ed999827f8946709b3e1': 100, '981d6ae21ef9cf5ff46058dc27c5ec43c7ff980818ec25900bb7fd5151a9ea36': 700, '93f2d1810a11ca948f3aa8e218b8d39f3d176fdead1c41a8537f455ba113109d': 700, '9d7491f9685c65307455009d41e35f61cb3b68b232e28b3a47c0919b6eaa1f48': 600, 'd2118fa0abf1a40cd7a7c06b4165a8cdbe3b61546504867ec2d65f7f54bcd59e': 600, '53078bea4dd1934664167b150d193eb97fa50c15b7b5af02510bb4b07d71c9ec': 600, 'fa114931693e62c14cbb9d56889f0952137b5eadb4a2f4f94af5c4f91779c0dd': 600, 'd6269a15dd4c214458798ea09a4d23ef626cc3cf44f2d758eaa41db281fb6dd7': 600, '7fa70fbf5eebe76d9ad2fac4cdc86a0a5107fcacf718bcd844a6ec1412c281ce': 600, 'f916a928edba57810fc2d26e55b63e2f817e0a69ba8fbf77ef5b4452477a3ddd': 600 };
 // 大家共用的代碼：每人領一次，再開不會收回（只提示已領過）
 const GIFT_ONCE = new Set(['cadc5c15ee5ad56b7cc7cc259ff1bdecae1048a09e67ed999827f8946709b3e1']);
 async function meritGift(code) {
@@ -4951,6 +4960,189 @@ SUBVIEWS.push('garden');
   document.head.append(css);
 }
 
+/* ---------- 好友（12-06 David）：「信箱」改名「好友」，分三欄：好友聊天｜通知（好友邀請、隨喜）｜信件（管理者寫給大家的信）
+   加好友：在排行榜點開對方主頁，隨喜過對方 5 次以上才能送邀請（鼓勵隨喜讚歎）。成為好友後可以聊天。
+   後端 Code.gs v14：fadd／fans／fdel／chat；排行榜回傳 me.f（好友）、me.fin（別人送來的邀請）、me.fout（我送出的）、me.jc（我隨喜過每個人幾次）。
+   S.fr：seen｛代號: 看過聊天到的時間｝、known［已經通知過的好友代號］。 */
+const FR_JOY = 5, FR_POLL = 15000, FR_MAX = 500;
+let frKeep = false, lbFr = null, mailTab = '', frChat = null, frMsgs = null, frErr = '', frTimer = 0, frSending = false;
+const frS = () => { const f = S.fr || (S.fr = {}); if (!f.seen || typeof f.seen !== 'object') f.seen = {}; if (!Array.isArray(f.known)) f.known = []; return f; };
+const frList = () => (lbFr && lbFr.f) || [];
+const frIn = () => (lbFr && lbFr.fin) || [];
+const frOut = () => new Set((lbFr && lbFr.fout) || []);
+const frJc = p => ((lbFr && lbFr.jc) || {})[p] || 0;
+const frIsNew = c => !frS().known.includes(c.p);
+const frUnread = c => !!c.li && (c.lt || 0) > (frS().seen[c.p] || 0);
+const frDotFr = () => frList().filter(c => frIsNew(c) || frUnread(c)).length;
+const frDotNt = () => frIn().length + mailItems().filter(x => x.joy && x.unread).length;
+const frDotLt = () => mailItems().filter(x => !x.joy && x.unread).length;
+const frDots = () => frDotFr() + frDotNt() + frDotLt();
+function frSync(d) { if (d && d.me) lbFr = { f: d.me.f || [], fin: d.me.fin || [], fout: d.me.fout || [], jc: d.me.jc || {} }; }
+const frPost = body => lbFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ id: lbMe().id, key: lbMe().key }, body)) });
+async function frAct(act, to, extra = {}) {
+  const d = await frPost(Object.assign({ act, to }, extra));
+  lbData = d; meritSync(d); return d;
+}
+const frErrMsg = e => /need joy/.test(e.message) ? T(`要先隨喜對方 ${FR_JOY} 次，才能送好友邀請。`, `Rejoice in them ${FR_JOY} times before sending a friend request.`)
+  : /pending/.test(e.message) ? T('邀請已經送出，等對方回覆。', 'Request already sent; waiting for a reply.')
+  : /already/.test(e.message) ? T('你們已經是好友了。', 'You are already friends.')
+  : /declined/.test(e.message) ? T('對方婉拒了，過幾天再試。', 'They declined; try again in a few days.')
+  : /full/.test(e.message) ? T('好友已滿 100 位。', 'You have 100 friends already.')
+  : /no row/.test(e.message) ? T('先到排行榜上傳一次成績。', 'Upload your score on the leaderboard first.')
+  : /not friends/.test(e.message) ? T('你們還不是好友。', 'You are not friends yet.')
+  : /limit/.test(e.message) ? T('今天傳的訊息到上限了，明天再聊。', 'That is today’s message limit; talk tomorrow.')
+  : /too long/.test(e.message) ? T(`一句最多 ${FR_MAX} 字。`, `Up to ${FR_MAX} characters.`)
+  : /bad action|bad request|no name/.test(e.message) ? T('伺服器還沒更新好友功能，請稍後再試。', 'The server does not have friends yet; try again later.')
+  : T('連不上伺服器，稍後再試。', 'Cannot reach the server; try again later.');
+const frAvatar = (c, size) => frameWrap(lbAvatar(lbLevel(c.s || 0), size), c.fr);
+
+/* 排行榜主頁上的「加好友」按鈕 */
+function frBtn(r) {
+  if (!r || !r.p || r.me || !lbFr) return '';
+  const f = frList().find(c => c.p === r.p), inv = frIn().find(c => c.p === r.p), n = frJc(r.p);
+  const [cls, lab, dis] = f ? ['on', T('好友・傳訊息', 'Friends · message'), '']
+    : frOut().has(r.p) ? ['', T('已送出好友邀請', 'Friend request sent'), 'disabled']
+    : inv ? ['go', T('接受好友邀請', 'Accept friend request'), '']
+    : n < FR_JOY ? ['', T(`再隨喜 ${FR_JOY - n} 次就能加好友（${n}／${FR_JOY}）`, `Rejoice ${FR_JOY - n} more time${FR_JOY - n > 1 ? 's' : ''} to add as friend (${n}/${FR_JOY})`), 'disabled']
+    : ['go', T('加為好友', 'Add as friend'), ''];
+  return `<button class="frbtn ${cls}" id="frbtn" ${dis}>${FR_ICON}<span>${lab}</span></button>`;
+}
+function frBind(dlg, r, close) {
+  const b = dlg.querySelector('#frbtn'); if (!b) return;
+  b.onclick = async () => {
+    const f = frList().find(c => c.p === r.p);
+    if (f) { close(); frChat = f.p; mailTab = 'fr'; frKeep = true; return go('mail'); }
+    b.disabled = true;
+    try {
+      const inv = frIn().find(c => c.p === r.p);
+      await frAct(inv ? 'fans' : 'fadd', r.p, inv ? { ok: 1 } : {});
+      if (inv) frKnow(r.p);
+      meritToast(inv ? T(`你和 ${r.n} 成為好友了`, `You and ${r.n} are now friends`) : frList().some(c => c.p === r.p) ? T(`你和 ${r.n} 成為好友了`, `You and ${r.n} are now friends`) : T('好友邀請已送出', 'Friend request sent'));
+    } catch (e) { meritToast(frErrMsg(e)); }
+    b.outerHTML = frBtn(r); frBind(dlg, r, close);
+  };
+}
+function frKnow(p) { const s = frS(); if (!s.known.includes(p)) { s.known.push(p); save(); } }
+
+/* 好友頁：上面三個分頁，左到右＝好友、通知、信件 */
+function frTabs() {
+  const tabs = [['fr', T('好友', 'Friends'), frDotFr()], ['nt', T('通知', 'Notices'), frDotNt()], ['lt', T('信件', 'Letters'), frDotLt()]];
+  return `<div class="frtabs" role="tablist" aria-label="${T('好友頁分類', 'Friends sections')}">${tabs.map(([k, l, n]) => `<button role="tab" data-mt="${k}" aria-selected="${mailTab === k}" class="${mailTab === k ? 'on' : ''}">${l}${n ? `<i>${n > 99 ? '99+' : n}</i>` : ''}</button>`).join('')}</div>`;
+}
+function frPickTab() { if (!mailTab) mailTab = frDotFr() ? 'fr' : frDotNt() ? 'nt' : frDotLt() ? 'lt' : 'fr'; }
+function frBindTabs() {
+  app.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { mailTab = b.dataset.mt; mailEdit = false; mailPick = new Set(); mailUndo = null; mail(); });
+}
+const frAgo = c => c.t ? fmtAgo(c.t) : '';
+function frListHtml() {
+  const fs = frList().slice().sort((a, b) => (frIsNew(b) - frIsNew(a)) || (frUnread(b) - frUnread(a)) || (b.lt || b.at || 0) - (a.lt || a.at || 0));
+  if (!lbFr) return `<p class="note">${T('先到排行榜上傳一次成績，就可以加好友。', 'Upload your score on the leaderboard once to start adding friends.')}</p>`;
+  return `${fs.length ? `<div class="mlist frl">${fs.map(c => `<button class="mrow frrow${frUnread(c) || frIsNew(c) ? ' unread' : ''}" data-fc="${esc(c.p)}">${frAvatar(c, 40)}<span class="mmain"><span class="mtop"><b>${esc(c.n)}</b><small>${c.lt ? mailDate(c.lt) : ''}</small></span>
+      <span class="mprev">${frIsNew(c) ? T('新好友・打個招呼吧', 'New friend · say hello') : frUnread(c) ? T('有新訊息', 'New message') : c.lt ? T('點開看聊天紀錄', 'Open the conversation') : T('還沒聊過', 'No messages yet')}${frAgo(c) ? `・${T('上線', 'seen')} ${frAgo(c)}` : ''}</span></span></button>`).join('')}</div>`
+    : `<p class="note">${T('還沒有好友。在排行榜點開同修的主頁，隨喜他 5 次之後，就可以按「加為好友」。', 'No friends yet. Open someone’s profile on the leaderboard; after rejoicing in them 5 times you can tap “Add as friend”.')}</p>`}
+    ${frOut().size ? `<p class="msum">${T(`已送出 ${frOut().size} 個邀請，等對方回覆。`, `${frOut().size} request${frOut().size > 1 ? 's' : ''} sent, waiting for a reply.`)}</p>` : ''}`;
+}
+function frInvHtml() {
+  const inv = frIn(); if (!inv.length) return '';
+  return `<p class="h2">${T('好友邀請', 'Friend requests')}</p><div class="mlist frinv">${inv.map(c => `<div class="mrow">${frAvatar(c, 40)}<span class="mmain"><span class="mtop"><b>${esc(c.n)}</b><small>${c.at ? mailDate(c.at) : ''}</small></span>
+    <span class="mprev">${T('想和你成為好友', 'would like to be friends')}</span><span class="frans"><button class="sbtn buy" data-fa="${esc(c.p)}">${T('接受', 'Accept')}</button><button class="sbtn" data-fn="${esc(c.p)}">${T('婉拒', 'Decline')}</button></span></span></div>`).join('')}</div>`;
+}
+function frBindPane() {
+  app.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { frChat = b.dataset.fc; frMsgs = null; mail(); });
+  const ans = (p, ok, b) => async () => {
+    app.querySelectorAll('[data-fa],[data-fn]').forEach(x => x.disabled = true);
+    const c = frIn().find(x => x.p === p);
+    try { await frAct('fans', p, { ok }); if (ok) frKnow(p); if (c) meritToast(ok ? T(`你和 ${c.n} 成為好友了`, `You and ${c.n} are now friends`) : T('已婉拒', 'Declined')); }
+    catch (e) { meritToast(frErrMsg(e)); }
+    if (view === 'mail') mail();
+  };
+  app.querySelectorAll('[data-fa]').forEach(b => b.onclick = ans(b.dataset.fa, 1, b));
+  app.querySelectorAll('[data-fn]').forEach(b => b.onclick = ans(b.dataset.fn, 0, b));
+}
+
+/* 聊天 */
+function frBubbles() {
+  if (frErr) return `<p class="note">${esc(frErr)}</p>`;
+  if (!frMsgs) return `<p class="empty">${T('載入中…', 'Loading…')}</p>`;
+  if (!frMsgs.length) return `<p class="note frhi">${T('還沒有訊息。打個招呼，隨喜對方的用功吧。', 'No messages yet. Say hello and rejoice in their practice.')}</p>`;
+  let day = '';
+  return frMsgs.map(m => { const d = new Date(m.t).toLocaleDateString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', weekday: 'short' });
+    const sep = d !== day ? `<p class="frday">${d}</p>` : ''; day = d;
+    return `${sep}<div class="frb${m.m ? ' me' : ''}${m.p ? ' wait' : ''}"><p>${esc(m.x)}</p><small>${new Date(m.t).toLocaleTimeString(T('zh-TW', 'en'), { hour: '2-digit', minute: '2-digit' })}</small></div>`; }).join('');
+}
+function frChatView(c) {
+  frKnow(c.p);
+  app.innerHTML = `<button class="mback" id="mback"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>${T('好友', 'Friends')}</button>
+    <header class="frch">${frAvatar(c, 44)}<div><b>${esc(c.n)}</b><small>${frAgo(c) ? T(`上次上線 ${frAgo(c)}`, `Last seen ${frAgo(c)}`) : ''}</small></div><button class="frdel" id="frdel">${T('移除好友', 'Remove')}</button></header>
+    <div class="frmsgs" id="frmsgs" aria-live="polite">${frBubbles()}</div>
+    <form class="frin" id="frform"><textarea id="frtx" rows="1" maxlength="${FR_MAX}" placeholder="${T('說點什麼…', 'Say something…')}" aria-label="${T(`傳訊息給 ${c.n}`, `Message ${c.n}`)}"></textarea><button class="sbtn buy" id="frsend">${T('傳送', 'Send')}</button></form>
+    <p class="note frnote">${T('訊息存在管理者的試算表裡，不當內容會被隱藏。請不要傳電話、地址、密碼等私人資料。', 'Messages are stored in the administrator’s spreadsheet and inappropriate ones are hidden. Please do not send phone numbers, addresses, passwords or other private details.')}</p>`;
+  const box = app.querySelector('#frmsgs'), tx = app.querySelector('#frtx');
+  const paint = () => { const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40; box.innerHTML = frBubbles(); if (atEnd || !box.dataset.done) { box.scrollTop = box.scrollHeight; box.dataset.done = 1; } };
+  box.scrollTop = box.scrollHeight;
+  app.querySelector('#mback').onclick = () => { frChat = null; frMsgs = null; mail(); scrollTo(0, 0); };
+  const del = app.querySelector('#frdel');
+  del.onclick = async () => {
+    if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = T('確定移除？', 'Remove for sure?'); return; }
+    del.disabled = true;
+    try { await frAct('fdel', c.p); frChat = null; frMsgs = null; meritToast(T(`已移除 ${c.n}`, `Removed ${c.n}`)); mail(); } catch (e) { meritToast(frErrMsg(e)); del.disabled = false; }
+  };
+  tx.addEventListener('input', () => { tx.style.height = 'auto'; tx.style.height = Math.min(tx.scrollHeight, 140) + 'px'; });
+  tx.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); app.querySelector('#frform').requestSubmit(); } });
+  app.querySelector('#frform').onsubmit = async e => {
+    e.preventDefault();
+    const text = tx.value.trim(); if (!text || frSending) return;
+    if (Array.from(text).length > FR_MAX) return meritToast(T(`一句最多 ${FR_MAX} 字。`, `Up to ${FR_MAX} characters.`));
+    frSending = true; tx.value = ''; tx.style.height = 'auto';
+    frMsgs = (frMsgs || []).concat({ m: 1, t: Date.now(), x: text, p: 1 }); paint(); box.scrollTop = box.scrollHeight;
+    try { const d = await frPost({ act: 'chat', to: c.p, text }); frMsgs = d.msgs || []; frErr = ''; }
+    catch (err) { frMsgs = frMsgs.filter(m => !m.p); tx.value = text; meritToast(frErrMsg(err)); }
+    frSending = false; frSeen(c.p); if (view === 'mail' && frChat === c.p) { paint(); box.scrollTop = box.scrollHeight; }
+  };
+  frLoad(c.p, paint);
+}
+function frSeen(p) { const last = (frMsgs || []).filter(m => !m.m).pop(), s = frS(); s.seen[p] = Math.max(s.seen[p] || 0, last ? last.t : 0, Date.now()); save(); }
+async function frLoad(p, paint) {
+  clearTimeout(frTimer);
+  if (view !== 'mail' || frChat !== p) return;
+  if (document.visibilityState === 'visible' && !frSending) {
+    try { const d = await frPost({ act: 'chat', to: p }); if (frChat !== p) return; frMsgs = d.msgs || []; frErr = ''; frSeen(p); }
+    catch (e) { if (!frMsgs) frErr = frErrMsg(e); }
+    if (view === 'mail' && frChat === p) paint();
+  }
+  frTimer = setTimeout(() => frLoad(p, paint), FR_POLL);
+}
+const FR_ICON = '<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c3 .1 5.5 2.2 5.5 5.3"/></svg>';
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `
+.frtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 14px;padding:4px;border-radius:14px;background:var(--surface-2)}
+.frtabs button{position:relative;min-height:40px;border:0;border-radius:10px;background:none;color:var(--muted);font:600 14.5px/1 var(--sans)}
+.frtabs button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.frtabs button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.frtabs i{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font:700 11px/18px var(--sans);font-style:normal;vertical-align:1px}
+.frrow .frame,.frinv .frame{flex:none}.frrow svg,.frinv svg{flex:none}
+.mlist.frinv{margin-bottom:18px}
+.lbfr{margin:4px 0 16px}.frdot{display:inline-block;min-width:20px;margin-left:8px;padding:0 6px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font:700 12px/20px var(--sans);font-style:normal;text-align:center}
+.frans{display:flex;gap:8px;margin-top:8px}.frans .sbtn{width:auto;min-height:36px;padding:0 18px}
+.frbtn{display:inline-flex;align-items:center;gap:8px;margin:10px 0 0;min-height:44px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 14.5px/1.2 var(--sans)}
+.frbtn .i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.frbtn.go{border-color:var(--accent);color:var(--accent)}.frbtn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.frbtn:disabled{color:var(--muted);opacity:.85}.frbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.frch{display:flex;align-items:center;gap:12px;margin:6px 0 10px}.frch div{flex:1;min-width:0;display:flex;flex-direction:column}.frch b{font-size:17px}.frch small{font-size:12px;color:var(--muted)}
+.frdel{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--muted);font:600 12.5px/1 var(--sans)}
+.frmsgs{display:flex;flex-direction:column;gap:6px;height:calc(100dvh - 330px);min-height:240px;overflow-y:auto;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overscroll-behavior:contain}
+.frb{max-width:80%;align-self:flex-start;padding:8px 12px 5px;border-radius:16px 16px 16px 4px;background:var(--surface-2);color:var(--ink)}
+.frb p{margin:0;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.frb small{display:block;margin-top:2px;font-size:10.5px;color:var(--muted);text-align:right}
+.frb.me{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--accent);color:var(--accent-ink)}.frb.me small{color:inherit;opacity:.75}.frb.wait{opacity:.6}
+.frday{align-self:center;margin:8px 0 2px;font-size:11.5px;color:var(--muted)}.frhi{margin:auto;text-align:center}
+.frin{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.frin textarea{flex:1;min-width:0;min-height:44px;max-height:140px;resize:none;font:16px/1.45 var(--sans);padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.frin textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.frin .sbtn{width:auto;min-height:44px;padding:0 18px}
+.frnote{margin-top:8px;font-size:11.5px}`;
+  document.head.append(css);
+})();
+
 /* ---------- 排行榜（只在公開網頁版；build 把這段插到 app.html 的 /*__LB__*\/） ----------
    分數＝每張卡累計答對次數（S.cards[id].r）的總和，舊進度也算。
    階位：入門四級，接護法七十位（鬼王→諸天，名號依 CBETA，見 lb_guard.py），再接善財五十三參（lb_visit.py），再接《楞嚴經》卷八五十七位（名稱逐字依 T0945）。
@@ -5116,6 +5308,7 @@ function board() {
       <span>${T(`${pts} 分`, `${pts} points`)}${next ? T(`・再 ${next.min - pts} 分到「${lbName(next)}」`, ` · ${next.min - pts} to “${lbName(next)}”`) : T('・已走完五十七位', ' · all fifty-seven stages')}</span>
       <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       ${lbCredit(LB_LEVELS[li], 'small')}<button class="lbranks" id="lbrk">${T('看升級表：每一位出自哪部經、發什麼願 ›', 'All ranks: where each comes from, what each vowed ›')}</button></div></section>
+    <button class="frbtn lbfr" id="lbfr">${FR_ICON}<span>${T('好友', 'Friends')}${typeof frDots === 'function' && frDots() ? `<i class="frdot">${frDots()}</i>` : ''}</span></button>
     <label class="lbname"><span>${T('排行榜上的名字', 'Name on the board')}</span>
       <input id="lbn" maxlength="${LB_NAME_MAX}" value="${esc(me.name)}" placeholder="${T('法名或暱稱', 'Dharma name or nickname')}" autocomplete="nickname"></label>
     <button class="big" id="lbup" ${lbBusy ? 'disabled' : ''}>${T('上傳成績', 'Upload my score')}</button>
@@ -5133,22 +5326,24 @@ function board() {
   const inp = app.querySelector('#lbn');
   inp.onchange = () => { const n = lbCleanName(inp.value); inp.value = n; if (n !== S.lb.name) { S.lb.name = n; save(); } };
   app.querySelector('#lbrk').onclick = () => go('ranks');
+  app.querySelector('#lbfr').onclick = () => go('mail');
   app.querySelector('#lbup').onclick = () => { inp.onchange(); lbUpload(); };
   lbListWire(rows);
   if (!lbData && !lbMsg) lbLoad();
 }
 /* ---------- 排行榜依首頁場景裝飾（12-05 David）：佛國場景（貴）整列換色＋紋飾＋浮水印；一般場景（便宜）只寫所在地 ---------- */
+// 12-06 David：不直接說「在哪裡」，改用正在做的事暗示在哪個世界、跟哪位菩薩學（本站自擬，不是經文）
 const LB_REALM = {
-  vulture: { w: ['在靈鷲山', 'On Vulture Peak'] },
-  bodhi: { w: ['在菩提樹下', 'Beneath the Bodhi Tree'] },
-  nalanda: { w: ['在那爛陀', 'At Nālandā'] },
-  lotus: { w: ['在月夜蓮池畔', 'By the moonlit pond'] },
-  sukhavati: { k: 'gold', w: ['在西方極樂世界', 'In the Land of Bliss'] },
-  yaoshi: { k: 'lapis', w: ['在東方琉璃光世界', 'In the Lapis Light Land'] },
-  tusita: { k: 'tusita', w: ['在兜率內院', 'In Tuṣita’s Inner Court'] },
-  guanyin: { k: 'pearl', w: ['在綠度母蓮前', 'Before Green Tārā'] },
-  sixpaths: { k: 'jade', w: ['在十方國土救度眾生', 'Saving beings everywhere'] },
-  dizang: { k: 'ember', w: ['在地獄救度眾生', 'Saving beings in the hells'] },
+  vulture: { w: ['正在聽聞一乘妙法', 'Listening to the One Vehicle'] },
+  bodhi: { w: ['正在靜觀十二因緣', 'Contemplating the twelve links'] },
+  nalanda: { w: ['正在和萬人同窗論辯', 'Debating among ten thousand classmates'] },
+  lotus: { w: ['正在月下洗心', 'Washing the mind by moonlight'] },
+  sukhavati: { k: 'gold', w: ['正在清晨盛花，供養十方諸佛', 'Carrying dawn flowers to the Buddhas everywhere'] },
+  yaoshi: { k: 'lapis', w: ['正在點燈，為病苦的人續明', 'Lighting lamps for those who are ill'] },
+  tusita: { k: 'tusita', w: ['正在聽未來佛講瑜伽', 'Hearing the future Buddha teach Yogācāra'] },
+  guanyin: { k: 'pearl', w: ['正在飛奔救苦，一刻不停', 'Rushing to help, not stopping for a moment'] },
+  sixpaths: { k: 'jade', w: ['正在循聲救苦，哪裡有呼喚就到哪裡', 'Answering every cry, wherever it comes from'] },
+  dizang: { k: 'ember', w: ['正在烈火中牽起受苦者的手', 'Taking the hands of those in the flames'] },
 };
 const lbRealmOf = r => LB_REALM[r.me ? shopS().scene : r.sc] || null;
 const LB_LOTUS = (a, b, c, d, line = '') => `<g fill="${a}"${line}><path d="M24 40c-7 0-14-4-17-11 6-1 12 2 17 11z"/><path d="M24 40c7 0 14-4 17-11-6-1-12 2-17 11z"/></g><g fill="${b}"${line}><path d="M24 40c-5-3-9-9-8-18 5 3 8 9 8 18z"/><path d="M24 40c5-3 9-9 8-18-5 3-8 9-8 18z"/></g><path d="M24 40c-3-5-4-12 0-22 4 10 3 17 0 22z" fill="${c}"${line}/><ellipse cx="24" cy="41.5" rx="13" ry="2.4" fill="${d}"/>`;
@@ -5218,7 +5413,7 @@ function lbProfile(r, rank) {
   const R = lbRealmOf(r), dlg = document.createElement('dialog'); dlg.className = 'lbdlg' + (R && R.k ? ` rl rl-${R.k}` : '');
   dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button>
     <div class="lbph">${R && R.k ? lbOrn(R.k, 'rlo2 l') + lbOrn(R.k, 'rlo2 r') : ''}${frameWrap(lbAvatar(li, 96), r.me ? shopS().frame : r.fr)}<h2>${esc(r.n)}${r.lp ? lampSvg(18) : ''}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}${msChipOf(r)}</p>${lbWhere(R, 'p')}
-    ${lbCredit(L, 'p')}${r.p && !r.me ? `<button class="lbjoybig" id="lbjoy2" ${lbGave().has(r.p) ? 'disabled' : ''}>${lbGave().has(r.p) ? T('今天已隨喜', 'Rejoiced today') : T('隨喜功德', 'Rejoice in their merit')}</button>` : ''}</div>
+    ${lbCredit(L, 'p')}${r.p && !r.me ? `<button class="lbjoybig" id="lbjoy2" ${lbGave().has(r.p) ? 'disabled' : ''}>${lbGave().has(r.p) ? T('今天已隨喜', 'Rejoiced today') : T('隨喜功德', 'Rejoice in their merit')}</button>` : ''}${frBtn(r)}</div>
     <div class="lbtiles">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><small>${l}</small></div>`).join('')}</div>
     <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
     <p class="lbnext">${next ? T(`再 ${next.min - r.s} 分到「${lbName(next)}」`, `${next.min - r.s} points to “${lbName(next)}”`) : T('已走完五十七位', 'All fifty-seven stages')}</p>
@@ -5232,6 +5427,7 @@ function lbProfile(r, rank) {
   bindZuShelf(dlg, r.me ? (S.badges || {}) : parseBadges(r.g), r.me);
   dlg.querySelector('#lbrk2').onclick = () => { close(); go('ranks'); };
   dlg.querySelector('#lbjoy2')?.addEventListener('click', () => { close(); lbJoyPick(r); });
+  frBind(dlg, r, close);
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   dlg.showModal();
@@ -5285,13 +5481,14 @@ function meritSync(d) {
   if (!d) return;
   if (d.me) { S.msrv = { g: d.me.mg || 0, r: d.me.mr || 0 }; if (S.msInit && typeof msAfterSync === 'function') setTimeout(msAfterSync, 0); }
   if (d.ded != null) S.dedTotal = d.ded;
+  frSync(d);
   // 同一天寫好幾封時日期一樣：加上列號（毫秒），後寫的那封才會亮「新」
   if (d.letters || d.me) lbMail = { letters: (d.letters || []).map(l => Object.assign({}, l, { t: l.t ? l.t + (l.k || 0) : 0 })), joy: (d.me && d.me.joy) || [] };
   save();
 }
 async function lbPeek() { // 打開時悄悄抓一次：更新信箱紅點與福報
   try { lbData = await lbFetch(); meritSync(lbData); } catch (e) { return; }
-  const b = document.querySelector('#gomail'); if (b) b.classList.toggle('dot', mailUnread() > 0);
+  const b = document.querySelector('#gomail'); if (b) b.classList.toggle('dot', frDots() > 0);
   const h = document.querySelector('#app .hscene');
   if (h && S.dedTotal && !document.querySelector('#app .hded')) h.insertAdjacentHTML('afterend', `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>`);
 }
@@ -5330,7 +5527,7 @@ function mailRow(x) {
 function mailRead(x) {
   const m = mailSeen();
   if (x.unread) { m.rd = [...new Set(m.rd.concat(x.k))]; save(); }
-  app.innerHTML = `<button class="mback" id="mback"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>${T('信箱', 'Mailbox')}</button>
+  app.innerHTML = `<button class="mback" id="mback"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>${T('好友', 'Friends')}</button>
     ${x.joy ? `<article class="mletter mjoyfull"><small>${mailDate(x.t)}</small><h3>${esc(x.from)}${T(' 隨喜你的功德', ' rejoiced in your merit')}</h3><q>${esc(x.body)}</q></article>`
       : `<article class="mletter"><small>${x.t ? mailDate(x.t) : ''}</small><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p><footer>— ${esc(x.from)}</footer></article>`}
     <button class="mdel" id="mdel">${T('刪除這封', 'Delete')}</button>`;
@@ -5355,21 +5552,27 @@ async function mailGiftBtn(x) {
 }
 function mail() {
   const L = lbMail;
+  if (!L || frChat === null) clearTimeout(frTimer);
+  if (L && frChat) { const c = frList().find(x => x.p === frChat); if (c) return frChatView(c); frChat = null; }
   if (L && mailOpen) { const x = mailItems().find(i => i.k === mailOpen); if (x) return mailRead(x); mailOpen = null; }
-  const items = mailItems(), n = items.length, unread = items.filter(x => x.unread).length;
-  app.innerHTML = `<p class="eyebrow">${T('信箱', 'Mailbox')}</p>
-    <div class="mhead"><h1>${T('信箱', 'Mailbox')}</h1>${L && n ? `<button class="medit" id="medit">${mailEdit ? T('完成', 'Done') : T('編輯', 'Edit')}</button>` : ''}</div>
-    ${!L ? `<p class="empty">${T('載入中…', 'Loading…')}</p>` : `
+  frPickTab();
+  const isFr = mailTab === 'fr', items = isFr ? [] : mailItems().filter(x => (mailTab === 'nt') === x.joy), n = items.length, unread = items.filter(x => x.unread).length;
+  app.innerHTML = `<p class="eyebrow">${T('好友', 'Friends')}</p>
+    <div class="mhead"><h1>${T('好友', 'Friends')}</h1>${L && n ? `<button class="medit" id="medit">${mailEdit ? T('完成', 'Done') : T('編輯', 'Edit')}</button>` : ''}</div>
+    ${L ? frTabs() : ''}
+    ${!L ? `<p class="empty">${T('載入中…', 'Loading…')}</p>` : isFr ? frListHtml() : `${mailTab === 'nt' ? frInvHtml() : ''}${mailTab === 'nt' && frIn().length && n ? `<p class="h2">${T('隨喜', 'Rejoicings')}</p>` : ''}
     <p class="msum">${n ? T(`${n} 封${unread ? `，${unread} 封未讀` : ''}`, `${n} message${n > 1 ? 's' : ''}${unread ? `, ${unread} unread` : ''}`) : ''}${S.msrv && S.msrv.r ? T(`${n ? '・' : ''}共收到 ${S.msrv.r} 次隨喜`, `${n ? ' · ' : ''}${S.msrv.r} rejoicings received in all`) : ''}</p>
     ${mailUndo ? `<p class="mundo">${T(`已刪除 ${mailUndo.length} 封`, `Deleted ${mailUndo.length}`)}<button id="mundo">${T('復原', 'Undo')}</button></p>` : ''}
     ${n ? `<div class="mlist">${items.map(mailRow).join('')}</div>`
-      : `<p class="note">${T('信箱是空的。管理者寫信給大家、或有人在排行榜隨喜你時，信會出現在這裡。', 'Your mailbox is empty. Letters to everyone, and wishes from people who rejoice in you on the leaderboard, will appear here.')}</p>`}
+      : mailTab === 'nt' ? (frIn().length ? '' : `<p class="note">${T('還沒有通知。有人在排行榜隨喜你、或送你好友邀請時，會出現在這裡。', 'No notices yet. When someone rejoices in you on the leaderboard or sends a friend request, it shows up here.')}</p>`)
+      : `<p class="note">${T('還沒有信。名相刷題寫給大家的信會出現在這裡。', 'No letters yet. Letters from Buddhist Terms Drill to everyone will appear here.')}</p>`}
     ${mailEdit && n ? `<div class="mbar"><button id="mall">${mailPick.size === n ? T('全不選', 'Select none') : T('全選', 'Select all')}</button><button class="mbardel" id="mdelpick"${mailPick.size ? '' : ' disabled'}>${T(`刪除${mailPick.size ? `（${mailPick.size}）` : ''}`, `Delete${mailPick.size ? ` (${mailPick.size})` : ''}`)}</button></div>` : ''}`}`;
   if (!L) { lbFetch().then(d => { lbData = d; meritSync(d); if (view === 'mail') mail(); }).catch(() => { if (view === 'mail') app.querySelector('.empty').textContent = T('連不上伺服器，稍後再試。', 'Cannot reach the server; try again later.'); }); return; }
   // 只留還在伺服器上的信的鍵，免得越存越多
   const m = mailSeen(), keys = new Set(mailAll().map(x => x.k));
   const rd = m.rd.filter(k => keys.has(k)), del = m.del.filter(k => keys.has(k));
   if (rd.length !== m.rd.length || del.length !== m.del.length) { m.rd = rd; m.del = del; save(); }
+  frBindTabs(); frBindPane();
   app.querySelector('#medit')?.addEventListener('click', () => { mailEdit = !mailEdit; mailPick = new Set(); mailUndo = null; mail(); });
   app.querySelector('#mundo')?.addEventListener('click', () => { const u = new Set(mailUndo), s = mailSeen(); s.del = s.del.filter(k => !u.has(k)); mailUndo = null; save(); mail(); });
   app.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { mailOpen = b.dataset.k; mailUndo = null; mail(); }));
@@ -5478,11 +5681,11 @@ async function fbSend() {
 if (LB_URL) {
   document.getElementById('tb-board-btn').hidden = false;
   Object.assign(PROFILE, { board: true, avatar: size => frameWrap(lbAvatar(lbLevel(lbPoints()), size), shopS().frame), avatarSvg: size => lbAvatar(lbLevel(lbPoints()), size), lamps: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp).map(r => ({ n: r.n, me: r.me })); },
-    offers: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp || (r.of && r.of.length)).map(r => ({ n: r.n, me: r.me, lp: !!r.lp, of: Array.isArray(r.of) ? r.of : [] })); }, mail: mailUnread, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
+    offers: async () => { if (!lbData) { lbData = await lbFetch(); meritSync(lbData); } return (lbData.rows || []).filter(r => r.lp || (r.of && r.of.length)).map(r => ({ n: r.n, me: r.me, lp: !!r.lp, of: Array.isArray(r.of) ? r.of : [] })); }, mail: frDots, sync: () => { if (S.lb && S.lb.name && S.lb.at) lbUpload(); }, ded: lbDedicate, title: () => lbTitle(lbLevel(lbPoints())), name: () => (S.lb && S.lb.name) || '' });
   VIEWS.board = () => { lbData = null; lbMsg = ''; board(); };
   SUBVIEWS.push('board');
   VIEWS.ranks = ranks;
-  VIEWS.mail = mail;
+  VIEWS.mail = () => { if (!frKeep) { mailTab = ''; frChat = null; mailOpen = null; } frKeep = false; frMsgs = null; mail(); };
   if (true) { // 後端 Code.gs v4 部署後才打開（lb_config.FEEDBACK）
     VIEWS.feedback = () => { fbMsg = ''; feedback(); };
     SUBVIEWS.push('feedback');
