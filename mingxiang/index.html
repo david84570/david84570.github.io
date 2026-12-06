@@ -2661,14 +2661,14 @@ function riteTaraArt(id) {
   <path d="M120 652Q200 628 280 652L270 664Q200 650 130 664Z" fill="#2a4a4a"/><path d="M130 660Q200 646 270 660" stroke="#4a6a6a" stroke-width="1.2" fill="none"/>
   <g transform="translate(200 560)"><g class="x1 rtrot" fill="#e8fff0" opacity=".12">${rays}</g></g>
   <circle class="x1 glow" cx="200" cy="530" r="90" fill="url(#${id('tah')})"/>
-  <path class="x2 rtbeam" d="M196 512L92 560L132 500Z" fill="#e8fff0" opacity=".55"/>
+  <path class="x2 rtbeam" d="M196 512L70 570L128 486Z" fill="#e8fff0" opacity=".55"/>
   <circle class="x2 rtpulse" cx="196.4" cy="512" r="5" fill="#ffffff"/>
-  <rect class="fig" x="56" y="420" width="290" height="236" fill="none"/>
+  <rect class="fig" x="30" y="420" width="316" height="236" fill="none"/>
   <rect class="dzb" x="50" y="440" width="300" height="210" fill="none"/>
   <g transform="translate(200 652) scale(.96)">${sceneGuanyin(id)}</g>
-  <g class="x6 rtrip">${[0, 1, 2].map(k => `<circle cx="112" cy="560" r="30" fill="none" stroke="#c8f8dc" stroke-width="2" style="animation-delay:${k * .6}s"/>`).join('')}</g>
+  <g class="x6 rtrip">${[0, 1, 2].map(k => `<circle cx="96" cy="560" r="40" fill="none" stroke="#c8f8dc" stroke-width="2" style="animation-delay:${k * .6}s"/>`).join('')}</g>
   <g class="x8 rtorb"><circle cx="200" cy="560" r="7" fill="#c8f8dc" transform="translate(70 0)"/><circle cx="200" cy="560" r="14" fill="#8af0c0" opacity=".35" transform="translate(70 0)"/></g>
-  <g class="x3 rtrise" transform="translate(108 600)">${riteTara(id)}</g>
+  <g class="x3 rtrise" transform="translate(96 606) scale(1.38)">${riteTara(id)}</g>
   ${[[30, 1.1, '#c8603a'], [58, .85, '#3a6aa8'], [348, 1.1, '#8a5aa8'], [374, .9, '#d8a03a']].map(a => person(...a)).join('')}
   ${[[-20, 662, 1, '#c8a07a'], [64, 668, .95, '#b88a6a'], [160, 672, 1, '#c8a07a'], [244, 670, .95, '#b88a6a'], [330, 664, 1, '#c8a07a'], [420, 660, .95, '#b88a6a']].map(a => riteSwimmer(...a)).join('')}
   <g class="x5">${sparks}</g>
@@ -2830,7 +2830,7 @@ function rtHit(hero, key) {
   for (let k = 1; k <= 12; k++) css += `${S0}:not(.s${k}) .x${k}{opacity:0;animation:none}${S0}.s${k} .y${k}{opacity:0}${S0} .y${k}{transition:opacity .8s}`;
   css += `
   ${S0} .rtrot{transform-box:fill-box;transform-origin:center;animation:sxrot 80s linear infinite}
-  ${S0} .rtrise{transform-box:fill-box;transform-origin:50% 100%}${S0}:not(.s3) .rtrise{transform:translate(108px,600px) scale(.3)!important}
+  ${S0} .rtrise{transform-box:fill-box;transform-origin:50% 100%}${S0}:not(.s3) .rtrise{transform:translate(96px,606px) scale(.4)!important}
   ${S0} .rtbeam{animation:rtpulse 2.4s ease-in-out infinite alternate}${S0} .rtpulse{animation:rtpulse 1.2s ease-in-out infinite alternate}@keyframes rtpulse{from{opacity:.35}to{opacity:.8}}
   ${S0}.s6 .rtrip circle{transform-box:fill-box;transform-origin:center;animation:rtrip 2s ease-out infinite}@keyframes rtrip{from{transform:scale(.3);opacity:.9}to{transform:scale(2.6);opacity:0}}
   ${S0} .rtwd{transform-box:fill-box;transform-origin:center}${S0}.s7 .rtwd{animation:rtwd 2.4s ease-in-out calc(var(--i) * .15s) infinite alternate}@keyframes rtwd{from{transform:scale(.6)}to{transform:scale(1.6)}}
