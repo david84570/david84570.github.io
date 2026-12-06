@@ -1466,7 +1466,7 @@ const SCENES = {
     },
   },
   guanyin: {
-    zh: '觀音灑甘露', en: 'Guanyin Sprinkling Nectar', stars: .2, glow: '#d8f0ff',
+    zh: '正法明如來', en: 'Proper Dharma Brightness Thus Come One', stars: .2, glow: '#d8f0ff',
     sky: [[0, '#0e2a4a'], [.32, '#2a5a7a'], [.52, '#7aa8b8'], [.62, '#d8e4d8'], [.7, '#f4ecd0']],
     art: id => {
       const r = sceneRng(31);
@@ -2547,8 +2547,8 @@ const LAMP_DAYS = 7, LAMP_MAX_AHEAD = 30;
 const SHOP = [ // [鍵, 類, 價, 中文名, English]
   ['vulture', 'sc', 40, '靈鷲山晨光', 'Dawn on Vulture Peak'], ['bodhi', 'sc', 40, '菩提樹下', 'Beneath the Bodhi Tree'],
   ['nalanda', 'sc', 40, '那爛陀暮色', 'Nālandā at Dusk'], ['lotus', 'sc', 40, '月夜蓮池', 'Lotus Pond by Moonlight'],
-  ['sukhavati', 'sc', 60, '西方極樂世界', 'The Land of Bliss'], ['yaoshi', 'sc', 60, '琉璃光明世界', 'The World of Lapis Light'],
-  ['tusita', 'sc', 60, '兜率內院', 'The Inner Court of Tuṣita'], ['guanyin', 'sc', 60, '觀音灑甘露', 'Guanyin Sprinkling Nectar'], ['sixpaths', 'sc', 80, '觀音遍入六道', 'Guanyin in the Six Paths'],
+  ['sukhavati', 'sc', 400, '西方極樂世界', 'The Land of Bliss'], ['yaoshi', 'sc', 300, '琉璃光明世界', 'The World of Lapis Light'],
+  ['tusita', 'sc', 250, '兜率內院', 'The Inner Court of Tuṣita'], ['guanyin', 'sc', 300, '正法明如來', 'Proper Dharma Brightness Thus Come One'], ['sixpaths', 'sc', 450, '觀音遍入六道', 'Guanyin in the Six Paths'],
   ['halo', 'fr', 30, '金色圓光', 'Golden halo'], ['lotus', 'fr', 30, '蓮花座', 'Lotus petals'],
   ['flame', 'fr', 30, '火焰光', 'Flame aureole'], ['cloud', 'fr', 30, '祥雲', 'Auspicious clouds'],
   ['wood', 'so', 15, '木魚', 'Wooden fish'], ['inkin', 'so', 15, '引磬', 'Hand bell'], ['bell', 'so', 15, '鐘聲', 'Temple bell'],
@@ -2698,7 +2698,7 @@ function shop() {
 const shopSyncNote = () => (PROFILE.board ? ((S.lb && S.lb.at) ? T('排行榜稍後更新。', ' The board will update shortly.') : T('上傳一次成績後，排行榜就看得到。', ' It shows on the board after your next score upload.')) : '');
 function shopUse(cls, key) {
   const s = shopS(); if (!owns(cls, key)) return;
-  if (cls === 'sc') s.scene = key; else if (cls === 'fr') { s.frame = key; shopMsg = (shopMsg || T('已換上。', 'Done.')) + shopSyncNote(); PROFILE.sync && PROFILE.sync(); } else { s.sound = key; meritChime(key); }
+  if (cls === 'sc') { s.scene = key; if (PROFILE.board) { shopMsg = (shopMsg || T('已換上。', 'Done.')) + shopSyncNote(); PROFILE.sync && PROFILE.sync(); } } else if (cls === 'fr') { s.frame = key; shopMsg = (shopMsg || T('已換上。', 'Done.')) + shopSyncNote(); PROFILE.sync && PROFILE.sync(); } else { s.sound = key; meritChime(key); }
   save(); shop();
 }
 function lampSvg(size = 14) { return `<svg class="lamp" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C14.6 6 15 8.6 12 11.5 9 8.6 9.4 6 12 2.5Z" fill="#f6b33c"/><path d="M12 5.6c1 1.5 1.1 2.7 0 3.9-1.1-1.2-1-2.4 0-3.9Z" fill="#fff1b8"/><path d="M4 13h16c-.6 3.6-3.8 6-8 6s-7.4-2.4-8-6Z" fill="#c9822f"/><path d="M8.5 19h7l1 2.5h-9Z" fill="#9a5d1f"/></svg>`; }
@@ -3651,7 +3651,7 @@ async function lbUpload() {
   if (lbBusy) return;
   lbBusy = true; lbMsg = T('上傳中…', 'Uploading…'); if (view === 'board') board();
   try {
-    const body = JSON.stringify({ id: me.id, key: me.key, name: me.name, score: lbPoints(), answered: lbAnswered(), badges: badgeCode(), fr: shopS().frame, lamp: shopS().lamp >= today() ? shopS().lamp : 0, of: Object.fromEntries(Object.entries(shopS().of).filter(([, d]) => d >= today())) });
+    const body = JSON.stringify({ id: me.id, key: me.key, name: me.name, score: lbPoints(), answered: lbAnswered(), badges: badgeCode(), fr: shopS().frame, sc: shopS().scene, lamp: shopS().lamp >= today() ? shopS().lamp : 0, of: Object.fromEntries(Object.entries(shopS().of).filter(([, d]) => d >= today())) });
     lbData = await lbFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
     S.lb.at = Date.now(); meritSync(lbData); save();
     lbMsg = lbData.capped ? T('已上傳。這次分數增加得比較快，先記到上限，之後會慢慢補上。', 'Uploaded. Your score rose quickly, so it was recorded up to the limit for now; the rest will catch up.')
@@ -3671,7 +3671,7 @@ function board() {
   const when = me.at ? new Date(me.at).toLocaleString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   app.innerHTML = `<p class="eyebrow">${T('排行榜', 'Leaderboard')}</p><h1>${T('一起熏習', 'Practise together')}</h1>
     <p class="lead">${T('答對一題得一分。分數累積，先一路遇見經中的護法七十位，從鬼王、羅剎女、天龍八部到諸天，再沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, you first meet seventy Dharma protectors from the sūtras, from ghost kings and rākṣasīs through the eight classes to the devas, then move through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
-    <section class="lbme">${frameWrap(lbAvatar(li, 64), shopS().frame)}<div class="lbme-t"><b>${esc(lbTitle(li))}</b>
+    <section class="lbme${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? ` rl rl-${LB_REALM[shopS().scene].k}` : ''}">${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? lbOrn(LB_REALM[shopS().scene].k) : ''}${frameWrap(lbAvatar(li, 64), shopS().frame)}<div class="lbme-t"><b>${esc(lbTitle(li))}</b>${lbWhere(LB_REALM[shopS().scene], 'span')}
       <span>${T(`${pts} 分`, `${pts} points`)}${next ? T(`・再 ${next.min - pts} 分到「${lbName(next)}」`, ` · ${next.min - pts} to “${lbName(next)}”`) : T('・已走完五十七位', ' · all fifty-seven stages')}</span>
       <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       ${lbCredit(LB_LEVELS[li], 'small')}<button class="lbranks" id="lbrk">${T('看升級表：每一位出自哪部經、發什麼願 ›', 'All ranks: where each comes from, what each vowed ›')}</button></div></section>
@@ -3680,7 +3680,7 @@ function board() {
     <button class="big" id="lbup" ${lbBusy ? 'disabled' : ''}>${T('上傳成績', 'Upload my score')}</button>
     <p class="lbmsg" role="status">${esc(lbMsg)}${!lbMsg && when ? esc(T(`上次上傳：${when}`, `Last upload: ${when}`)) : ''}</p>
     <p class="h2">${T('名次', 'Standings')}${lbData && lbData.total ? T(`（共 ${lbData.total} 人）`, ` (${lbData.total} people)`) : ''}</p>
-    ${lbData ? (rows.length ? `<ol class="lblist">${rows.map((r, i) => { const l = lbLevel(r.s); return `<li class="${r.me ? 'me' : ''}"><button class="lbrow" data-i="${i}" aria-label="${esc(T(`看 ${r.n} 的主頁`, `Open ${r.n}'s profile`))}"><span class="lbrk">${i + 1}</span>${frameWrap(lbAvatar(l, 40), r.fr)}<span class="lbwho"><b>${esc(r.n)}${r.lp ? lampSvg(15) : ''}</b><small>${esc(lbTitle(l))}</small></span><span class="lbpts">${r.s}</span></button>${lbJoyBtn(r, i)}</li>`; }).join('')}</ol>`
+    ${lbData ? (rows.length ? `<ol class="lblist">${rows.map((r, i) => { const l = lbLevel(r.s), R = lbRealmOf(r); return `<li class="${r.me ? 'me' : ''}${R && R.k ? ` rl rl-${R.k}` : ''}">${R && R.k ? lbOrn(R.k) : ''}<button class="lbrow" data-i="${i}" aria-label="${esc(T(`看 ${r.n} 的主頁`, `Open ${r.n}'s profile`))}"><span class="lbrk">${i + 1}</span>${frameWrap(lbAvatar(l, 40), r.fr)}<span class="lbwho"><b>${esc(r.n)}${r.lp ? lampSvg(15) : ''}</b><small>${esc(lbTitle(l))}</small>${lbWhere(R)}</span><span class="lbpts">${r.s}</span></button>${lbJoyBtn(r, i)}</li>`; }).join('')}</ol>`
       : `<p class="empty">${T('還沒有人上傳，你可以當第一位。', 'No one has uploaded yet. You can be the first.')}</p>`)
       : `<p class="empty">${lbMsg ? '' : T('載入中…', 'Loading…')}</p>`}
     ${lbData && lbData.me && lbData.me.rank > rows.length ? `<p class="note">${T(`你目前第 ${lbData.me.rank} 名。`, `You are number ${lbData.me.rank}.`)}</p>` : ''}
@@ -3696,6 +3696,64 @@ function board() {
   app.querySelectorAll('.lbjoy').forEach(b => b.onclick = () => lbJoyPick(rows[+b.dataset.i]));
   if (!lbData && !lbMsg) lbLoad();
 }
+/* ---------- 排行榜依首頁場景裝飾（12-05 David）：佛國場景（貴）整列換色＋紋飾＋浮水印；一般場景（便宜）只寫所在地 ---------- */
+const LB_REALM = {
+  vulture: { w: ['在靈鷲山', 'On Vulture Peak'] },
+  bodhi: { w: ['在菩提樹下', 'Beneath the Bodhi Tree'] },
+  nalanda: { w: ['在那爛陀', 'At Nālandā'] },
+  lotus: { w: ['在月夜蓮池畔', 'By the moonlit pond'] },
+  sukhavati: { k: 'gold', w: ['在西方極樂世界', 'In the Land of Bliss'] },
+  yaoshi: { k: 'lapis', w: ['在東方琉璃光世界', 'In the Lapis Light Land'] },
+  tusita: { k: 'tusita', w: ['在兜率內院', 'In Tuṣita’s Inner Court'] },
+  guanyin: { k: 'pearl', w: ['在正法明如來座下', 'Before Proper Dharma Brightness'] },
+  sixpaths: { k: 'jade', w: ['在十方國土救度眾生', 'Saving beings everywhere'] },
+};
+const lbRealmOf = r => LB_REALM[r.me ? shopS().scene : r.sc] || null;
+const LB_LOTUS = (a, b, c, d, line = '') => `<g fill="${a}"${line}><path d="M24 40c-7 0-14-4-17-11 6-1 12 2 17 11z"/><path d="M24 40c7 0 14-4 17-11-6-1-12 2-17 11z"/></g><g fill="${b}"${line}><path d="M24 40c-5-3-9-9-8-18 5 3 8 9 8 18z"/><path d="M24 40c5-3 9-9 8-18-5 3-8 9-8 18z"/></g><path d="M24 40c-3-5-4-12 0-22 4 10 3 17 0 22z" fill="${c}"${line}/><ellipse cx="24" cy="41.5" rx="13" ry="2.4" fill="${d}"/>`;
+const LB_ORN = {
+  gold: LB_LOTUS('#e3a92b', '#f2c650', '#ffe08a', '#c98a1c'),
+  pearl: LB_LOTUS('#f4f8fc', '#ffffff', '#ffffff', '#c9d6e4', ' stroke="#a9bcd2" stroke-width=".7"'),
+  lapis: '<path d="M14 20l6-6h8l6 6-10 14z" fill="#3c7be8"/><path d="M20 14l4 6 4-6M14 20h20M24 20v14" stroke="#cfe6ff" stroke-width="1" fill="none" opacity=".85"/><path d="M4 34l4-4 4 4-4 6z" fill="#e2557a"/><path d="M36 34l4-4 4 4-4 6z" fill="#3fcf9a"/><circle cx="24" cy="41" r="2.6" fill="#f0c04a"/><path d="M39 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM9 10l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" fill="#fff"/>',
+  tusita: `<g fill="#e9a3d6">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="24" cy="12.5" rx="4.2" ry="7" transform="rotate(${a} 24 20)"/>`).join('')}</g><circle cx="24" cy="20" r="3.6" fill="#ffd56b"/><path d="M4 41c0-3 3-5 6-4 1-3 5-4 7-1 3-1 6 1 6 5zM25 43c0-3 3-4 5-3 1-3 5-4 7-1 3-1 6 1 6 4z" fill="#d9c8ff"/>`,
+  jade: '<path d="M27 9c5-5 11-6 17-4" stroke="#4aa587" stroke-width="1.6" fill="none"/><g fill="#5fbfa6"><ellipse cx="33" cy="9" rx="1.3" ry="3.6" transform="rotate(30 33 9)"/><ellipse cx="38" cy="7.5" rx="1.3" ry="3.6" transform="rotate(50 38 7.5)"/><ellipse cx="42.5" cy="7" rx="1.2" ry="3.2" transform="rotate(70 42.5 7)"/></g><path d="M21 12h6l-1 4c4 2 6 6 6 11 0 7-4 12-8 12s-8-5-8-12c0-5 2-9 6-11z" fill="#eef8f5" stroke="#5fbfa6" stroke-width="1.2"/><path d="M40 20s3 4 3 6a3 3 0 0 1-6 0c0-2 3-6 3-6zM8 26s2.4 3 2.4 4.6a2.4 2.4 0 0 1-4.8 0C5.6 29 8 26 8 26z" fill="#8fdbe8"/>',
+};
+const LB_BAND = {
+  gold: '<path d="M11 8.5C8 8.5 5.5 6.8 4.5 4.5c2.8-.2 5 1.4 6.5 4 1.5-2.6 3.7-4.2 6.5-4-1 2.3-3.5 4-6.5 4z" fill="#d9a12c"/><path d="M11 8c-1-2-1-4.6 0-7 1 2.4 1 5 0 7z" fill="#f4cf6a"/>',
+  pearl: '<path d="M11 8.5C8 8.5 5.5 6.8 4.5 4.5c2.8-.2 5 1.4 6.5 4 1.5-2.6 3.7-4.2 6.5-4-1 2.3-3.5 4-6.5 4z" fill="#fff" stroke="#a9bcd2" stroke-width=".5"/><path d="M11 8c-1-2-1-4.6 0-7 1 2.4 1 5 0 7z" fill="#fff" stroke="#a9bcd2" stroke-width=".5"/>',
+  lapis: '<path d="M3 5l2-2.4L7 5 5 7.6z" fill="#4f8ff7"/><circle cx="12" cy="5" r="1.5" fill="#f0c04a"/><path d="M17 5l2-2.4L21 5l-2 2.6z" fill="#e2557a"/>',
+  tusita: '<g fill="#e9a3d6"><circle cx="11" cy="2.6" r="1.6"/><circle cx="13" cy="4.3" r="1.6"/><circle cx="12.2" cy="6.6" r="1.6"/><circle cx="9.8" cy="6.6" r="1.6"/><circle cx="9" cy="4.3" r="1.6"/></g><circle cx="11" cy="4.7" r="1" fill="#ffd56b"/>',
+  jade: '<path d="M6 2s2.2 2.8 2.2 4.2a2.2 2.2 0 0 1-4.4 0C3.8 4.8 6 2 6 2z" fill="#8fdbe8"/><ellipse cx="16" cy="5" rx="1.2" ry="3.4" transform="rotate(40 16 5)" fill="#5fbfa6"/>',
+};
+const lbOrn = (k, cls = 'rlo') => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true">${LB_ORN[k]}</svg>`;
+const lbWhere = (R, tag = 'small') => (R ? `<${tag} class="rlw">${R.k ? `<svg viewBox="0 0 48 48" aria-hidden="true">${LB_ORN[R.k]}</svg>` : '<i aria-hidden="true"></i>'}<span>${esc(T(...R.w))}</span></${tag}>` : '');
+function lbRealmCss() {
+  const V = {
+    gold: ['light-dark(#fbefcf,#3a2c12)', 'light-dark(#fff8e6,#2a2113)', 'light-dark(#f3d98f,#4a3512)', '#d9a93a', 'light-dark(#8a5d06,#f1c75b)'],
+    lapis: ['light-dark(#dce9ff,#0f2448)', 'light-dark(#eef4ff,#14223a)', 'light-dark(#b9d3ff,#1c3f7a)', '#5c95ef', 'light-dark(#1f4fa8,#9cc2ff)'],
+    tusita: ['light-dark(#f2e6ff,#2a1a3d)', 'light-dark(#fbf5ff,#231a2e)', 'light-dark(#f6d9ec,#3d2140)', '#b48be0', 'light-dark(#6d3a9f,#d7b8ff)'],
+    pearl: ['light-dark(#ffffff,#2d2f34)', 'light-dark(#f7f9fc,#24262a)', 'light-dark(#e6eef7,#3a3f47)', 'light-dark(#b9c9db,#e3eaf3)', 'light-dark(#4d5e73,#f2f6fb)'],
+    jade: ['light-dark(#e0f5ef,#10302b)', 'light-dark(#f2fbf8,#16241f)', 'light-dark(#c6ece0,#1a4038)', '#5fbfa6', 'light-dark(#1b6e5a,#93e3cb)'],
+  };
+  const uri = k => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 9">${LB_BAND[k]}</svg>`)}")`;
+  return Object.entries(V).map(([k, [a, b, c, d, e]]) => `.rl-${k}{--r1:${a};--r2:${b};--r3:${c};--rb:${d};--rk:${e};--band:${uri(k)}}`).join('\n') + `
+.lblist li.rl,.lbme.rl{position:relative;isolation:isolate;border-color:var(--rb);background:linear-gradient(115deg,var(--r1),var(--r2) 55%,var(--r3))}
+.lblist li.rl{padding-bottom:7px}
+.rl::after{content:'';position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--band) repeat-x left bottom/22px 9px;opacity:.8;pointer-events:none;z-index:-1}
+.rl::before{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);transform:translateX(-110%);animation:rlsh 8s ease-in-out infinite;pointer-events:none;z-index:-1}
+@keyframes rlsh{0%,72%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+.rl .rlo{position:absolute;right:-8px;top:50%;width:86px;height:86px;transform:translateY(-50%);opacity:.2;pointer-events:none;z-index:-1}
+.lblist li.rl.me{box-shadow:0 0 0 1.5px var(--accent) inset}
+.lblist li.rl .lbrow:hover{background:color-mix(in srgb,var(--rb) 12%,transparent)}
+.rlw{display:flex;align-items:center;gap:4px;font-size:11.5px;line-height:1.35;color:var(--muted);min-width:0}.rlw span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbph .rlw span{white-space:normal}
+.rlw i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;flex:none}
+.rl .rlw{color:var(--rk);font-weight:600}.rlw svg{width:14px;height:14px;flex:none}
+.lbdlg.rl .lbph{position:relative;isolation:isolate;overflow:hidden;margin:0 0 10px;padding:18px 12px 20px;border:1px solid var(--rb);border-radius:18px;background:linear-gradient(160deg,var(--r1),var(--r2) 55%,var(--r3))}
+.lbdlg.rl::before{display:none}.lbdlg.rl::after{display:none}
+.lbdlg.rl .lbph::after{content:'';position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--band) repeat-x left bottom/22px 9px;opacity:.85;z-index:-1}
+.lbph .rlo2{position:absolute;top:8px;width:64px;height:64px;opacity:.55;z-index:-1}.lbph .rlo2.l{left:8px}.lbph .rlo2.r{right:8px;transform:scaleX(-1)}
+.lbph .rlw{justify-content:center;font-size:13px;margin-top:4px}.lbph .rlw svg{width:18px;height:18px}
+@media (prefers-reduced-motion:reduce){.rl::before{animation:none;opacity:0}}`;
+}
 // 排行榜上某人的主頁：頭像、階位、分數、名次、往下一位的進度；答題數與加入日期要新版 Code.gs 才有
 function lbProfile(r, rank) {
   if (!r) return;
@@ -3703,9 +3761,9 @@ function lbProfile(r, rank) {
   const pct = next ? Math.round((r.s - L.min) / (next.min - L.min) * 100) : 100;
   const joined = r.f ? new Date(r.f * 864e5).toLocaleDateString(T('zh-TW', 'en'), { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' }) /* f 是 UTC 日數，照 UTC 顯示才不會差一天 */ : '';
   const tiles = [[rank, T('名次', 'Rank')], [r.s, T('分數', 'Points')]].concat(r.a ? [[r.a, T('答題數', 'Answers')]] : []).concat(r.p ? [[r.j || 0, T('收到隨喜', 'Rejoicings')]] : []).concat(joined ? [[joined, T('加入', 'Joined')]] : []);
-  const dlg = document.createElement('dialog'); dlg.className = 'lbdlg';
+  const R = lbRealmOf(r), dlg = document.createElement('dialog'); dlg.className = 'lbdlg' + (R && R.k ? ` rl rl-${R.k}` : '');
   dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button>
-    <div class="lbph">${frameWrap(lbAvatar(li, 96), r.me ? shopS().frame : r.fr)}<h2>${esc(r.n)}${r.lp ? lampSvg(18) : ''}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}</p>
+    <div class="lbph">${R && R.k ? lbOrn(R.k, 'rlo2 l') + lbOrn(R.k, 'rlo2 r') : ''}${frameWrap(lbAvatar(li, 96), r.me ? shopS().frame : r.fr)}<h2>${esc(r.n)}${r.lp ? lampSvg(18) : ''}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}</p>${lbWhere(R, 'p')}
     ${lbCredit(L, 'p')}${r.p && !r.me ? `<button class="lbjoybig" id="lbjoy2" ${lbGave().has(r.p) ? 'disabled' : ''}>${lbGave().has(r.p) ? T('今天已隨喜', 'Rejoiced today') : T('隨喜功德', 'Rejoice in their merit')}</button>` : ''}</div>
     <div class="lbtiles">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><small>${l}</small></div>`).join('')}</div>
     <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
@@ -4066,7 +4124,8 @@ if (LB_URL) {
 .mjoyfull{border-left-color:var(--accent)}.mjoyfull q{display:block;font:18px/1.6 var(--serif)}.mjoyfull q::before,.mjoyfull q::after{content:""}
 .mdel{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid #b8432f;background:none;color:#b8432f;font:600 14px/1 var(--sans)}
 .mdel:hover{background:rgba(184,67,47,.08)}.medit:focus-visible,.mback:focus-visible,.mdel:focus-visible,.mbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.rkb{padding:0 14px 12px}.rkb p{margin:0 0 8px;font-size:14.5px;line-height:1.75}.rkb .rkq{margin-bottom:4px}`;
+.rkb{padding:0 14px 12px}.rkb p{margin:0 0 8px;font-size:14.5px;line-height:1.75}.rkb .rkq{margin-bottom:4px}
+` + lbRealmCss();
   document.head.append(css);
 }
 
