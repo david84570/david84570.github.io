@@ -550,6 +550,8 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .btabs{margin:6px 0 14px}.btabs button{font-variant-numeric:tabular-nums}
 .melink{display:inline-flex;align-items:center;gap:8px;border:0;background:none;font:inherit;cursor:pointer}.melink span{font-size:12.5px;font-weight:600;color:var(--accent)}
 .bwall{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:14px 8px;margin:4px 0 8px}
+.bpages{display:grid}.bpages>.bwall{grid-area:1/1;align-content:start}.bpages>.off{visibility:hidden}
+.bpg{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0 4px;font:600 13px/1 var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}.bpg button{width:44px;height:40px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--ink);font-size:18px;cursor:pointer}.bpg button:hover:not(:disabled){border-color:var(--accent)}.bpg button:disabled{opacity:.35;cursor:default}.bpg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btile{margin:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
 .btile svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}.btile.lock svg{filter:none}
 .btile figcaption{display:flex;flex-direction:column;line-height:1.3}
@@ -1074,7 +1076,7 @@ function me() {
   const cs = Object.values(S.cards), bm = S.badges || {};
   const name = PROFILE.name ? PROFILE.name() : '';
   const hasMerit = typeof meritBal === 'function';
-  const got = Object.entries(bm).filter(([, v]) => v && v.l).sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || b[1].l - a[1].l);
+  const got = Object.entries(bm).filter(([k, v]) => v && v.l && (k[0] !== '*' || setByKey[k])).sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || b[1].l - a[1].l);
   const stats = [[streak(), T('連續天數', 'Day streak')], [cs.length, T('已學', 'Learned')], [cs.filter(c => c.b >= MASTER).length, T('已熟', 'Mastered')], [points(), T('答對', 'Correct')]];
   const study = (PROFILE.mail ? [['mail', ICON.friends, T('好友・通知・信件', 'Friends · notices · letters'), PROFILE.mail() ? '<i class="mdot"></i>' : '']] : [])
     .concat([['books', ICON.books, T('我的書', 'My books'), ''], ['stats', ICON.stats, T('學習進度・備份', 'Progress · backup'), '']])
@@ -1377,9 +1379,11 @@ const cardLv = id => { const s = S.cards[id]; if (!s || !(s.r >= 1)) return 0; r
 const cardsOfBook = Object.fromEntries(BOOKS.map(b => [b.id, DATA.cards.filter(c => bkOf(c) === b.id).map(c => c.id)]));
 const bookLv = bid => { const ids = cardsOfBook[bid]; return ids && ids.length ? Math.min(...ids.map(cardLv)) : 0; };
 // 盾牌＝一套獎章：多冊的經（'*牌組'）、書架（'*s.書架'，至少兩本書，且不和某部經完全相同）；各本都到這一級就得到
+// 12-06 David：經典、唯識、中觀整架範圍太大，不設書架盾牌（一部經就值得一面）；以前拿到的仍留在 S.badges，福報照算
+const NO_SHELF_SHIELD = ['sutra', 'yog', 'mad'];
 const SETS = [
   ...DATA.decks.map(d => ({ key: '*' + d.id, d, books: BOOKS.filter(b => b.d === d.id) })).filter(x => x.books.length > 1),
-  ...SHELVES.map(sh => ({ key: '*s.' + sh.id, sh, books: BOOKS.filter(b => b.shelf === sh.id) }))
+  ...SHELVES.filter(sh => !NO_SHELF_SHIELD.includes(sh.id)).map(sh => ({ key: '*s.' + sh.id, sh, books: BOOKS.filter(b => b.shelf === sh.id) }))
     .filter(x => x.books.length > 1 && new Set(x.books.map(b => b.d)).size > 1),
 ].sort((a, b) => { const r = x => SHELVES.findIndex(s => s.id === x.books[0].shelf) * 2 + (x.sh ? 0 : 1); return r(a) - r(b); }); // 依書架排，書架盾牌在前
 const setByKey = Object.fromEntries(SETS.map(x => [x.key, x]));
@@ -1441,6 +1445,21 @@ function badgeTile(key, lv, size = 52) {
   return `<figure class="btile${lv ? '' : ' lock'}" title="${esc(i.name + (i.sub ? '・' + i.sub : '') + '・' + lvName(lv))}">${badgeSvg(key, lv, size)}
     <figcaption><b>${esc(i.name)}</b>${i.sub && lv ? `<small>${esc(i.sub)}</small>` : ''}${lv ? `<small class="lv${lv}">${lvName(lv)}</small>` : ''}</figcaption></figure>`;
 }
+// 獎章每頁 10 枚（12-06 David）。各頁疊在同一格，翻頁時按鈕不會跳位置
+const MEDAL_PER = 10;
+function medalPages(vols) {
+  const n = Math.ceil(vols.length / MEDAL_PER), pages = Array.from({ length: n }, (_, p) => vols.slice(p * MEDAL_PER, (p + 1) * MEDAL_PER));
+  return `<div class="bpages">${pages.map((v, p) => `<div class="bwall${p ? ' off' : ''}" data-bpg="${p}">${v.map(([k, l]) => badgeTile(k, l, 46)).join('')}</div>`).join('')}</div>${n > 1 ? `<nav class="bpg" aria-label="${T('獎章分頁', 'Medal pages')}"><button data-bgo="-1" disabled aria-label="${T('上一頁', 'Previous page')}">‹</button><span role="status">1 / ${n}</span><button data-bgo="1" aria-label="${T('下一頁', 'Next page')}">›</button></nav>` : ''}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-bgo]'); if (!b) return;
+  const pane = b.closest('.bpane'), ps = [...pane.querySelectorAll('[data-bpg]')], cur = ps.findIndex(p => !p.classList.contains('off'));
+  const to = Math.min(Math.max(cur + +b.dataset.bgo, 0), ps.length - 1);
+  ps.forEach((p, i) => p.classList.toggle('off', i !== to));
+  pane.querySelector('.bpg span').textContent = `${to + 1} / ${ps.length}`;
+  const [prev, next] = pane.querySelectorAll('[data-bgo]'); prev.disabled = to === 0; next.disabled = to === ps.length - 1;
+  if (b.disabled) (b === prev ? next : prev).focus({ preventScroll: true });
+});
 // 徽章牆：盾牌全部列出（沒拿到的灰色），獎章只列已拿到的、最近的在前
 function badgeWall(map, own) {
   const shields = SETS.map(x => [x.key, (map[x.key] || { l: 0 }).l]);
@@ -1452,7 +1471,7 @@ function badgeWall(map, own) {
       <button role="tab" data-btab="whole" aria-selected="${tab === 'whole'}" class="${tab === 'whole' ? 'on' : ''}">${T(`盾牌 ${shields.filter(s => s[1]).length} / ${shields.length}`, `Shields ${shields.filter(s => s[1]).length} / ${shields.length}`)}</button>
       <button role="tab" data-btab="vol" aria-selected="${tab === 'vol'}" class="${tab === 'vol' ? 'on' : ''}">${T(`獎章 已得 ${vols.length}`, `Medals ${vols.length} earned`)}</button>${msOn ? `<button role="tab" data-btab="ms" aria-selected="${tab === 'ms'}" class="${tab === 'ms' ? 'on' : ''}">${T(`里程碑 ${msN} / ${MS_KEYS.length}`, `Milestones ${msN} / ${MS_KEYS.length}`)}</button>` : ''}</div>
     <div class="bpane" data-bpane="whole" ${tab === 'whole' ? '' : 'hidden'}><div class="bwall">${shields.map(([k, l]) => badgeTile(k, l, 50)).join('')}</div></div>
-    <div class="bpane" data-bpane="vol" ${tab === 'vol' ? '' : 'hidden'}>${vols.length ? `<div class="bwall">${vols.map(([k, l]) => badgeTile(k, l, 46)).join('')}</div>` : `<p class="note">${own ? T('一本書的每張卡都答對過一次，就得到那本書的銅獎章；每張都熟悉是銀，每張都已熟是金。一套書（多冊的經、整個書架）每本都拿到，就合成那一套的盾牌。', 'Answer every card in a book right once for its bronze medal; silver when every card is familiar, gold when every card is mastered. Earn the medals of every book in a set (a multi-volume sūtra or a whole shelf) and they combine into that set’s shield.') : T('還沒有獎章。', 'No medals yet.')}</p>`}</div>${msOn ? `<div class="bpane" data-bpane="ms" ${tab === 'ms' ? '' : 'hidden'}>${msWall()}</div>` : ''}</div>`;
+    <div class="bpane" data-bpane="vol" ${tab === 'vol' ? '' : 'hidden'}>${vols.length ? medalPages(vols) : `<p class="note">${own ? T('一本書的每張卡都答對過一次，就得到那本書的銅獎章；每張都熟悉是銀，每張都已熟是金。一套書（例如多冊的經）每本都拿到，就合成那一套的盾牌。', 'Answer every card in a book right once for its bronze medal; silver when every card is familiar, gold when every card is mastered. Earn the medals of every book in a set (a multi-volume sūtra, for example) and they combine into that set’s shield.') : T('還沒有獎章。', 'No medals yet.')}</p>`}</div>${msOn ? `<div class="bpane" data-bpane="ms" ${tab === 'ms' ? '' : 'hidden'}>${msWall()}</div>` : ''}</div>`;
 }
 // 盾牌／獎章切換：記住上次選的；用事件委派，個人檔案頁和排行榜主頁共用
 let badgeTab = 'whole';
