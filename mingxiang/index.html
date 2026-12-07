@@ -1557,8 +1557,8 @@ function szShow(ev) {
   dlg.addEventListener('click', e2 => { if (e2.target === dlg) close(); });
   dlg.showModal();
 }
-const msEv = keys => keys.map(k => ({ k: k.slice(2),
-  t: T(`里程碑「${SAIZAI.m[k].name[0]}」：得到稱號「${msTitleOf(k, S.badges[k].l)}」`, `Milestone “${SAIZAI.m[k].name[1]}”: new title “${msTitleOf(k, S.badges[k].l)}”`) }));
+const msEv = keys => keys.flatMap(k => [{ k: k.slice(2),
+  t: T(`里程碑「${SAIZAI.m[k].name[0]}」：得到稱號「${msTitleOf(k, S.badges[k].l)}」`, `Milestone “${SAIZAI.m[k].name[1]}”: new title “${msTitleOf(k, S.badges[k].l)}”`) }, ...frameEv(k)]);
 function joyEv() {
   const ev = [], j = S.jtier || (S.jtier = { g: 0, r: 0 });
   [['g', T('隨喜別人', 'Rejoiced in others'), 'jg'], ['r', T('被人隨喜', 'Rejoiced in by others'), 'jr']].forEach(([x, lab, k]) => {
@@ -4404,6 +4404,7 @@ function render() {
 const VIEWS = { home, books: () => { caseEdit = null; books(); }, library, me, badges: badgesPage, zushi: zushiPage, settings, dict, stats, wrong, level, ...(typeof titlesPage === 'function' ? { titles: titlesPage } : {}) };
 const SUBVIEWS = ['books', 'library', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats', 'wrong', 'level', 'titles'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡自動更新成績）
+const FRAME_STORY = {"garland": {"s": ["華鬘是用花串成的花環，印度人戴在頭上或身上。《維摩詰經》說，菩薩的花環是「深心」：一顆深深愛樂佛法、樂於修集一切善法的心。花會謝，深心不會。", "A garland is a wreath of strung flowers, worn in India on the head or body. The Vimalakīrti Sūtra says a bodhisattva’s garland is the deep mind: a heart that deeply loves the Dharma and delights in gathering every kind of good. Flowers fade; the deep mind does not."], "q": [["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "yingluo": {"s": ["瓔珞是珍珠寶石串成的垂飾。佛說如來壽量時，無數菩薩得到大利益，天上就落下天衣，垂下真珠、摩尼珠、如意珠的瓔珞，供養法會。菩薩身上的瓔珞，表示種種功德莊嚴。", "Yingluo are hanging ornaments of pearls and gems. When the Buddha taught the Tathāgata’s lifespan and countless bodhisattvas gained great benefit, heavenly robes fell from the sky, and strands of pearls, maṇi jewels and wish-granting jewels hung down in offering. On a bodhisattva they stand for the adornment of many virtues."], "q": [["又雨千種天衣，垂諸瓔珞、真珠瓔珞、摩尼珠瓔珞、如意珠瓔珞，遍於九方。", "A thousand kinds of heavenly robes rained down, and strands of ornaments, of pearls, of maṇi jewels and of wish-granting jewels hung everywhere in the nine directions.", "《妙法蓮華經・分別功德品》", "Lotus Sūtra, ch. 17 (T262)"]], "earn": null}, "wheel": {"s": ["八根輪輻代表八正道：正見、正思惟、正語、正業、正命、正精進、正念、正定。佛陀成道後轉法輪，這個輪子從此在世間轉動。", "The eight spokes are the noble eightfold path: right view, thought, speech, action, livelihood, effort, mindfulness and concentration. After his awakening the Buddha set the wheel of Dharma turning, and it has turned in the world ever since."], "q": [["三轉法輪於大千，其輪本來常清淨", "Three times he turned the Dharma wheel in the great thousandfold world, a wheel always pure from the beginning.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"], ["調御以一心，遊於八正路。", "With one-pointed mind as the driver, they travel the eightfold right road.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "indra": {"s": ["帝釋天宮殿上掛著一張寶網，每個網目有一顆明珠。每一顆珠子映出其他所有的珠子，珠影裡又映出珠影，沒有窮盡。華嚴宗用它說明法界緣起：一中有一切，一切中有一。", "Over Indra’s palace hangs a net with a bright jewel at every knot. Each jewel reflects all the others, and in each reflection are reflections again, without end. The Huayan school uses it to show how all things arise together: all in one, and one in all."], "q": [["如帝釋網天珠明徹互相影現，影復現影而無窮盡。", "As the heavenly jewels of Indra’s net, clear and bright, appear in one another, and the reflections show reflections again without end.", "《華嚴經探玄記》（法藏）", "Fazang, Record of Exploring the Profundities of the Avataṃsaka (T1733)"]], "earn": null}, "robe": {"s": ["慚是自己覺得不好意思，愧是對別人覺得不好意思。有了慚愧心，就不敢做壞事。佛陀臨入涅槃時說，所有的莊嚴裡，慚愧這件衣服最好。這個外框不能用點數換，要在萬佛殿懺悔。", "Conscience, being ashamed before oneself and before others, is what keeps us from doing wrong. As he was about to enter nirvāṇa the Buddha said that of all adornments this robe is the best. Merit cannot buy this frame: it comes from repenting in the Buddha Hall."], "q": [["慚恥之服，於諸莊嚴最為第一", "The robe of conscience is the foremost of all adornments.", "《佛垂般涅槃略說教誡經》（佛遺教經）", "Sūtra of the Bequeathed Teaching (T389)"], ["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": ["m.cf", 1]}, "patience": {"s": ["《法華經》說，要為人說法，先穿上如來的衣服，這件衣服就是柔和忍辱的心。外框上一格一格的田相，是袈裟的樣子。每天都回來學一點，遇到難的也不放棄，就是在修安忍。這個外框不能用點數換，要連續精進。", "The Lotus Sūtra says that whoever would teach the Dharma should first put on the Tathāgata’s robe, and that robe is a gentle and patient heart. The patches on the frame are the rice-field pattern of the monastic robe. Coming back each day to learn a little, and not giving up when it is hard, is the practice of patience. Merit cannot buy this frame: it comes from a steady streak."], "q": [["如來衣者，柔和忍辱心是", "The Tathāgata’s robe is the gentle and patient heart.", "《妙法蓮華經・法師品》", "Lotus Sūtra, ch. 10 (T262)"]], "earn": ["m.day", 2]}};
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
    點數＝每回合做了幾題就加幾點（12-06 David：學習、複習、錯題本都算）＋徽章（銅 3、銀再 5、金再 10）＋每天目標 2＋隨喜別人 1＋被隨喜 1，減掉兌換花掉的。
@@ -4424,6 +4425,10 @@ const SHOP = [ // [鍵, 類, 價, 中文名, English]
   ['sixpaths', 'sc', 450, '觀音遍入六道', 'Guanyin in the Six Paths'], ['dizang', 'sc', 600, '地藏菩薩入地獄', 'Kṣitigarbha in the Hells'],
   ['halo', 'fr', 30, '金色圓光', 'Golden halo'], ['lotus', 'fr', 30, '蓮花座', 'Lotus petals'],
   ['flame', 'fr', 30, '火焰光', 'Flame aureole'], ['cloud', 'fr', 30, '祥雲', 'Auspicious clouds'],
+  // 功德莊嚴（frames.js／frame_story.py）；慚愧上服、忍辱衣是修來的，不用點數
+  ['garland', 'fr', 60, '深心華鬘', 'Garland of the deep mind'], ['yingluo', 'fr', 80, '摩尼瓔珞', 'Maṇi pendants'],
+  ['wheel', 'fr', 100, '八正道法輪', 'Eightfold Dharma wheel'], ['indra', 'fr', 150, '因陀羅網', 'Indra’s net'],
+  ['robe', 'fr', 0, '慚愧上服', 'Robe of conscience'], ['patience', 'fr', 0, '忍辱衣', 'Robe of patience'],
   ['wood', 'so', 15, '木魚', 'Wooden fish'], ['inkin', 'so', 15, '引磬', 'Hand bell'], ['bell', 'so', 15, '鐘聲', 'Temple bell'],
 ];
 const LAMP_COST = 10, DED_OPTS = [5, 20, 50];
@@ -4435,7 +4440,7 @@ function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
 const meritEarned = () => (shopS().gift || 0) + (shopS().study || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + joyBonus() + ((S.hall && S.hall.days) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
-const owns = (cls, key) => key === '' || (cls === 'sc' && (key === 'desert' || key === 'lotus')) || shopS().own.includes(cls + ':' + key);
+const owns = (cls, key) => key === '' || (cls === 'sc' && (key === 'desert' || key === 'lotus')) || (cls === 'fr' && frameEarned(key)) || shopS().own.includes(cls + ':' + key);
 function meritSpend(n) { const s = shopS(); if (meritBal() < n) return false; s.spent += n; save(); if (typeof msSoon === 'function') msSoon(); return true; }
 
 // 每天目標：今天新學的數量到了目標（不限量時以一回合 20 題計），一天記一次
@@ -4498,11 +4503,12 @@ let shopMsg = '';
 function shopItem([key, cls, cost, zh, en]) {
   const s = shopS(), have = owns(cls, key), cur = cls === 'sc' ? s.scene === key : cls === 'fr' ? s.frame === key : s.sound === key;
   const prev = cls === 'sc' ? `<span class="spv">${sceneSvg(key, '-p' + key, '0 360 400 380')}${typeof SCENE_STORY !== 'undefined' && SCENE_STORY[key] ? `<button class="sinfo" data-story="${key}" aria-label="${esc(T(`「${zh}」的故事`, `The story of ${en}`))}">i</button>` : ''}</span>`
-    : cls === 'fr' ? `<span class="spa">${frameWrap(avatarHtml(52), key)}</span>`
+    : cls === 'fr' ? `<span class="spa">${frameWrap((PROFILE.avatarSvg || avatarHtml)(52), key)}${FRAME_STORY[key] ? `<button class="sinfo" data-frstory="${key}" aria-label="${esc(T(`「${zh}」的意思`, `The meaning of ${en}`))}">i</button>` : ''}</span>`
     : `<span class="spso" aria-hidden="true">${{ wood: '木', inkin: '磬', bell: '鐘' }[key]}</span>`;
   const lack = cost - meritBal();
   const act = cur ? `<button class="sbtn on" data-off="${cls}" ${cls === 'sc' ? 'disabled' : ''}>${cls === 'sc' ? T('使用中', 'In use') : T('使用中・取消', 'In use · remove')}</button>`
     : have ? `<button class="sbtn" data-use="${cls}:${key}">${T('使用', 'Use')}</button>`
+    : cls === 'fr' && frameEarn(key) ? (n => `<span class="sneed">${n.t}<i style="--p:${Math.round(n.v / n.at * 100)}%"></i></span>`)(frameNeed(key))
     : `<button class="sbtn buy" data-buy="${cls}:${key}:${cost}" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? T(`還差 ${lack} 點`, `${lack} more needed`) : T(`兌換・${cost} 點`, `Redeem · ${cost}`)}</button>`;
   return `<li class="sitem${cur ? ' cur' : ''}">${prev}<b>${esc(T(zh, en))}</b>${cls === 'so' ? `<button class="slisten" data-try="${key}">${T('試聽', 'Listen')}</button>` : ''}${act}</li>`;
 }
@@ -4528,7 +4534,7 @@ let shopTab = 'sc'; // 商店分頁：場景／裝扮（外框、音效）／供
 function shop() {
   const s = shopS(), lb = PROFILE.board, t = today();
   const lampOn = s.lamp >= t, lampTill = lampOn ? new Date(s.lamp * 864e5).toLocaleDateString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', timeZone: 'UTC' }) : '';
-  const sec = (cls, title, note) => `<p class="h2">${title}</p>${note ? `<p class="snote">${note}</p>` : ''}<ul class="sgrid s-${cls}">${SHOP.filter(x => x[1] === cls).sort((a, b) => a[2] - b[2]).map(shopItem).join('')}</ul>`;
+  const sec = (cls, title, note, pick = () => true) => `<p class="h2">${title}</p>${note ? `<p class="snote">${note}</p>` : ''}<ul class="sgrid s-${cls}">${SHOP.filter(x => x[1] === cls && pick(x[0])).sort((a, b) => (a[2] || 1e9) - (b[2] || 1e9)).map(shopItem).join('')}</ul>`;
   const tabs = [['sc', T('場景', 'Scenes')], ['dress', T('裝扮', 'Style')], ['offer', T('供養', 'Offerings')]].concat(lb ? [['ded', T('迴向', 'Dedicate')]] : []);
   if (!tabs.some(x => x[0] === shopTab)) shopTab = 'sc';
   const lamp = lb ? `<p class="h2">${T('供燈', 'Offer a lamp')}</p><section class="slamp">${lampSvg(30)}<div><p>${lampOn ? T(`你的燈亮到 ${lampTill}。排行榜上名字旁有一盞燈。`, `Your lamp is lit until ${lampTill}; a lamp shows next to your name on the board.`) : T(`點一盞燈，${LAMP_DAYS} 天內排行榜上你的名字旁會亮著。`, `Light a lamp: for ${LAMP_DAYS} days it shines next to your name on the board.`)}</p>
@@ -4539,7 +4545,7 @@ function shop() {
       <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section><div id="dedall"></div>${dedLogHtml(s)}` : '';
   const body = {
     sc: sceneShopHtml(),
-    dress: (lb ? sec('fr', T('頭像外框', 'Avatar frames'), T('排行榜上大家都看得到。', 'Everyone on the leaderboard can see it.')) : '') + sec('so', T('答對音效', 'Sound for a right answer'), T('答對時響一聲。手機要打開聲音才聽得到。', 'Plays when you answer right. Your phone’s sound needs to be on.')),
+    dress: (lb ? sec('fr', T('功德莊嚴', 'Adorned with virtue'), T('菩薩用功德莊嚴自己。每個外框對應一種修行，點 i 看經文；最後兩個要靠修行得到。', 'Bodhisattvas adorn themselves with virtue. Each frame stands for a practice; tap i for the scripture. The last two are earned by practice.'), k => FRAME_STORY[k]) + sec('fr', T('基本外框', 'Basic frames'), T('排行榜上大家都看得到。', 'Everyone on the leaderboard can see it.'), k => !FRAME_STORY[k]) : '') + sec('so', T('答對音效', 'Sound for a right answer'), T('答對時響一聲。手機要打開聲音才聽得到。', 'Plays when you answer right. Your phone’s sound needs to be on.')),
     offer: offerShopHtml() + lamp,
     ded,
   }[shopTab];
@@ -4566,6 +4572,7 @@ function shop() {
   app.querySelectorAll('[data-try]').forEach(b => b.onclick = () => meritChime(b.dataset.try));
   app.querySelectorAll('[data-use]').forEach(b => b.onclick = () => shopUse(...b.dataset.use.split(':')));
   app.querySelectorAll('[data-story]').forEach(b => b.onclick = () => storyShow(b.dataset.story));
+  app.querySelectorAll('[data-frstory]').forEach(b => b.onclick = () => frameStoryShow(b.dataset.frstory));
   app.querySelectorAll('[data-off]').forEach(b => b.onclick = () => shopUse(b.dataset.off, ''));
   app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const [cls, key, cost] = b.dataset.buy.split(':');
@@ -4703,6 +4710,92 @@ shopS();
 .sdtab tr:first-child td{font-weight:600}.sdtab .early td{color:var(--muted);font-style:italic}`;
   document.head.append(css);
 }
+
+/* 功德莊嚴：六個新的頭像外框（12-06 David）。說明與經文在 frame_story.py → FRAME_STORY；價格在 merit.js SHOP。
+   座標同 FRAME_ART：頭像是以 (24,24) 為圓心、半徑 24 的圓，外框畫在半徑 23–32。不用漸層 id，同一頁會重複出現很多次。 */
+Object.assign(FRAME_ART, (() => {
+  const C = 24, rad = a => (a - 90) * Math.PI / 180, f = v => +v.toFixed(2);
+  const P = (a, r) => [f(C + Math.cos(rad(a)) * r), f(C + Math.sin(rad(a)) * r)];
+  const around = (n, g, a0 = 0) => Array.from({ length: n }, (_, k) => g(a0 + 360 / n * k, k)).join('');
+  const at = (a, r, s) => { const [x, y] = P(a, r); return `<g transform="translate(${x} ${y}) rotate(${f(a)})">${s}</g>`; };
+  const ring = (r, c, w, x = '') => `<circle cx="24" cy="24" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" ${x}/>`;
+  const arc = (a, b, r0, r1) => { const [x0, y0] = P(a, r1), [x1, y1] = P(b, r1), [x2, y2] = P(b, r0), [x3, y3] = P(a, r0); return `M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`; };
+
+  // 深心華鬘：綠葉底，萬壽菊、白茉莉、粉紅花輪流串成一圈
+  const bloom = (n, rx, ry, c, e, m) => `${Array.from({ length: n }, (_, k) => `<ellipse cy="${-ry * .95}" rx="${rx}" ry="${ry}" fill="${c}" stroke="${e}" stroke-width=".35" transform="rotate(${f(360 / n * k)})"/>`).join('')}<circle r="${m[1]}" fill="${m[0]}"/>`;
+  const FL = [bloom(8, 1.25, 1.9, '#f7a21b', '#c86a08', ['#b8480c', 1.2]), bloom(5, 1.35, 1.75, '#fffaf0', '#cfc3a4', ['#f2c24a', .9]), bloom(6, 1.4, 1.95, '#f08aa8', '#b84a70', ['#ffe08a', 1])];
+  const garland = `${ring(26.6, '#2f6b3c', 2.2)}${around(24, a => at(a, 26.8, '<path d="M0-4.6Q2.2-1.6 0 1Q-2.2-1.6 0-4.6Z" fill="#4c9a52" stroke="#2a5f36" stroke-width=".3" transform="rotate(28)"/>'), 7.5)}${around(15, (a, k) => at(a, 27.2, FL[k % 3]))}`;
+
+  // 摩尼瓔珞：金圈，下半圈垂下三層珠串，頂上一顆摩尼寶珠帶火焰
+  const gem = (c, l, r = 1.7) => `<circle r="${r}" fill="${c}" stroke="#f4d074" stroke-width=".7"/><circle cx="${-r * .3}" cy="${-r * .35}" r="${r * .3}" fill="${l}"/>`;
+  const pearls = (a, b, r, dip, n) => Array.from({ length: n }, (_, k) => { const t = k / (n - 1), [x, y] = P(a + (b - a) * t, r + dip * 4 * t * (1 - t)); return `<circle cx="${x}" cy="${y}" r=".95" fill="#fffaf0" stroke="#cdbb98" stroke-width=".25"/>`; }).join('');
+  const AN = [84, 116, 148, 212, 244, 276], drop = (c, l) => `<path d="M0 0V2.2" stroke="#e2b34a" stroke-width=".6"/><path d="M0 2Q2 5 0 7Q-2 5 0 2Z" fill="${c}" stroke="#f4d074" stroke-width=".4"/><circle cx="-.4" cy="5" r=".45" fill="${l}"/>`;
+  const hang = (a, r, s) => { const [x, y] = P(a, r); return `<g transform="translate(${x} ${y})">${s}</g>`; };
+  const yingluo = `${ring(25, '#d9a53a', 2.2)}${ring(24.2, '#fff0bc', .5)}${around(30, a => at(a, 25.2, '<circle r=".55" fill="#fff6d8"/>'))}
+    ${[[84, 116], [116, 148], [148, 180], [180, 212], [212, 244], [244, 276]].map(([a, b]) => pearls(a, b, 26.4, 1.35, 9)).join('')}
+    ${AN.map((a, k) => hang(a, 26, gem(['#3f8fd0', '#d8485e', '#3fa47c'][k < 3 ? k : 5 - k], '#fff'))).join('')}
+    ${[[132, '#d8485e'], [164, '#3f8fd0'], [196, '#3f8fd0'], [228, '#d8485e']].map(([a, c]) => hang(a, 27.6, `<g transform="scale(.78)">${drop(c, '#fff')}</g>`)).join('')}
+    ${hang(180, 26, `${gem('#f2f8ff', '#fff', 2.5)}<g transform="translate(0 1.9) scale(.78)">${drop('#3fa47c', '#fff')}</g>`)}
+    <g transform="translate(24 -2.6)"><path d="M0-7Q4.6-2.4 3.4 1.2Q0 3.6-3.4 1.2Q-4.6-2.4 0-7Z" fill="#f08a2c"/><path d="M0-4.6Q2.8-1.6 2.2.8Q0 2.2-2.2.8Q-2.8-1.6 0-4.6Z" fill="#ffd660"/><circle r="2.1" fill="#dff2ff" stroke="#f4d074" stroke-width=".6"/><circle cx="-.6" cy="-.7" r=".6" fill="#fff"/></g>`;
+
+  // 八正道法輪：雙圈輪輞、八個金剛輻頭，整圈慢慢轉
+  const spoke = '<path d="M-1.5 3.2L-1 .4Q-3.4-1.6-1.6-3.8Q-.9-4.8 0-6.6Q.9-4.8 1.6-3.8Q3.4-1.6 1 .4L1.5 3.2Z" fill="#f2c650" stroke="#8a5a14" stroke-width=".5"/><circle cy="-1.9" r=".95" fill="#c8362e" stroke="#fff0bc" stroke-width=".35"/>';
+  const wheel = `<g class="frspin">${ring(25.9, '#8a5a14', 4.4)}${ring(25.9, '#d9a02e', 3.6)}${ring(27.2, '#ffe9a8', .5)}${ring(24.6, '#ffe9a8', .5)}${around(8, a => at(a, 25.9, '<path d="M-2.2 0Q0-1.5 2.2 0Q0 1.5-2.2 0Z" fill="#a8301f"/><circle r=".5" fill="#ffe9a8"/>'), 22.5)}${around(8, a => at(a, 26.4, spoke))}</g>`;
+
+  // 因陀羅網：兩圈寶珠以絲線交織，珠裡有珠影，輪流亮起
+  const J = ['#7fd4ff', '#c9a6ff', '#ffe08a', '#9af0cf'], N = 16;
+  const net = around(N, a => { const p = (d, r) => P(a + d, r).join(' '), s = 360 / N; return `<path d="M${p(0, 24.6)}L${p(s / 2, 29.6)}L${p(s, 24.6)}M${p(-s / 2, 29.6)}Q${p(0, 31)} ${p(s / 2, 29.6)}"/>`; });
+  const jewel = (r, c, k) => `<g class="frtw" style="animation-delay:${f(-k * .37)}s"><circle r="${f(r * 1.75)}" fill="${c}" opacity=".28"/><circle r="${r}" fill="${c}" stroke="#fff" stroke-width=".35"/><circle cx="${-r * .35}" cy="${-r * .35}" r="${f(r * .34)}" fill="#fff"/><circle cx="${r * .36}" cy="${r * .3}" r="${f(r * .24)}" fill="#3a2f78" opacity=".55"/></g>`;
+  const indra = `${ring(27, '#1d1b4b', 6.2, 'opacity=".82"')}<g fill="none" stroke="#cdbcff" stroke-width=".5">${net}</g>${around(N, (a, k) => at(a, 24.6, jewel(.95, J[(k + 2) % 4], k + 5)))}${around(N, (a, k) => at(a, 29.6, jewel(k % 2 ? 1.25 : 1.6, J[k % 4], k)), 360 / N / 2)}`;
+
+  // 慚愧上服：素色衣紋，交領在下方相疊
+  const folds = around(22, (a, k) => (a > 150 && a < 210 ? '' : `<path d="M${P(a, 24.2).join(' ')}Q${P(a + 5, 26.6).join(' ')} ${P(a + 3 + k % 3, 29.4).join(' ')}"/>`));
+  const robe = `${ring(26.8, '#4a5560', 6.4)}${ring(26.8, '#7d8b96', 5.4)}<g fill="none" stroke="#56636e" stroke-width=".6" stroke-linecap="round">${folds}</g>${ring(24.1, '#eef0ea', 1.1)}${ring(29.7, '#a9b5bd', .5)}
+    <g stroke-linejoin="round"><path d="M38.6 44.2Q32 50 22.4 56.4L17.8 52.8Q28 48 34.6 41.4Z" fill="#8f9ca6" stroke="#4a5560" stroke-width=".6"/><path d="M36 42.2Q29 49 19.6 53.4" fill="none" stroke="#eef0ea" stroke-width="1.1"/>
+    <path d="M9.4 44.2Q16 50 25.6 56.4L30.2 52.8Q20 48 13.4 41.4Z" fill="#a3afb8" stroke="#4a5560" stroke-width=".6"/><path d="M12 42.2Q19 49 28.4 53.4" fill="none" stroke="#f6f7f2" stroke-width="1.1"/></g>`;
+
+  // 忍辱衣：袈裟的田相，長短格相間，左上有袈裟環與扣帶
+  const PN = 15, w = 360 / PN;
+  const patch = around(PN, (a, k) => { const m = k % 2 ? 25.9 : 28.1; return `<path d="${arc(a, a + w, 23.7, m)}" fill="${k % 3 ? '#a8472c' : '#b65534'}"/><path d="${arc(a, a + w, m, 30.4)}" fill="${k % 3 === 1 ? '#b65534' : '#963c25'}"/>`; });
+  const patience = `${ring(27, '#5e2015', 7.6)}<g stroke="#f0c060" stroke-width=".55" stroke-linejoin="round">${patch}</g>${ring(30.5, '#f0c060', .8)}${ring(23.7, '#f0c060', .8)}
+    <g transform="translate(5 5.4)"><path d="M-1.4 1.2L-4.6 9.4M1 1.4L-1.6 10" stroke="#f0c060" stroke-width="1.1" stroke-linecap="round"/><circle r="3.5" fill="none" stroke="#7a4a1c" stroke-width="2.3"/><circle r="3.5" fill="none" stroke="#f6dfae" stroke-width="1.5"/></g>`;
+  return { garland, yingluo, wheel, indra, robe, patience };
+})());
+
+/* 修來的外框：里程碑到那一級就有，不用點數 */
+const frameEarn = key => (FRAME_STORY[key] && FRAME_STORY[key].earn) || null;
+const frameEarned = key => { const e = frameEarn(key); return !!e && Math.max(msLv(e[0]), ((S.badges || {})[e[0]] || { l: 0 }).l) >= e[1]; };
+function frameNeed(key) {
+  const [k, l] = frameEarn(key), at = SAIZAI.m[k].at[l - 1], v = Math.min(at, msVal(k));
+  return { v, at, t: k === 'm.cf' ? T(`懺悔 ${v}/${at} 天`, `Repented ${v}/${at} days`) : T(`連續精進 ${v}/${at} 天`, `Streak ${v}/${at} days`) };
+}
+const frameName = key => { const x = SHOP.find(i => i[1] === 'fr' && i[0] === key); return T(x[3], x[4]); };
+// 里程碑剛好升到那一級時，善哉提示多一行
+const frameEv = k => Object.keys(FRAME_STORY).filter(f => { const e = frameEarn(f); return e && e[0] === k && S.badges[k].l === e[1]; })
+  .map(f => ({ k: k.slice(2), t: T(`得到頭像外框「${frameName(f)}」，到商店的裝扮換上`, `New avatar frame “${frameName(f)}”: put it on in the shop under Style`) }));
+
+function frameStoryShow(key) {
+  const st = FRAME_STORY[key]; if (!st) return;
+  const d = document.createElement('dialog'); d.className = 'ssd';
+  d.innerHTML = `<div class="ssban frban">${frameWrap((PROFILE.avatarSvg || avatarHtml)(96), key)}<button class="ssx" aria-label="${T('關閉', 'Close')}">×</button></div>
+    <div class="ssbody"><p class="ssk">${T('功德莊嚴', 'Adorned with virtue')}</p><h2 class="frh">${esc(frameName(key))}</h2><p class="sstxt">${esc(T(...st.s))}</p>
+    ${st.q.map(([z, e, sz, se]) => `<blockquote><p lang="zh-Hant">${esc(z)}</p>${isEn() ? `<p class="ssen">${esc(e)}</p>` : ''}<cite>${esc(T(sz, se))}</cite></blockquote>`).join('')}</div>`;
+  document.body.append(d);
+  d.querySelector('.ssx').onclick = () => d.close();
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  d.showModal(); d.querySelector('.ssbody').scrollTop = 0;
+}
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.frspin{transform-origin:24px 24px;animation:frspin 40s linear infinite}@keyframes frspin{to{transform:rotate(360deg)}}
+.frtw{animation:frtw 3.6s ease-in-out infinite alternate}@keyframes frtw{from{opacity:.55}to{opacity:1}}
+.s-fr .sitem{position:relative}.spa .sinfo{position:absolute;top:8px;left:8px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:italic 600 14px/24px Georgia,'Times New Roman',serif;padding:0;cursor:pointer}.spa .sinfo::after{content:'';position:absolute;inset:-9px}
+.spa .sinfo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sneed{display:block;width:100%;font:600 13px/1.4 var(--sans);color:var(--ink-2)}.sneed i{display:block;height:6px;margin-top:6px;border-radius:3px;background:var(--line);overflow:hidden}.sneed i::after{content:'';display:block;height:100%;width:var(--p);border-radius:3px;background:var(--gold,#e0b55c)}
+.frban{display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,#4a3a6e,#16122c 70%)}.frban::after{display:none}.frh{margin:0 0 8px;font:600 24px/1.3 var(--serif);letter-spacing:.08em}
+@media (prefers-reduced-motion:reduce){.frspin,.frtw{animation:none}}
+</style>`);
 
 /* ---------- 還原時補齊的資料（12-06）----------
    以前 merge() 只帶回卡片、徽章、買過的東西和「花掉的福報」，贈點、答題得的福報、供養、牌位、稱號都沒有帶，換手機後福報會變少。
