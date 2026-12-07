@@ -4506,11 +4506,29 @@ function shopItem([key, cls, cost, zh, en]) {
     : `<button class="sbtn buy" data-buy="${cls}:${key}:${cost}" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? T(`還差 ${lack} 點`, `${lack} more needed`) : T(`兌換・${cost} 點`, `Redeem · ${cost}`)}</button>`;
   return `<li class="sitem${cur ? ' cur' : ''}">${prev}<b>${esc(T(zh, en))}</b>${cls === 'so' ? `<button class="slisten" data-try="${key}">${T('試聽', 'Listen')}</button>` : ''}${act}</li>`;
 }
+/* 場景分類（12-06 David：場景越來越多，要依主題分）。玄奘主題照旅程先後排，其他照點數；新場景要加進這裡，漏了會落在最後一類 */
+const SCENE_CATS = [
+  ['xz', '玄奘西行', 'Xuanzang', '依旅程先後排列，從大漠出發，到玉華宮譯經。', 'In the order of his journey, from the desert road to translating at Yuhua Palace.', ['desert', 'cave', 'ganges', 'nalanda', 'debate', 'dana', 'yuhua']],
+  ['bs', '佛菩薩', 'Buddhas', '諸佛的淨土，和菩薩救度眾生的故事。', 'The Buddhas’ pure lands, and bodhisattvas saving beings.', ['tusita', 'yaoshi', 'guanyin', 'sukhavati', 'sixpaths', 'dizang']],
+  ['pl', '聖地', 'Holy places', '佛陀成道、說法的地方，和清淨的蓮池。', 'Where the Buddha awoke and taught, and a quiet lotus pond.', ['bodhi', 'vulture', 'lotus']],
+];
+const sceneCat = key => (SCENE_CATS.find(c => c[5].includes(key)) || SCENE_CATS[SCENE_CATS.length - 1])[0];
+let shopCat = ''; // 空的＝打開目前使用中場景的那一類；'my'＝已經擁有的
+function sceneShopHtml() {
+  const all = [['desert', 'sc', 0, '大漠西行', 'The Desert Road'], ...SHOP.filter(x => x[1] === 'sc')];
+  const have = all.filter(x => owns('sc', x[0])), cat = shopCat || sceneCat(sceneKey());
+  const of = k => { const order = SCENE_CATS.find(c => c[0] === k)[5]; return all.filter(x => sceneCat(x[0]) === k).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])); };
+  const chip = (k, l, n) => `<button class="${k === cat ? 'on' : ''}" aria-pressed="${k === cat}" data-scat="${k}">${l}<small>${n}</small></button>`;
+  const c = SCENE_CATS.find(x => x[0] === cat);
+  return `<div class="scats" role="group" aria-label="${T('場景主題', 'Scene themes')}">${SCENE_CATS.map(([k, zh, en]) => { const a = of(k); return chip(k, T(zh, en), `${a.filter(x => owns('sc', x[0])).length}/${a.length}`); }).join('')}${chip('my', T('我的', 'Mine'), have.length)}</div>
+    <p class="snote">${c ? T(c[3], c[4]) : T('你已經有的場景，可以隨時換。', 'The scenes you have; switch any time.')}</p>
+    <ul class="sgrid s-sc">${(c ? of(cat) : have).map(shopItem).join('')}</ul>`;
+}
 let shopTab = 'sc'; // 商店分頁：場景／裝扮（外框、音效）／供養（供品、牌位、供燈）／迴向
 function shop() {
   const s = shopS(), lb = PROFILE.board, t = today();
   const lampOn = s.lamp >= t, lampTill = lampOn ? new Date(s.lamp * 864e5).toLocaleDateString(T('zh-TW', 'en'), { month: 'numeric', day: 'numeric', timeZone: 'UTC' }) : '';
-  const sec = (cls, title, note) => `<p class="h2">${title}</p>${note ? `<p class="snote">${note}</p>` : ''}<ul class="sgrid s-${cls}">${cls === 'sc' ? shopItem(['desert', 'sc', 0, '大漠西行', 'The Desert Road']) : ''}${SHOP.filter(x => x[1] === cls).sort((a, b) => a[2] - b[2]).map(shopItem).join('')}</ul>`;
+  const sec = (cls, title, note) => `<p class="h2">${title}</p>${note ? `<p class="snote">${note}</p>` : ''}<ul class="sgrid s-${cls}">${SHOP.filter(x => x[1] === cls).sort((a, b) => a[2] - b[2]).map(shopItem).join('')}</ul>`;
   const tabs = [['sc', T('場景', 'Scenes')], ['dress', T('裝扮', 'Style')], ['offer', T('供養', 'Offerings')]].concat(lb ? [['ded', T('迴向', 'Dedicate')]] : []);
   if (!tabs.some(x => x[0] === shopTab)) shopTab = 'sc';
   const lamp = lb ? `<p class="h2">${T('供燈', 'Offer a lamp')}</p><section class="slamp">${lampSvg(30)}<div><p>${lampOn ? T(`你的燈亮到 ${lampTill}。排行榜上名字旁有一盞燈。`, `Your lamp is lit until ${lampTill}; a lamp shows next to your name on the board.`) : T(`點一盞燈，${LAMP_DAYS} 天內排行榜上你的名字旁會亮著。`, `Light a lamp: for ${LAMP_DAYS} days it shines next to your name on the board.`)}</p>
@@ -4520,7 +4538,7 @@ function shop() {
       <p class="snote">${T('把點數迴向給一切眾生。大家迴向的點數加在一起，顯示在首頁；每個人迴向了多少，大家也看得到，可以互相隨喜。', 'Give points to all beings. Everyone’s dedications add up, shown on the home screen. How much each person has dedicated is visible to all, so we can rejoice in one another.')}${S.dedTotal ? T(`目前大家共迴向 ${S.dedTotal} 點；你迴向過 ${s.ded} 點。`, ` So far everyone has dedicated ${S.dedTotal}; you have dedicated ${s.ded}.`) : ''}</p>
       <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section><div id="dedall"></div>${dedLogHtml(s)}` : '';
   const body = {
-    sc: sec('sc', T('首頁場景', 'Home scenes'), T('換到的會一直留著，可以隨時換回來。', 'What you redeem stays yours; switch back any time.')),
+    sc: sceneShopHtml(),
     dress: (lb ? sec('fr', T('頭像外框', 'Avatar frames'), T('排行榜上大家都看得到。', 'Everyone on the leaderboard can see it.')) : '') + sec('so', T('答對音效', 'Sound for a right answer'), T('答對時響一聲。手機要打開聲音才聽得到。', 'Plays when you answer right. Your phone’s sound needs to be on.')),
     offer: offerShopHtml() + lamp,
     ded,
@@ -4540,6 +4558,7 @@ function shop() {
     </ul></details>
     <details class="sgift"><summary>${T('輸入贈點代碼', 'Enter a gift code')}</summary><form id="sgiftf"><input id="sgifti" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('代碼', 'Code')}" aria-label="${T('贈點代碼', 'Gift code')}"><button class="sbtn">${T('兌換', 'Redeem')}</button></form></details></div>`;
   app.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { shopTab = b.dataset.stab; shop(); const tb = app.querySelector('.stabs'); if (tb && tb.getBoundingClientRect().top < 0) tb.scrollIntoView({ block: 'start' }); });
+  app.querySelectorAll('[data-scat]').forEach(b => b.onclick = () => { shopCat = b.dataset.scat; shop(); app.querySelector(`[data-scat="${shopCat}"]`).focus({ preventScroll: true }); });
   shopMsg = '';
   if (shopTab === 'ded') dedAllFill();
   offerShopBind();
@@ -4646,6 +4665,7 @@ shopS();
 .stabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;margin:14px -4px 0;padding:6px 4px;background:var(--bg)}
 .stabs button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:600 14px/1 var(--sans);padding:0 6px;transition:background .2s,color .2s,border-color .2s}
 .stabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.scats{display:grid;grid-template-columns:repeat(4,auto);gap:6px;margin:12px 0 10px;border-bottom:1px solid var(--line)}.scats button{min-height:44px;padding:4px 2px 8px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--ink-2);font:600 14px/1.3 var(--sans);cursor:pointer}.scats small{display:block;font:400 11.5px/1.3 var(--sans);opacity:.75;font-variant-numeric:tabular-nums}.scats button.on{color:var(--accent);border-bottom-color:var(--accent)}.scats button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
 .stabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .smsg{min-height:1.4em;margin:4px 2px;font-size:13.5px;color:var(--ok)}.smsg:empty{min-height:0;margin:0}
 .spane>.h2:first-child{margin-top:10px}
