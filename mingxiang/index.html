@@ -426,6 +426,12 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hmid{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:4vh 0 18px;scrollbar-width:none}
 .hscene{margin:0 0 16px;text-align:center;font:600 34px/1.2 var(--serif);letter-spacing:.18em;text-shadow:0 2px 14px rgba(0,0,0,.45)}
 .hscene.en{letter-spacing:.03em;font-size:32px}
+.hscene{display:flex;align-items:center;justify-content:center;gap:8px}
+.hfold{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,230,160,.7);background:rgba(40,24,10,.45);color:#fff3c8;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .15s}
+.hfold svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.hfold:active{transform:scale(.94)}.hfold:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
+.hero.fold .hfold svg{transform:rotate(180deg)}.hero.fold .enc,.hero.fold .hgw{display:none}
+@media (prefers-reduced-motion:reduce){.hfold,.hfold svg{transition:none}}
 .hero .enc{background:rgba(12,10,30,.5);border-left:2px solid #e0b55c;margin:0}
 .hero .enc .k{color:#e0b55c}.hero .enc .k span:last-child{color:rgba(255,255,255,.6)}
 .hero .enc blockquote{color:#fff;font-size:18.5px}.hero .enc blockquote.en{font-size:17px}
@@ -579,6 +585,7 @@ const MASTER = 5;
 // 回想模式：卡片在 box 2 以上（新學時和第一次複習都答對）才用；新卡、剛答錯（box 回到 1）的卡仍用選擇題
 const RECALL_B = 2;
 const ROUND = 20; // 一回合最多幾題；答完可以接著再來一輪
+const GOALS = [5, 10, 20, 30, 50, 0]; // 每天目標的選項，0＝不限
 const UNLIMITED = 0; // S.daily 為 0 表示每天新學不限量
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -788,11 +795,12 @@ function cardReady(c) {
   return !d || !d.after || !c.dep || c.dep.every(g => { const i = g.indexOf(':'); return i < 0 ? groupReady(d.after, g) : groupReady(g.slice(0, i), g.slice(i + 1)); });
 }
 function unlocked(d) { return !d.after || DATA.cards.some(c => c.d === d.id && cardReady(c)); }
+const learnedToday = () => { const t = today(); return Object.values(S.cards).filter(x => x.first === t).length; }; // 今天新學了幾張
 function plan() {
   const t = today();
   const pool = active();
   const due = shuffle(pool.filter(c => st(c.id).b > 0 && st(c.id).due <= t));
-  const introduced = Object.values(S.cards).filter(x => x.first === t).length;
+  const introduced = learnedToday();
   const bonus = S.bonus && S.bonus.day === t ? S.bonus.n : 0;
   const room = S.daily === UNLIMITED ? Infinity : Math.max(0, S.daily + bonus - introduced);
   const lanes = DATA.decks.filter(d => S.decks.includes(d.id) && unlocked(d)).map(d => pool.filter(c => c.d === d.id && !S.cards[c.id] && cardReady(c)));
@@ -973,6 +981,17 @@ const ICON = {
 const LOTUS_IMG = "data:image/webp;base64,UklGRp4EAABXRUJQVlA4IJIEAABwHgCdASqAAIAAPpFAmEilpCIoLhW7UQASCWVsePFJVxISGY95auEPy0KqI4b9H97B40oaW4KE1ychr+RsT5VwduIzIe35WyDwVBy7dowV6DYtePZIqK+HaXhVLUh/dGsvdxgLAA3aEAE9cQfkhHN1ACWvGPVvyQRV5gU/eF3P1Ns/D/QnEdU0D5CNNmO6iBikaK17IsEB6GipDK8ENB1OEYLSK2yBqINHy/KG25ErnZaai29yAsDOZmrs97kIefDI9JvX+LMh1xjsIF0wkzmFiGb43KaQk6pCG6rfkjPGo/wXFm/OrrpGDdwR+ho3Lp8s2ez/bnQqvi1E3AAA/izMWW86BwKfP8euLmgAGJydK6jKbiBZAXjUFnXooNcVBECPQ6/ZlRzHv0KJ15aeQippIuK5hGYTLc555GoUZ6N+YjDTLtcjAERK0LrUQg9jA5duXDUwSLf+np/FTOOKXPHqTNKNktndm0lZxnB8pCfUanBNkwYe6AiQwvUS2djoVN7U9l6an6+nPb+uUCbs6b+oass9Cq6CSDOKJWWZOBCCArr0xXQbfiWTPn+zHX9EOxepTTfjzfNxUj35IMz0KJtcQuzIHeoI8X0FxfjYGp8xkWMS8MTlXvD2dFb/w5+NkFFUgL3iPCwSfUKYghHYl0d4ObvjLwXWUx8I4YfD6mZV2gVPvaTaeRKSe91xCxjE3oAy2gjptuWaN07QYW98wlEDBnEqjcB6bLxZMzH20Ht9en/X2vqPyRCi3Ycxm1Ld9QnJZLGhbm+Gkq26GnoPnrSd5Db/wd0L2c3IbOOGV9CfUTpRHZTrsebJ13C3fPse0O788vMjtaUHeyK66X4mePTIYckni8fnun1dm2OrSBKh3j0rVJgSXgVJ1rNtBf3BpJRy+6HlSt2c171LeFePuE95O7sb0ICCkRYpZHgPdcdzlRDGQC0I1op2O9XOAKltGd6koKXDCWVYXHfskw0qnGfQDMULo3G7K9taxcZk6Yhb9v5P+oK/TF5+V8afgfsEKS5cji3/piNlbH02rl+kOmIXk+AomS25mYy1qgeDt5qYZNXmY+S+uL5gTuw7A+Y8hsFFcjIP1RcMmAoYoflbHqaT0+TR0fgujiJU0mU/NwI18E0KoqcPRTvS+567rm5DhltK+WLi/15/0qjzvj0tC76EqEbUTlWDVbWV1R6L4sVdguyCvkWMSmI6LzD25WaFpgGJOvQg84EHQ44SAECKhDh3+4DZs/QFWFhMBhWnMZ7YLSYmZHm3qULt7g5RN9oH9+/owppkkNzHrw3PozhgONNvKv2jV1nNR2fD4Q/RNW911x2QK+n2jJec3zHWJukX+Bg3A/nYT800nQlBGpXViNEDjUhUbL8aRhSpFjZ1Ow2aLZOWkETseMcGe06hmBce3WbFLS9tZ5t3YOQo2oPuoneQYbO+tGomA8u555oLTC/dMaNYxD6jD2hMA0FXI4cnx5xxohVSR/f1/HJhhdDjMnek+wUn2HPVocaBKTMJbSq9OjuF6pHHv+eO0JXNp+beMb8F7JCYggy6Rb976V//sBMAAAA=";
 const LOTUS = `<svg class="lbav" width="SZ" height="SZ" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="lotc"><circle cx="24" cy="24" r="23"/></clipPath><g clip-path="url(#lotc)"><circle cx="24" cy="24" r="23" fill="#f3eadc"/><image href="${LOTUS_IMG}" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid slice"/></g></svg>`;
 const avatarHtml = size => (PROFILE.avatar ? PROFILE.avatar(size) : LOTUS.replaceAll('SZ', size));
+/* 首頁收放（12-08 使用者意見）：法語卡、領法寶、念佛音效收進場景名稱旁的按鈕；收起時主尊跟著放大。S.hfold 記住上次的選擇 */
+const foldLab = () => (S.hfold ? T('展開法語、音效與互動', 'Show quotes, sound and activities') : T('收起法語、音效與互動', 'Hide quotes, sound and activities'));
+const foldBtn = () => `<button class="hfold" aria-expanded="${!S.hfold}" aria-label="${foldLab()}" title="${foldLab()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>`;
+function heroFold(on) {
+  S.hfold = on ? 1 : 0; save();
+  const hero = app.querySelector('.hero'), b = hero && hero.querySelector('.hfold'); if (!b) return;
+  hero.classList.toggle('fold', on); b.setAttribute('aria-expanded', !on); b.setAttribute('aria-label', foldLab()); b.title = foldLab();
+  dispatchEvent(new Event('resize')); // 主尊、按鈕列重新排位置
+}
+// 中間區最下面一個看得見的東西（收起時法語卡不算）
+const midEnd = hero => { const m = hero.querySelector('.hmid'); return m ? [...m.children].reverse().find(x => x.offsetHeight) || null : null; };
 const points = () => Object.values(S.cards).reduce((a, c) => a + (c.r || 0), 0);
 
 function startMode(mode) { lastMode = mode; startSession(mode); }
@@ -983,7 +1002,7 @@ function home() {
   const goalHit = !p.fresh.length && p.more > 0; // 今天的目標達成，但還有新卡可學：鼓勵，不鎖按鈕
   const rl = roundOf('learn'), rr = roundOf('review'); // 上次沒走完的那一輪
   const dock = [['hall', T('萬佛殿', 'Hall')], ['books', T('我的書', 'My books')], ['dict', T('詞典', 'Dictionary')], ['stats', T('進度', 'Progress')]].concat(PROFILE.board ? [['board', T('排行', 'Board')]] : []);
-  app.innerHTML = `<section class="hero${sceneLite() ? ' lite' : ''}" aria-label="${T('首頁', 'Home')}">${sceneSvg()}<div class="hin">
+  app.innerHTML = `<section class="hero${sceneLite() ? ' lite' : ''}${S.hfold ? ' fold' : ''}" aria-label="${T('首頁', 'Home')}">${sceneSvg()}<div class="hin">
     <header class="htop">
       <button class="hme" id="gome" aria-label="${T('個人檔案', 'Profile')}">${avatarHtml(40)}</button>
       <span class="hstreak">${sk ? T(`連續 ${sk} 天`, `${sk}-day streak`) : T('今天是第一天', 'Day one')}</span>
@@ -991,17 +1010,18 @@ function home() {
       ${PROFILE.mail ? `<button class="hmail${PROFILE.mail() ? ' dot' : ''}" id="gomail" aria-label="${T('好友', 'Friends')}${PROFILE.mail() ? T('（有新消息）', ' (new)') : ''}">${ICON.friends}</button>` : ''}
       <button class="hlang" id="hlang" aria-label="切換語言 Switch language">${T('EN', '中文')}</button>
     </header>
-    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}">${esc(sceneName())}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}</div>
+    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}"><span>${esc(sceneName())}</span>${foldBtn()}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}</div>
     ${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}
     <div class="hacts">
-      <button class="glass" id="learn" ${rl || p.fresh.length || goalHit ? '' : 'disabled'}><span>${rl ? T('接著學', 'Resume') : goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${rl ? roundTxt(rl) : goalHit ? '+' + ROUND : p.fresh.length}</b></button>
+      <button class="glass" id="learn" ${rl || p.fresh.length || goalHit ? '' : 'disabled'}><span>${rl ? T('接著學', 'Resume') : goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${rl ? roundTxt(rl) : goalHit ? T(`${S.daily} 題 ✓`, `${S.daily} done ✓`) : p.fresh.length}</b></button>
       <button class="glass" id="review" ${rr || p.due.length ? '' : 'disabled'}><span>${rr ? T('接著複習', 'Resume review') : T('複習', 'Review')}</span><b>${rr ? roundTxt(rr) : p.due.length}</b></button>
     </div>
     <nav class="hdock" aria-label="${T('更多', 'More')}">${dock.map(([v, n]) => `<button data-go="${v}">${ICON[v]}<span>${n}</span></button>`).join('')}</nav>
   </div></section>`;
+  app.querySelector('.hfold').onclick = () => heroFold(!S.hfold);
   bindEnc();
   sceneHook();
-  app.querySelector('#learn').onclick = () => (goalHit && !rl ? (lastMode = 'learn', addBonus()) : startMode('learn'));
+  app.querySelector('#learn').onclick = () => (goalHit && !rl ? goalDialog() : startMode('learn'));
   app.querySelector('#review').onclick = () => startMode('review');
   app.querySelector('#gome').onclick = () => go('me');
   app.querySelector('#gomail')?.addEventListener('click', () => go('mail'));
@@ -1199,7 +1219,7 @@ function books() {
   <div class="bcase">${items.map(caseCover).join('')}${caseEdit ? '' : `<button class="cover addbk" id="golib"><span class="cvw"><span class="addp"><b aria-hidden="true">＋</b>${T('加書', 'Add books')}</span></span><small>${T(`藏經閣有 ${BOOKS.length} 本`, `${BOOKS.length} in the library`)}</small></button>`}</div>
   ${caseEdit ? '' : `${paused.length ? `<p class="h2">${T('學過、先放下的書', 'Set aside for now')}</p><div class="pslist">${shown.map(b => { const s = bookStat([b.id]); return `<div class="lrow">${miniCover(b)}<button class="lmeta" data-sheet="${b.id}">${b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<b>${esc(bTitle(b))}</b><span class="sub">${T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`)}</span></button><button class="badd" data-add="${b.id}" aria-label="${esc(T('加回書櫃：', 'Put back: ') + bFull(b))}">${T('加回', 'Put back')}</button></div>`; }).join('')}</div>${paused.length > PAUSED_MAX ? `<button class="bslink" id="psall" aria-expanded="${pausedAll}">${pausedAll ? T('收起', 'Show fewer') : T(`看全部 ${paused.length} 本 ›`, `Show all ${paused.length} ›`)}</button>` : ''}` : ''}
   <p class="h2">${T('每天目標（新名相；達成後仍可繼續學）', 'Daily goal (new terms; you can keep going after it)')}</p>
-  <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${[10, 20, 30, 50, UNLIMITED].map(k => `<button role="radio" aria-checked="${S.daily === k}" class="${S.daily === k ? 'on' : ''}" data-daily="${k}">${k === UNLIMITED ? T('不限', 'No limit') : k}</button>`).join('')}</div>
+  <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${GOALS.map(k => `<button role="radio" aria-checked="${S.daily === k}" class="${S.daily === k ? 'on' : ''}" data-daily="${k}">${k === UNLIMITED ? T('不限', 'No limit') : k}</button>`).join('')}</div>
   <button class="hlc flat" id="hlc" role="switch" aria-checked="${learnOn()}"><span>${learnOn() ? T('學習卡：開（新卡先讀解釋再考）', 'Study cards: on (read new cards before the quiz)') : T('學習卡：關（新卡直接考，適合讀過原文的人）', 'Study cards: off (new cards are quizzed directly)')}</span><i aria-hidden="true"></i></button>
   <p class="note">${T('綠色是已熟（連續答對、間隔 15 天以上），紅色是學習中。答錯的名相會在同一回合再出現，之後隔天、兩天、四天、一週……逐步拉長。', 'Green means mastered (answered right repeatedly, interval of 15+ days); red means learning. A missed term comes back in the same round, then after a day, two days, four days, a week, and so on.')}${T('新名相先用選擇題；新學和第一次複習都答對後，改成先自己回想、再翻答案自評。', ' New terms start as multiple choice; once you have answered a term right when new and at its first review, it switches to recall: think of the answer, reveal it, and rate yourself.')}</p>`}
   ${caseEdit ? `<div class="csbar"><button class="bsb" id="cscancel">${T('取消', 'Cancel')}</button><button class="big" id="csout" ${caseEdit.size ? '' : 'disabled'}>${caseEdit.size ? T(`移出 ${caseEdit.size} 本`, `Remove ${caseEdit.size}`) : T('選要移出的書', 'Pick books')}</button></div>` : ''}`;
@@ -1754,6 +1774,27 @@ const plusEntries = () => `<p class="h2">${T('再看一次', 'See again')}</p><d
   <button class="wentry" data-plus="fav"><span><b>${T('收藏的卡', 'Favourites')}</b><small>${T(`${favIds().length} 張`, `${favIds().length} cards`)}</small></span><span class="go" aria-hidden="true">›</span></button>
   <button class="wentry" data-plus="again"><span><b>${T('重溫學過的', 'Revisit')}</b><small>${T('依書翻閱、考一考', 'Browse or quiz by book')}</small></span><span class="go" aria-hidden="true">›</span></button></div>`;
 
+/* 今天的目標學完了（12-08 David）：問他要不要改成不限量，再繼續學 */
+function goalDialog() {
+  if (document.querySelector('dialog.gdl')) return;
+  const n = S.daily, d = document.createElement('dialog'); d.className = 'szd gdl'; d.setAttribute('aria-labelledby', 'gdh');
+  d.innerHTML = `<h2 id="gdh">${T(`今天的 ${n} 題已經學完了`, `Today’s ${n} are done`)}</h2>
+    <p>${T('還想學的話，把每天目標改成「不限」，就可以一直學下去。之後在「我的書」隨時可以改回來。', 'To keep learning, change your daily goal to “No limit”. You can change it back any time in My books.')}</p>
+    <button class="big" data-g="all">${T('改成不限，繼續學', 'Switch to no limit and go on')}</button>
+    <button class="more" data-g="one">${T(`目標不變，今天再學 ${ROUND} 題`, `Keep my goal, just ${ROUND} more today`)}</button>
+    <button class="more" data-g="">${T('今天先到這裡', 'That’s enough for today')}</button>`;
+  const close = () => { d.close(); d.remove(); };
+  d.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    close(); if (!b.dataset.g) return;
+    lastMode = 'learn';
+    if (b.dataset.g === 'one') return addBonus();
+    S.daily = UNLIMITED; save(); startMode('learn');
+  });
+  d.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  d.addEventListener('click', e => { if (e.target === d) close(); });
+  document.body.append(d); d.showModal();
+}
+
 /* 5. 升級通知：走到哪一位、他是誰、幾分、離下一位多少 */
 const LV_CHEER = {
   e: ['一題一題答過來的，這一步是你自己走的。', 'You came here one question at a time. This step is your own.'],
@@ -1792,6 +1833,7 @@ dialog.szd.lv{max-width:min(440px,92vw);max-height:94dvh;overflow:auto;box-sizin
 .lvw{margin:10px 0 12px;font-size:14px;line-height:1.7;text-align:left;width:100%}.lvw q{display:block;quotes:none;margin-top:6px;padding-left:10px;border-left:2px solid var(--accent);font-family:var(--serif)}.lvw small{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
 .lvp{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;font-size:13px;color:var(--ink-2)}.lvp b{font:700 19px var(--serif);color:var(--accent)}.lvp i{flex:0 0 100%;height:7px;border-radius:7px;background:linear-gradient(var(--accent),var(--accent)) 0/var(--p) 100% no-repeat var(--line)}
 .lvh{margin:12px 0 0;font:600 14.5px/1.7 var(--serif)}
+dialog.gdl p{margin:0 0 16px;font-size:14.5px;line-height:1.7;text-align:left}
 </style>`);
 
 /* ---------- 祖師冊：讀完祖師在 app 裡的一本書（獎章銅級以上）得一片碎片，集滿合成這位祖師 ----------
@@ -2075,8 +2117,8 @@ function tourSteps() {
       '複習到期的名相。答錯的同一回合會再出現，之後隔天、兩天、四天、一週……間隔越拉越長，記得越牢。',
       'Review terms that are due. A missed term returns in the same round, then after a day, two days, four days, a week, with the gaps growing as you remember.'],
     ['#enc', '經論法語', 'Words from the scriptures',
-      '每次打開換一則經論裡的話，中英對照，附出處。點一下可以換下一則。',
-      'A line from the sūtras and treatises, in Chinese and English with its source. Tap it for another.'],
+      '每次打開換一則經論裡的話，中英對照，附出處。點一下可以換下一則。想專心看畫面，按場景名稱旁的箭頭收起來，再按一次展開。',
+      'A line from the sūtras and treatises, in Chinese and English with its source. Tap it for another. The arrow beside the scene name hides it, and shows it again.'],
     ['.hstreak', '連續天數', 'Day streak',
       '連續幾天有練習。每天背一點，比一次背很多更記得住。', 'How many days in a row you have practised. A little every day sticks better than a lot at once.'],
     ['#gomail', '信箱', 'Mailbox',
@@ -2092,8 +2134,8 @@ function tourSteps() {
       '看每本書熟悉了多少。進度只存在這台手機的瀏覽器裡，換手機或清除瀏覽器之前，記得在這裡備份。',
       'How well you know each book. Progress lives only in this browser, so back it up here before changing phones or clearing the browser.'],
     ['[data-go=board]', '排行', 'Board',
-      '分數會自己更新到排行榜，和大家一起熏習。答對一題得一分，從小居士、護法七十位一路升到《楞嚴經》五十七位；「升級表」介紹每一位出自哪部經、發了什麼願。',
-      'Your score updates here by itself, so everyone practises together. One point per right answer: from lay follower through seventy Dharma protectors to the fifty-seven stages of the Śūraṅgama. The ranks page tells where each comes from and what each vowed.'],
+      '學過 5 題就會進入排行榜，分數會自己更新。答對一題得一分，從小居士、護法七十位一路升到《楞嚴經》五十七位；「升級表」介紹每一位出自哪部經、發了什麼願。',
+      'Learn five questions and you enter the board; your score then updates by itself. One point per right answer: from lay follower through seventy Dharma protectors to the fifty-seven stages of the Śūraṅgama. The ranks page tells where each comes from and what each vowed.'],
     ['#gome', '個人檔案', 'Profile',
       '你的頭像、階位、分數和徽章：一本書每張卡都答對過得銅徽章，都熟悉得銀，都已熟得金。福報商店也在這裡：完成每天目標、拿徽章、隨喜別人都會得到福報，可以換首頁場景、答對音效等等。這裡也能重看這個導覽。',
       'Your avatar, rank, points and badges: bronze when every card in a book has been answered right, silver when all are familiar, gold when all are mastered. The merit shop is here too: reaching your daily goal, earning badges and rejoicing in others earn merit to spend on home scenes, answer sounds and more. You can replay this tour here.'],
@@ -2156,6 +2198,7 @@ function tourKey(e) {
 }
 function startTour() {
   if (tourEl || view !== 'home' || !S.onboarded || document.querySelector('dialog.nmd')) return; // 先輸入名字，再開始導覽
+  if (S.hfold) heroFold(false); // 導覽要指給他看法語卡
   tourList = tourSteps();
   tourEl = document.createElement('div');
   tourEl.className = 'tour';
@@ -2613,13 +2656,13 @@ function sceneHook() {
   const anchor = hero.querySelector('.sga');
   const place = () => {
     if (!wrap.isConnected) return removeEventListener('resize', place);
-    const mid = hero.querySelector('.hmid'), low = hero.querySelector('.hbk') || hero.querySelector('.hacts');
-    const top0 = mid ? mid.lastElementChild.getBoundingClientRect().bottom + 8 : 0, bot = (low ? low.getBoundingClientRect().top : innerHeight) - wrap.offsetHeight - 8;
+    const end = midEnd(hero), low = hero.querySelector('.hbk') || hero.querySelector('.hacts');
+    const top0 = end ? end.getBoundingClientRect().bottom + 8 : 0, bot = (low ? low.getBoundingClientRect().top : innerHeight) - wrap.offsetHeight - 8;
     // 一律貼在法語卡正下方、對齊卡片左右緣（寬螢幕時卡片置中，不跑到視窗最右邊）
-    const card = mid && mid.lastElementChild ? mid.lastElementChild.getBoundingClientRect() : null;
+    const card = end ? end.getBoundingClientRect() : null;
     wrap.style.right = Math.max(14, card ? innerWidth - card.right : 14) + 'px';
     wrap.style.top = Math.max(0, Math.min(top0, bot)) + 'px';
-    sceneFit(hero, wrap.getBoundingClientRect().bottom + 6, (low ? low.getBoundingClientRect().top : innerHeight) - 4);
+    sceneFit(hero, S.hfold ? top0 : wrap.getBoundingClientRect().bottom + 6, (low ? low.getBoundingClientRect().top : innerHeight) - 4);
     if (RITE_KEYS.includes(key)) { dzPlace(hero); setTimeout(() => dzPlace(hero), 600); }
   };
   place(); addEventListener('resize', place);
@@ -2695,7 +2738,7 @@ function dzPlace(hero) {
   const b = hero.querySelector('.dzhit'), f = hero.querySelector('.scene .dzb');
   if (!b || !f) return;
   const r = f.getBoundingClientRect(), hr = hero.getBoundingClientRect(), gw = hero.querySelector('.hgw'), lw = hero.querySelector('.hbk') || hero.querySelector('.hacts');
-  const t0 = (gw ? gw.getBoundingClientRect().bottom : r.top) + 4, b0 = (lw ? lw.getBoundingClientRect().top : r.bottom) - 4;
+  const t0 = (S.hfold ? midEnd(hero).getBoundingClientRect().bottom + 6 : gw ? gw.getBoundingClientRect().bottom : r.top) + 4, b0 = (lw ? lw.getBoundingClientRect().top : r.bottom) - 4;
   Object.assign(b.style, { left: '0px', width: hr.width + 'px', top: t0 - hr.top + 'px', height: Math.max(40, b0 - t0) + 'px', borderRadius: '0' });
 }
 
@@ -2733,7 +2776,7 @@ function talkStart(key) {
 function talkPlace(hero, say, a) {
   if (!a) return;
   const r = a.getBoundingClientRect(), hr = hero.getBoundingClientRect();
-  const card = hero.querySelector('.hmid') && hero.querySelector('.hmid').lastElementChild, low = hero.querySelector('.hbk') || hero.querySelector('.hacts');
+  const card = midEnd(hero), low = hero.querySelector('.hbk') || hero.querySelector('.hacts');
   const top = (card ? card.getBoundingClientRect().bottom : 80) + 8, bot = (low ? low.getBoundingClientRect().top : innerHeight) - 8;
   const cx = (r.left + r.right) / 2, W0 = Math.min(260, innerWidth - 24);
   const size = w => { if (say.style.width !== w + 'px') say.style.width = w + 'px'; return say.offsetHeight; };
@@ -2980,6 +3023,7 @@ function rtHit(hero, key) {
   const b = document.createElement('button'); b.className = 'dzhit'; b.setAttribute('aria-label', T(R.hint[0], R.hint[1]));
   const N = R.steps.length;
   b.onclick = () => {
+    if (S.hfold) heroFold(false); // 經文要顯示在卡片上，先展開
     if (rtI >= N) rtI = 0;                                                    // 圓滿之後再點：從第一步重新開始
     const [wz, we, z, e, sz, se] = R.steps[rtI]; rtI++;
     rtApply(rtI);
@@ -4098,7 +4142,7 @@ function welcome() {
   } else if (wz.step === 2) {
     body = `${step}<p class="wz-q">${T('每天想學幾個新名相？', 'How many new terms a day?')}</p>
     <p class="lead">${T('這是目標，不是上限：做到了會鼓勵你，想多學可以繼續。', 'This is a goal, not a cap: you will be cheered on when you reach it, and you can keep going.')}</p>
-    <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${[10, 20, 30, 50, UNLIMITED].map(n => `<button role="radio" aria-checked="${wz.daily === n}" class="${wz.daily === n ? 'on' : ''}" data-wd="${n}">${n === UNLIMITED ? T('不設', 'None') : n}</button>`).join('')}</div>
+    <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${GOALS.map(n => `<button role="radio" aria-checked="${wz.daily === n}" class="${wz.daily === n ? 'on' : ''}" data-wd="${n}">${n === UNLIMITED ? T('不設', 'None') : n}</button>`).join('')}</div>
     <button class="big" id="wznext" style="margin-top:18px">${T('看推薦', 'See my decks')}</button><button class="wz-skip" id="wzback">${T('上一步', 'Back')}</button>`;
   } else {
     const rec = recommend();
@@ -4133,9 +4177,10 @@ function unseen() { return active().filter(c => !S.cards[c.id]).length; }
 // 目標達成後繼續學：今天的額度再加一輪
 function addBonus(extra = ROUND) {
   const t = today(); const n = S.bonus && S.bonus.day === t ? S.bonus.n : 0;
-  S.bonus = { day: t, n: n + extra }; save(); startSession(lastMode === 'review' ? 'mix' : lastMode);
+  S.bonus = { day: t, n: Math.max(n, learnedToday() - S.daily) + extra }; // 今天已經學超過目標時，從實際學過的數量往上加，才不會開出空的一輪
+  save(); startSession(lastMode === 'review' ? 'mix' : lastMode);
 }
-const goalMsg = () => T(`今天的目標（${S.daily} 個新名相）完成了，做得很好！想多學就繼續，沒有上限。`, `You reached today's goal of ${S.daily} new terms. Well done! Keep going if you like; there is no cap.`);
+const goalMsg = () => T(`今天的 ${S.daily} 題已經學完了，做得很好！想再學，按「繼續學」改成不限量。`, `You have finished today’s ${S.daily} new terms. Well done! To learn more, tap “Keep going” and switch to no limit.`);
 function startSession(mode = 'mix') {
   const old = roundOf(mode); // 上次沒走完的這一輪：接著走
   if (old) { sess = old; view = 'study'; location.hash = 'study'; nextQ(); return; }
@@ -4146,6 +4191,7 @@ function startSession(mode = 'mix') {
   const mixed = []; const dq = p.due.map(c => c.id), fq = p.fresh.map(c => c.id);
   while (dq.length || fq.length) { if (dq.length) mixed.push(dq.shift()); if (dq.length) mixed.push(dq.shift()); if (fq.length) mixed.push(fq.shift()); }
   const round = (mixed.length ? mixed : q).slice(0, ROUND);
+  if (!round.length) { go('home'); if (mode !== 'review' && p.more) goalDialog(); return; } // 不開空的一輪
   sess = { mode, queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), learned: new Set(), hist: [], cur: null, answered: false };
   view = 'study'; location.hash = 'study'; nextQ();
 }
@@ -4307,7 +4353,7 @@ function finish() {
     ${(() => { const p = plan(); const left = p.due.length + p.fresh.length; return left ? `<button class="big" id="again">${T(`再來一輪（還有 ${left} 題）`, `Another round (${left} left)`)}</button><button class="more" id="home">${T('回首頁', 'Home')}</button>` : p.more ? `<p class="note">${goalMsg()}</p><button class="big" id="again2">${T(`繼續學（每輪 ${ROUND} 題）`, `Keep going (${ROUND} per round)`)}</button><button class="more" id="home">${T('回首頁', 'Home')}</button>` : `<button class="big" id="home">${T('回首頁', 'Home')}</button>`; })()}`;
   app.querySelector('#home').onclick = () => go('home');
   app.querySelector('#again')?.addEventListener('click', () => startSession(lastMode));
-  app.querySelector('#again2')?.addEventListener('click', () => addBonus());
+  app.querySelector('#again2')?.addEventListener('click', goalDialog);
   onFinish.forEach(f => f());
   sess = null;
 }
@@ -5110,7 +5156,7 @@ function mergeMore(r, newer) {
   if (bkNum(r.joined) > 0) S.joined = Math.min(S.joined || Infinity, bkNum(r.joined));
   if (r.toured) S.toured = true;
   if (r.fav) { const a = bkObj(S.fav), b = bkObj(r.fav); S.fav = Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, Math.abs(bkNum(a[k])) >= Math.abs(bkNum(b[k])) ? bkNum(a[k]) : bkNum(b[k])])); } // 收藏：較晚的動作為準
-  if (newer) for (const k of ['rnd', 'title', 'garden', 'rebirth']) if (r[k] != null) S[k] = r[k];
+  if (newer) for (const k of ['rnd', 'hfold', 'title', 'garden', 'rebirth']) if (r[k] != null) S[k] = r[k];
   if (r.mail) { const a = bkObj(S.mail), b = bkObj(r.mail); S.mail = Object.assign({}, a, { lt: Math.max(bkNum(a.lt), bkNum(b.lt)), jt: Math.max(bkNum(a.jt), bkNum(b.jt)), rd: bkUnion(a.rd, b.rd), del: bkUnion(a.del, b.del) }); }
   if (r.fr) { const a = bkObj(S.fr), b = bkObj(r.fr); S.fr = Object.assign({}, a, { seen: bkMaxMap(a.seen, b.seen), known: bkUnion(a.known, b.known) }); }
 }
@@ -6664,6 +6710,7 @@ function joinDay() {
   return S.joined;
 }
 /* 名次分頁（12-06 David）：每頁 10 位、最多列 100 位；100 名以外仍告訴他名次 */
+const LB_MIN = 5; // 答對滿 5 題才列在榜上（12-08 David）；未滿的人資料照存，好友、迴向不受影響
 const LB_PER = 10, LB_MAX = 100; let lbPage = -1;
 function lbListHtml(rows) {
   const pages = Math.ceil(rows.length / LB_PER), pg = Math.min(Math.max(lbPage, 0), pages - 1), a = pg * LB_PER;
@@ -6684,7 +6731,8 @@ function lbListWire(rows) {
 function board() {
   const pts = lbPoints(), li = lbLevel(pts), next = LB_LEVELS[li + 1];
   const pct = next ? Math.round((pts - LB_LEVELS[li].min) / (next.min - LB_LEVELS[li].min) * 100) : 100;
-  const rows = ((lbData && lbData.rows) || []).slice(0, LB_MAX);
+  const all = (lbData && lbData.rows) || [], listed = all.filter(r => r.s >= LB_MIN), rows = listed.slice(0, LB_MAX);
+  const total = lbData && lbData.total ? lbData.total - (all.length - listed.length) : 0, mine = Math.max(pts, (all.find(r => r.me) || {}).s || 0);
   if (lbPage < 0 && lbData) { const mi = rows.findIndex(r => r.me); lbPage = mi >= 0 ? Math.floor(mi / LB_PER) : 0; }
   app.innerHTML = `<p class="eyebrow">${T('排行榜', 'Leaderboard')}</p><h1>${T('一起熏習', 'Practise together')}</h1>
     <p class="lead">${T('答對一題得一分。分數累積，先一路遇見經中的護法七十位，從鬼王、羅剎女、天龍八部到諸天，再沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, you first meet seventy Dharma protectors from the sūtras, from ghost kings and rākṣasīs through the eight classes to the devas, then move through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
@@ -6695,17 +6743,19 @@ function board() {
     <button class="frbtn lbfr" id="lbfr">${FR_ICON}<span>${T('好友', 'Friends')}${typeof frDots === 'function' && frDots() ? `<i class="frdot">${frDots()}</i>` : ''}</span></button>
     <p class="lbmsg" role="status">${esc(auStatus())}</p>
     ${auOff() ? `<button class="mename" id="lbjoin">${T('加入排行榜', 'Join the board')}</button>` : ''}
-    <p class="h2">${T('名次', 'Standings')}${lbData && lbData.total ? T(`（共 ${lbData.total} 人）`, ` (${lbData.total} people)`) : ''}</p>
+    <p class="h2">${T('名次', 'Standings')}${total ? T(`（共 ${total} 人）`, ` (${total} people)`) : ''}</p>
+    ${mine < LB_MIN && !auOff() ? `<div class="note lbneed" role="status"><b>${T(`學過 ${LB_MIN} 題，你就會進入排行榜`, `Learn ${LB_MIN} questions to enter the board`)}</b>${T(`答對一題算一題，現在 ${mine} / ${LB_MIN}。現在可以先看看大家的名次。`, `Each right answer counts; you have ${mine} of ${LB_MIN}. For now you can see how others are doing.`)}<button class="big" id="lbgo">${T('去學習', 'Start learning')}</button></div>` : ''}
     <p class="note lbidle">${T('七天沒有上線的同修會暫時從排行榜下架，回來繼續練習就會再出現。', 'Anyone away for seven days is taken off the board for now; they reappear as soon as they come back and practise.')}</p>
     ${lbData ? (rows.length ? `<div id="lbl">${lbListHtml(rows)}</div>`
       : `<p class="empty">${T('排行榜上還沒有人，你可以當第一位。', 'No one is on the board yet. You can be the first.')}</p>`)
       : `<p class="empty">${lbMsg ? '' : T('載入中…', 'Loading…')}</p>`}
-    ${lbData && lbData.me && lbData.me.rank > rows.length ? `<p class="note lbout">${T(`你目前第 ${lbData.me.rank} 名。排行榜只列前 ${LB_MAX} 名，再加油就上榜了。`, `You are number ${lbData.me.rank}. The board lists the top ${LB_MAX}; keep going and you will be on it.`)}</p>` : ''}
+    ${lbData && lbData.me && mine >= LB_MIN && lbData.me.rank > rows.length ? `<p class="note lbout">${T(`你目前第 ${lbData.me.rank} 名。排行榜只列前 ${LB_MAX} 名，再加油就上榜了。`, `You are number ${lbData.me.rank}. The board lists the top ${LB_MAX}; keep going and you will be on it.`)}</p>` : ''}
     <p class="note">${T('護法名號取自《法華經》《地藏經》等經中來到法會的天龍鬼神，頭像都是美術館公有領域館藏的古畫、雕像局部；階位名稱只表示練習走到經文講這一位的段落，不表示證得此位。<br>排行榜公開，任何拿到連結的人都看得到名字，請用法名或暱稱，不必用本名；改名在「個人檔案」。自動更新的資料有名字、分數、答題數、徽章與稱號、頭像框、首頁場景、供養、加入日和使用時間；答題內容和牌位上的名字都不會送出。',
       'The protectors are beings named in the assemblies of the Lotus, Kṣitigarbha and other sūtras; portraits are details of public-domain paintings and sculptures from museum collections. Stage names only show which passage of the sūtra your practice has reached; they do not mean the stage is attained.<br>The board is public: anyone with the link can see the names. Use a Dharma name or nickname; you can change it in your profile. What is sent automatically: name, score, number of answers, badges and titles, avatar frame, home scene, offerings, join date and time in the app. Your individual answers and the names on your tablets are never sent.')}</p>
     <p class="note">${T('五十七位每一位都有自己的頭像：觀音、文殊、普賢、地藏、大勢至、彌勒、度母、韋馱、不動明王等，來自中國、日本、朝鮮、西藏、尼泊爾、印度、爪哇的佛畫與佛像。全部出自克里夫蘭美術館（CC0）與大都會博物館的公有領域館藏；說明文字是館藏原名，不表示這一位就是畫中這一尊。',
       'Each of the fifty-seven stages has its own portrait: Avalokiteśvara, Mañjuśrī, Samantabhadra, Kṣitigarbha, Mahāsthāmaprāpta, Maitreya, Tārā, Skanda (Weituo), Acala and others, from Buddhist paintings and sculptures of China, Japan, Korea, Tibet, Nepal, India and Java. All are public-domain works from the Cleveland Museum of Art (CC0) and The Metropolitan Museum of Art; captions give the museum’s title and do not mean the stage is that figure.')}</p>`;
   app.querySelector('#lbjoin')?.addEventListener('click', () => nameDialog(false));
+  app.querySelector('#lbgo')?.addEventListener('click', () => go('home'));
   app.querySelector('#lbrk').onclick = () => go('ranks');
   app.querySelector('#lbfr').onclick = () => go('mail');
   lbListWire(rows);
@@ -7121,6 +7171,7 @@ if (LB_URL) {
   css.textContent = AU_CSS + `
 .lbme{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:6px 0 16px}
 .lbme-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.lbme-t b{font:700 17px/1.35 var(--serif)}.lbme-t span{font-size:13px;color:var(--muted)}
+.lbneed{border:1px solid var(--accent);color:var(--ink)}.lbneed b{display:block;font:700 16.5px/1.5 var(--serif)}.lbneed .big{margin-top:10px}
 .lbart{font-size:12px;color:var(--muted)}
 .fbbox{display:block;margin:4px 0}.fbbox textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);color:inherit;font:15px/1.6 inherit;resize:vertical}
 .fbbox textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.fbbox small{display:block;text-align:right;font-size:12px;color:var(--muted);margin-top:4px}
