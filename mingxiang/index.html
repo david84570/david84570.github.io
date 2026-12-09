@@ -6564,7 +6564,7 @@ function nameDialog(first) {
   };
   document.body.append(dlg); dlg.showModal(); if (!first) inp.select();
 }
-// 名字不在一開始問（12-10 家維）：第一回合學完、或第一次點排行榜時才請他輸入
+// 名字不在一開始問（12-10）：第一回合學完、或第一次點排行榜時才請他輸入
 // 從視窗去還原備份時先不問（auMoving）
 let auMoving = false;
 const nameGate = () => { if (auMoving && view === 'stats') return; auMoving = false; if (view === 'board' && S.onboarded && !auNamed() && !auOff()) nameDialog(true); };
