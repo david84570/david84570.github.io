@@ -236,6 +236,7 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .filters button{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:0 12px;min-height:36px;font-size:13px;color:var(--ink-2)}
 .filters button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .filters.sub{padding-left:10px;border-left:2px solid var(--accent-soft)}
+.cats .filters{flex-wrap:wrap;overflow-x:visible;row-gap:6px}
 .filters.sub button{min-height:32px;font-size:12.5px}
 .filters.sub button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .dsec{border-bottom:1px solid var(--line)}
@@ -4752,7 +4753,9 @@ function dict(partial = false) {
   const norm = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const q = norm(dictQ.trim());
   const cats = catsOf();
-  const inScope = d => dictDeck === 'all' || dictDeck === d || (dictDeck.startsWith('cat:') && cats.find(c => 'cat:' + c[0] === dictDeck)?.[3].includes(d));
+  const buSel = dictDeck.startsWith('bu:') ? dictDeck.slice(3) : '';  // 經典書架的部（CBETA 分類）
+  const buOk = b => !buSel || (b.bu || []).includes(buSel);
+  const inScope = d => dictDeck === 'all' || dictDeck === d || (dictDeck.startsWith('cat:') && cats.find(c => 'cat:' + c[0] === dictDeck)?.[3].includes(d)) || (!!buSel && BOOKS.some(b => b.d === d && buOk(b)));
   const hit = c => !q || [c.t, c.s, c.e, c.m, c.m_en, c.p, c.p_en, c.b_en, c.q, c.g, c.g_en, c.ask, c.ans, c.ask_en, c.ans_en, c.en, c.al && c.al.join(' '), c.lines && c.lines.join('')].some(v => v && norm(v).includes(q));
   const color = c => { const b = st(c.id).b; return b >= MASTER ? 'var(--ok)' : b > 0 ? 'var(--accent)' : ''; };
   // 英文列表省掉開頭的「According to …,」，展開後仍見全文
@@ -4782,17 +4785,21 @@ function dict(partial = false) {
   };
   const single = DATA.decks.filter(d => inScope(d.id)).length === 1;
   const sec = d => {
-    const cs = DATA.cards.filter(c => c.d === d.id && hit(c));
+    const cs = DATA.cards.filter(c => c.d === d.id && hit(c) && (!buSel || buOk(bookById[bkOf(c)] || {})));
     if (!cs.length) return '';
     const open = single || !!q || dictOpen.has(d.id), m = mcount(cs);
-    const bks = BOOKS.filter(b => b.d === d.id), multi = bks.length > 1;
+    const bks = BOOKS.filter(b => b.d === d.id && buOk(b)), multi = BOOKS.filter(b => b.d === d.id).length > 1;
     const inner = multi ? bks.map(b => bookSec(b, cs.filter(c => bkOf(c) === b.id))).join('') : units(cs, d.id);
     return `<section class="dsec${open ? ' open' : ''}">${single ? '' : `<button class="dhead" data-d="${d.id}" aria-expanded="${open}">
       <b>${esc(dname(d))}</b>${multi ? '' : readFirst(bks[0]?.lv)}<span>${multi ? T(`${bks.length} 冊・`, `${bks.length} books · `) : ''}${cs.length}${m ? T(`・已熟 ${m}`, ` · ${m} mastered`) : ''}</span><i aria-hidden="true">›</i></button>`}
       ${open ? (single ? inner : `<div class="dbody">${inner}</div>`) : ''}</section>`;
   };
   // 看「全部」時加宗派小標題
+  const BUS = (SHELVES.find(x => x.id === 'sutra') || {}).bu || [];
+  const deckBu = id => ((BOOKS.find(b => b.d === id && b.bu) || {}).bu || [])[0];
   const secs = cats.map(c => {
+    if (c[0] === 'sutra' && dictDeck === 'cat:sutra' && BUS.length)  // 經典依部分小標題（像 CBETA）
+      return BUS.map(u => { const body = c[3].filter(id => deckBu(id) === u.id && inScope(id)).map(id => sec(DATA.decks.find(x => x.id === id))).join(''); return body ? `<h2 class="cath">${esc(T(u.name, u.name_en))}</h2>${body}` : ''; }).join('');
     const body = c[3].filter(inScope).map(id => sec(DATA.decks.find(x => x.id === id))).join('');
     return body && dictDeck === 'all' ? `<h2 class="cath">${esc(T(c[1], c[2]))}</h2>${body}` : body;
   }).join('');
@@ -4800,7 +4807,7 @@ function dict(partial = false) {
   const scoped = DATA.decks.filter(d => inScope(d.id) && DATA.cards.some(c => c.d === d.id && hit(c)));
   const chip = (id, n, cls = '') => `<button class="${cls}${dictDeck === id ? ' on' : ''}" data-f="${id}">${esc(n)}</button>`;
   const body = `<div class="cats"><div class="filters">${chip('all', T('全部', 'All'))}${cats.map(c => chip('cat:' + c[0], T(c[1], c[2]))).join('')}</div>
-    ${cats.map(c => dictDeck === 'cat:' + c[0] || c[3].includes(dictDeck) ? `<div class="filters sub">${c[3].map(id => chip(id, dname(DATA.decks.find(x => x.id === id)))).join('')}</div>` : '').join('')}</div>
+    ${cats.map(c => dictDeck === 'cat:' + c[0] || c[3].includes(dictDeck) || (c[0] === 'sutra' && buSel) ? (c[0] === 'sutra' && BUS.length ? `<div class="filters sub" role="group" aria-label="${T('部（依 CBETA 大正藏）', 'Division (Taishō, as in CBETA)')}">${BUS.map(u => chip('bu:' + u.id, T(u.name, u.name_en))).join('')}</div>` : '') + `<div class="filters sub">${c[3].map(id => chip(id, dname(DATA.decks.find(x => x.id === id)))).join('')}</div>` : '').join('')}</div>
     ${secs && !q ? `<div class="dtools"><button id="dMine">${T('★ 在學的書', '★ My books')}</button><button id="dToc">${T('☰ 目錄', '☰ Outline')}</button><button id="dShut">${T('⊖ 全部收起', '⊖ Collapse')}</button><button id="dMaps">${T('▦ 概念圖', '▦ Concept maps')}</button></div>` : ''}
     <div id="list">${secs || `<p class="empty">${T('找不到符合的名相', 'No matching terms')}</p>`}</div>`;
   // 打字時只換下方結果、不重建搜尋框，注音／拼音選字才不會被打斷
