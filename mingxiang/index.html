@@ -4506,7 +4506,7 @@ function studyView() {
     const main = q.verse ? `${q.no ? `<div class="vno">${esc(q.vl)}</div>` : ''}<div class="verse${q.en ? ' en' : q.verse.some(v => v.t.length > 5) ? ' one' : ''}">${q.ctx ? `<span class="ctx">${esc(q.ctx)}</span>` : ''}${q.verse.map(v => `<span class="${v.gap ? 'gap' : v.hide ? 'hide' : ''}">${esc(v.t)}</span>`).join('')}</div>`
       : `<div class="qterm ${q.size || ''}">${esc(q.prompt)}</div>${q.sub ? `<div class="qsub${q.subzh ? ' zh' : ''}" lang="${q.subzh ? 'zh-Hant' : 'en'}">${esc(q.sub)}</div>` : ''}${q.also ? `<div class="qalso" lang="en">${T('也譯作 ', 'also ')}${esc(q.also)}</div>` : ''}`;
     const qc = `<section class="qcard">${head}${main}</section>`;
-    const qsw = q.answer === gx(card) ? qc : swipeWrap(qc, card, q.prompt === card.t || q.prompt === card.e);
+    const qsw = qc; // 答題前不給主題圖：圖會列出同組名相（就是選項），等於洩漏答案；答完才能左滑看（12-10）
     body = recall ? `${qsw}
       <p class="recall-hint">${T('先在心裡想出答案，再翻開對照。', 'Recall the answer in your mind first, then check.')}</p>
       <div class="next"><button class="big" id="reveal">${T('想好了，看答案', 'Show answer')}</button></div>`
