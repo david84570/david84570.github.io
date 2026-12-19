@@ -1,7 +1,9 @@
-// 名相刷題離線快取。頁面：先走網路（拿新版），4 秒沒回應或離線就用快取；其他檔案：快取優先。
-const CACHE = 'mingxiang-c7e84d46c27f';
-const ASSETS = ['./', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
-const TIMEOUT_MS = 4000;
+// 名相刷題離線快取（2026-12-19 改版）：
+// 打開時一律先用手機裡存好的版本（馬上能用），新版由瀏覽器更新 sw.js 時在背景下載，下次打開才換。
+// data-／app- 檔名帶內容雜湊，內容沒變就不重新下載；audio/ 按下播放才下載，下載過就存著。
+const CACHE = 'mingxiang-ff9b8ff661';
+const AUDIO = 'mingxiang-audio';
+const ASSETS = ["./", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./data-528e20c898.js", "./app-b22995c11f.js"];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -9,26 +11,19 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith('mingxiang-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k.startsWith('mingxiang-') && k !== CACHE && k !== AUDIO).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
-const withTimeout = (p, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), ms); p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); }); });
-
 self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      try {
-        const res = await withTimeout(fetch(req, { cache: 'no-cache' }), TIMEOUT_MS);
-        if (res.ok) await cache.put('./', res.clone());
-        return res;
-      } catch (err) {
-        return (await cache.match('./')) || Response.error();
-      }
-    })());
+    e.respondWith(caches.open(CACHE).then(c => c.match('./')).then(hit => hit || fetch(req)));
+    return;
+  }
+  if (/\/audio\//.test(url.pathname)) {
+    e.respondWith(caches.open(AUDIO).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req)));
