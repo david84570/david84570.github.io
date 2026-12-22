@@ -1,9 +1,10 @@
 // 名相刷題離線快取（2026-12-19 改版）：
 // 打開時一律先用手機裡存好的版本（馬上能用），新版由瀏覽器更新 sw.js 時在背景下載，下次打開才換。
-// data-／app- 檔名帶內容雜湊，內容沒變就不重新下載；audio/ 按下播放才下載，下載過就存著。
-const CACHE = 'mingxiang-5bf3eacb4e';
+// data-／app- 檔名帶內容雜湊，內容沒變就不重新下載；audio/（念佛錄音）、art/（頭像、祖師像）用到才下載，下載過就存著。
+const CACHE = 'mingxiang-e59b4b4630';
 const AUDIO = 'mingxiang-audio';
-const ASSETS = ["./", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./data-859de84b6c.js", "./app-b22995c11f.js"];
+const ART = 'mingxiang-art';
+const ASSETS = ["./", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./data-3e69755a24.js", "./app-00e5ef9921.js"];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -11,7 +12,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith('mingxiang-') && k !== CACHE && k !== AUDIO).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k.startsWith('mingxiang-') && k !== CACHE && k !== AUDIO && k !== ART).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -22,8 +23,9 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(CACHE).then(c => c.match('./')).then(hit => hit || fetch(req)));
     return;
   }
-  if (/\/audio\//.test(url.pathname)) {
-    e.respondWith(caches.open(AUDIO).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
+  const lazy = /\/audio\//.test(url.pathname) ? AUDIO : /\/art\//.test(url.pathname) ? ART : null;
+  if (lazy) {
+    e.respondWith(caches.open(lazy).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req)));
