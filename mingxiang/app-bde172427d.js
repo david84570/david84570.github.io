@@ -4068,7 +4068,7 @@ function whyPicked(c, choice) {
   }
   return why ? `<div class="whyp"><small>${T('你選的', 'You chose')}</small><p><s>${esc(choice)}</s></p><p>${esc(why)}</p></div>` : '';
 }
-const whyList = c => c.xw ? `<p class="whyh">${T('容易混淆的說法', 'Common confusions')}</p><ul class="whyl">${(isEn() ? c.xm_en || c.x_en : c.xm || c.x).map((x, i) => `<li><b>${gl('x')}${esc(x)}</b><span>${esc((isEn() ? c.xw_en : c.xw)[i])}</span></li>`).join('')}</ul>` : '';
+const whyList = c => c.xw ? `<p class="whyh">${c.type === 'song' ? T('容易誤讀的地方', 'Common misreadings') : T('容易混淆的說法', 'Common confusions')}</p><ul class="whyl">${(isEn() ? c.xm_en || c.x_en : c.xm || c.x).map((x, i) => `<li><b>${gl('x')}${esc(x)}</b><span>${esc((isEn() ? c.xw_en : c.xw)[i])}</span></li>`).join('')}</ul>` : '';
 function detail(c, verdict, choice) {
   const en = isEn(), quiz = !!verdict;
   const lx = f => linkTxt(c, f, quiz); // 詞典裡點名相會跳到那張卡；答題畫面只開小視窗（plain.js），不離開題目
@@ -4078,7 +4078,7 @@ function detail(c, verdict, choice) {
     const zh = `<div class="verse${c.lines.some(l => l.length > 5) ? ' one' : ''}${en ? ' sm' : ''}" style="margin:6px 0 10px">${c.lines.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
     const tr = `<div class="tr">${c.en.split(' / ').map(l => `<span>${esc(l)}</span>`).join('')}</div><p class="trby">${esc(c.en_by)}</p>`;
     return `<section class="det">${favBtn(c)}${head}<div class="vno">${esc(verseLabel(c))}</div>${en ? tr + (quiz ? zh : '') : zh}
-    <span class="chip">${esc(gx(c))}</span>${c.p ? plainBox(c) : ''}${plainWrap(c, quiz, `<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${cite}`)}</section>`;
+    <span class="chip">${esc(gx(c))}</span>${c.p ? plainBox(c) : ''}${plainWrap(c, quiz, `<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${cite}`)}</section>`;
   }
   if (c.type === 'qa') { const ans = en ? c.ans_en : c.ans; return `<section class="det">${favBtn(c)}${head}<div class="qkind">${esc(en ? c.ask_en : c.ask)}</div><div class="dt" style="font-size:${ans.length > 14 ? 19 : 24}px;line-height:1.45">${esc(ans)}</div>${c.p ? plainBox(c) : ''}${whyPicked(c, choice)}
     ${plainWrap(c, quiz, `${(!en || c.ry) && c.q ? `<blockquote class="quote">${esc(c.q)}</blockquote>` : ''}${btq(c)}${ryq(c)}<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${en ? `<p class="cite" style="margin-left:0">Source: ${esc(c.src_en)}</p>` : `<p class="cite" style="margin-left:0">出處：${esc(c.src)}</p>`}`)}</section>`; }

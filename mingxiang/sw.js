@@ -1,10 +1,10 @@
 // 名相刷題離線快取（2026-12-19 改版）：
 // 打開時一律先用手機裡存好的版本（馬上能用），新版由瀏覽器更新 sw.js 時在背景下載，下次打開才換。
 // data-／app- 檔名帶內容雜湊，內容沒變就不重新下載；audio/（念佛錄音）、art/（頭像、祖師像）用到才下載，下載過就存著。
-const CACHE = 'mingxiang-c8a984d606';
+const CACHE = 'mingxiang-706008baaf';
 const AUDIO = 'mingxiang-audio';
 const ART = 'mingxiang-art';
-const ASSETS = ["./", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./data-689656b09c.js", "./app-85d190b912.js"];
+const ASSETS = ["./", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./data-689656b09c.js", "./app-bde172427d.js"];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
