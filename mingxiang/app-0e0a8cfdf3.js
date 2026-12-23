@@ -477,17 +477,16 @@ function home() {
   const dock = [['home', T('首頁', 'Home')], ['hall', T('萬佛殿', 'Hall')], ['books', T('我的書', 'Books')], ['dict', T('詞典', 'Dictionary')], ['stats', T('進度', 'Progress')]].concat(PROFILE.board ? [['board', T('排行', 'Board')]] : []);
   app.innerHTML = `<section class="hero${sceneLite() ? ' lite' : ''}${S.hfold ? ' fold' : ''}" aria-label="${T('首頁', 'Home')}">${sceneSvg()}<div class="hin">
     <header class="htop">
-      <button class="hme" id="gome" aria-label="${T('個人檔案', 'Profile')}">${avatarHtml(40)}</button>
+      <button class="hme${PROFILE.mail && PROFILE.mail() ? ' hnew' : ''}" id="gome" aria-label="${T('個人檔案', 'Profile')}${PROFILE.mail && PROFILE.mail() ? T('（好友有新消息）', ' (new from friends)') : ''}">${avatarHtml(40)}</button>
       <span class="hstreak">${sk ? T(`連續 ${sk} 天`, `${sk}-day streak`) : T('今天是第一天', 'Day one')}</span>
       ${typeof meritBal === 'function' ? `<button class="hmerit" id="gomerit" aria-label="${T(`福報商店，${meritBal()} 點`, `Merit shop, ${meritBal()} points`)}">${ICON.shop}<b>${meritBal()}</b></button>` : ''}
-      ${PROFILE.mail ? `<button class="hmail${PROFILE.mail() ? ' dot' : ''}" id="gomail" aria-label="${T('好友', 'Friends')}${PROFILE.mail() ? T('（有新消息）', ' (new)') : ''}">${ICON.friends}</button>` : ''}
-      <button class="hlang" id="hlang" aria-label="切換語言 Switch language">${T('EN', '中文')}</button>
     </header>
-    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}"><span>${esc(sceneName())}</span>${foldBtn()}</p>${PROFILE.board && S.dedTotal ? `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>` : ''}${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}</div>
+    <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}"><span>${esc(sceneName())}</span>${foldBtn()}</p>${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}</div>
     ${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}
-    <div class="hacts">
+    <div class="hacts three">
       <button class="glass" id="learn" ${rl || p.fresh.length || goalHit ? '' : 'disabled'}><span>${rl ? T('接著學', 'Resume') : goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${rl ? roundTxt(rl) : goalHit ? T(`${S.daily} 題`, `${S.daily} done`) + ' ' + gl('check') : p.fresh.length}</b></button>
-      <button class="glass" id="review" ${rr || p.due.length ? '' : 'disabled'}><span>${rr ? T('接著複習', 'Resume review') : T('複習', 'Review')}</span><b>${rr ? roundTxt(rr) : p.due.length}</b></button>
+      <button class="glass" id="review" ${rr || p.due.length ? '' : 'disabled'}><span>${rr ? T('接著複習', 'Review') : T('複習', 'Review')}</span><b>${rr ? roundTxt(rr) : p.due.length}</b></button>
+      <button class="glass" id="godebate"><span>${T('辯論', 'Debate')}</span><b>${T('10 題', '10')}</b></button>
     </div>
     <nav class="hdock" aria-label="${T('更多', 'More')}">${dock.map(([v, n]) => `<button data-go="${v}"${v === 'home' ? ' class="on" aria-current="page"' : ''}>${ICON[v]}<span>${n}</span></button>`).join('')}</nav>
   </div></section>`;
@@ -497,9 +496,8 @@ function home() {
   app.querySelector('#learn').onclick = () => (goalHit && !rl ? goalDialog() : startMode('learn'));
   app.querySelector('#review').onclick = () => startMode('review');
   app.querySelector('#gome').onclick = () => go('me');
-  app.querySelector('#gomail')?.addEventListener('click', () => go('mail'));
   app.querySelector('#gomerit')?.addEventListener('click', () => { shopTab = 'sc'; go('shop'); });
-  app.querySelector('#hlang').onclick = () => { toggleLang(); render(); };
+  app.querySelector('#godebate').onclick = () => openDebate('home');
   app.querySelector('#gobk')?.addEventListener('click', () => { openBackup = true; go('stats'); });
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   maybeTour();
@@ -518,7 +516,7 @@ function coverTitle(name) {
 // 封面本身；vols 是一疊（同一部的好幾冊）時的進度，不標單冊的獎章
 function coverFace(b, { small = false, vols = null } = {}) {
   const { seen, n } = vols || bookStat([b.id]);
-  const title = vols ? deckTitle(b.d) : bTitle(b), series = vols ? '' : bSeries(b), bd = vols ? null : badgeOf(b.id), ml = bd ? bd.l : 0; // 書脊（右邊裝訂線）依獎章染成銅、銀、金
+  const title = vols ? setTitle(setKey(b)) : bTitle(b), series = vols ? '' : bSeries(b), bd = vols ? null : badgeOf(b.id), ml = bd ? bd.l : 0; // 書脊（右邊裝訂線）依獎章染成銅、銀、金
   return `<span class="bk${isEn() ? ' h' : ''}${ml ? ' sp' : ''}" style="--c:${SHELF_COLOR[b.shelf] || '#444'}${ml ? `;--sp:${BADGE_LV[ml][2]};--sp2:${BADGE_LV[ml][3]}` : ''}"${ml ? ` title="${esc(lvName(ml))}"` : ''}><span class="lbl">${esc(coverTitle(title))}</span>${series && !small ? `<span class="ser">${esc(series)}</span>` : ''}${!small && bd ? `<span class="bmark">${badgeSvg(b.id, ml, 26)}</span>` : ''}<span class="cbar"><i style="width:${seen / (n || 1) * 100}%"></i></span></span>`;
 }
 const miniCover = b => `<span class="mini" aria-hidden="true">${coverFace(b, { small: true })}</span>`;
@@ -549,7 +547,7 @@ function me() {
   </div>
   <dl class="mestats">${stats.map(([n, l]) => `<div><dd>${n}</dd><dt>${l}</dt></div>`).join('')}</dl>
   <div class="menu">${study.map(row).join('')}</div>
-  <div class="menu">${row(['settings', ICON.gear, T('更多設定', 'More settings'), ''])}</div>`;
+  <div class="menu">${row(['lang', ICON.lang, T('語言・English', 'Language · 中文'), ''])}${row(['settings', ICON.gear, T('更多設定', 'More settings'), ''])}</div>`;
   app.querySelector('#mename')?.addEventListener('click', () => PROFILE.rename());
   bindMeRows();
 }
@@ -570,7 +568,6 @@ function badgesPage() {
 function settings() {
   const rows = (PROFILE.board ? [['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · sources and vows')]] : [])
     .concat(PROFILE.remind ? [['remind', ICON.bell, T('提醒通知', 'Reminders')]] : [])
-    .concat([['lang', ICON.lang, T('語言・English', 'Language · 中文')]])
     .concat([['tour', ICON.tour, T('新手導覽', 'Home screen tour')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]])
     .concat(PROFILE.feedback ? [['feedback', ICON.fb, T('意見回饋', 'Feedback')]] : []);
   app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button><h1>${T('更多設定', 'More settings')}</h1>
@@ -590,7 +587,12 @@ const isOnBook = id => S.books.includes(id);
 const volsOf = d => BOOKS.filter(b => b.d === d);
 const bTitle = b => T(b.name, b.name_en || b.name);
 const bSeries = b => (b.dn ? T(b.dn, b.dn_en || b.dn) : '');
-const bFull = b => (b.dn ? bSeries(b) + T('・', ' · ') : '') + bTitle(b);
+const bFull = b => (b.dn && !bTitle(b).startsWith(bSeries(b)) ? bSeries(b) + T('・', ' · ') : '') + bTitle(b); // 「長部・名篇」已含套名就不重複
+// 書櫃裡「一疊」的單位：平常是一套（牌組）；南傳六套合成一疊（12-23）
+const SHELF_SETS = ['thera'];
+const setKey = b => (SHELF_SETS.includes(b.shelf) ? '@' + b.shelf : b.d);
+const setVols = k => BOOKS.filter(b => setKey(b) === k);
+const setTitle = k => { if (k[0] !== '@') return deckTitle(k); const s = SHELVES.find(x => '@' + x.id === k); return T(s.name, s.name_en); };
 const deckTitle = d => dname(DATA.decks.find(x => x.id === d));
 function bookStat(ids) {
   const cs = ids.flatMap(id => byBook[id] || []);
@@ -645,7 +647,7 @@ function shelfDialog(html, label) {
 }
 function bookSheet(id) {
   const b = bookById[id]; if (!b) return;
-  const s = bookStat([id]), on = isOnBook(id), sib = volsOf(b.d).length, deck = DATA.decks.find(x => x.id === b.d);
+  const s = bookStat([id]), on = isOnBook(id), sib = setVols(setKey(b)).length, deck = DATA.decks.find(x => x.id === b.d);
   const { d, close } = shelfDialog(`<div class="bshd">${miniCover(b)}<div>${b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<h2>${esc(bTitle(b))}</h2>${diffHtml(b.lv)}${readFirst(b.lv)}</div></div>
     <p class="bssub">${esc(bookSub(b))}${lockNote(deck)}</p>
     ${statBar(s)}<p class="bsst">${T(`共 ${s.n} 題・學過 ${s.seen}・已熟 ${s.m}`, `${s.n} cards · ${s.seen} learned · ${s.m} mastered`)}</p>
@@ -655,14 +657,14 @@ function bookSheet(id) {
     ${s.seen ? `<button class="bslink" data-a="again">${T(`重溫學過的 ${s.seen} 題 ›`, `Revisit ${s.seen} learned cards ›`)}</button>` : ''}
     ${sib > 1 ? `<button class="bslink" data-a="set">${T(`這一套共 ${sib} 冊，看全部 ›`, `One of ${sib} volumes. See the set ›`)}</button>` : ''}
     ${on ? `<p class="bsnote">${T('移出後不再出這本的題，進度和徽章都保留，加回來就接著學。', 'Removing a book only stops its questions. Progress and badges stay, and you pick up where you left off.')}</p>` : ''}`, bFull(b));
-  const act = { only: () => onlyBooks([id], bFull(b)), dict: () => openInDict(b), out: () => removeBooks([id]), add: () => addBooks([id]), set: () => seriesSheet(b.d), again: () => readCards(learnedIn(id), { title: bFull(b) }) };
+  const act = { only: () => onlyBooks([id], bFull(b)), dict: () => openInDict(b), out: () => removeBooks([id]), add: () => addBooks([id]), set: () => seriesSheet(setKey(b)), again: () => readCards(learnedIn(id), { title: bFull(b) }) };
   d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { close(); act[x.dataset.a](); });
 }
 function seriesSheet(dk) {
-  const vs = volsOf(dk), name = deckTitle(dk), s = bookStat(vs.map(b => b.id));
+  const vs = setVols(dk), name = setTitle(dk), s = bookStat(vs.map(b => b.id));
   const on = vs.filter(b => isOnBook(b.id)).map(b => b.id);
   const { d, close } = shelfDialog(`<div class="bshd"><div><h2>${esc(name)}</h2><p class="bsst">${T(`${vs.length} 冊，${on.length} 冊在書櫃・共 ${s.n} 題・已熟 ${s.m}`, `${vs.length} volumes, ${on.length} in your bookcase · ${s.n} cards · ${s.m} mastered`)}</p></div></div>
-    <ul class="bsvol">${vs.map(b => { const v = bookStat([b.id]); return `<li><button class="bsv" data-v="${b.id}"><b>${esc(bTitle(b))}</b><small>${T(`學過 ${v.seen} / ${v.n}`, `${v.seen} / ${v.n} learned`)}</small></button>${addBtn(b)}</li>`; }).join('')}</ul>
+    <ul class="bsvol">${vs.map(b => { const v = bookStat([b.id]); return `<li><button class="bsv" data-v="${b.id}"><b>${esc(dk[0] === '@' ? bFull(b) : bTitle(b))}</b><small>${T(`學過 ${v.seen} / ${v.n}`, `${v.seen} / ${v.n} learned`)}</small></button>${addBtn(b)}</li>`; }).join('')}</ul>
     <div class="bsbt">${on.length < vs.length ? `<button class="bsb" data-a="all">${on.length ? T('加入其餘各冊', 'Add the rest') : T('整套加入', 'Add the whole set')}</button>` : ''}${on.length && on.length < S.books.length ? `<button class="bsb" data-a="only">${T('只學這一套', 'Study only this set')}</button><button class="bsb out" data-a="out">${T('整套移出', 'Remove the set')}</button>` : ''}</div>`, name);
   d.querySelectorAll('[data-v]').forEach(x => x.onclick = () => bookSheet(x.dataset.v));
   d.querySelectorAll('[data-add]').forEach(x => x.onclick = () => { const y = d.querySelector('.bsvol').scrollTop; close(); toggleBook(x.dataset.add); seriesSheet(dk); const l = document.querySelector('.bsvol'); if (l) l.scrollTop = y; document.querySelector(`.bsheet [data-add="${x.dataset.add}"]`)?.focus(); });
@@ -678,21 +680,21 @@ let pausedAll = false;
 function caseItems() { // 同一部開了兩冊以上收成一疊
   const items = [];
   BOOKS.filter(b => isOnBook(b.id)).forEach(b => {
-    const it = items.find(x => x.d === b.d); if (it) it.ids.push(b.id); else items.push({ d: b.d, ids: [b.id] });
+    const k = setKey(b), it = items.find(x => x.d === k); if (it) it.ids.push(b.id); else items.push({ d: k, ids: [b.id] });
   });
   return items;
 }
 function caseCover(it) {
   const b = bookById[it.ids[0]], many = it.ids.length > 1, s = bookStat(it.ids), picked = caseEdit && it.ids.every(i => caseEdit.has(i));
-  const name = many ? deckTitle(it.d) : bFull(b);
+  const name = many ? setTitle(it.d) : bFull(b);
   const cover = coverFace(b, many ? { vols: s } : {});
-  const all = volsOf(it.d).length;
+  const all = setVols(it.d).length;
   return `<button class="cover${many ? ' stack' : ''}${picked ? ' pick' : ''}" data-case="${it.ids.join(',')}" ${caseEdit ? `aria-pressed="${!!picked}"` : 'aria-haspopup="dialog"'} aria-label="${esc(name)}${T(`，學過 ${s.seen} / ${s.n}`, `, ${s.seen} of ${s.n} learned`)}">
     <span class="cvw">${cover}${many ? `<em class="vcnt">${T(`${it.ids.length}${it.ids.length < all ? ` / ${all}` : ''} 冊`, `${it.ids.length}${it.ids.length < all ? `/${all}` : ''} vols`)}</em>` : ''}${caseEdit ? `<i class="ck" aria-hidden="true">${picked ? gl('check') : ''}</i>` : ''}</span>
     <small>${T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`)}</small></button>`;
 }
 /* 書多時依書架分類收合（12-23）：最上面放最近在學的，其餘一架一列，點開才看封面 */
-const CASE_FLAT_MAX = 9, CASE_RECENT = 3; // 幾套以內不分類；最近在學列幾套
+const CASE_FLAT_MAX = 6, CASE_RECENT = 3; // 幾套以內不分類；最近在學列幾套
 const caseOpen = new Set();
 const lastSeen = ids => ids.reduce((m, id) => (byBook[id] || []).reduce((x, c) => Math.max(x, st(c.id).t || 0), m), 0);
 const caseRecent = items => items.map(it => ({ it, t: lastSeen(it.ids) })).filter(x => x.t).sort((a, b) => b.t - a.t).slice(0, CASE_RECENT).map(x => x.it);
@@ -736,7 +738,7 @@ function books() {
   const q = s => app.querySelector(s);
   app.querySelectorAll('[data-case]').forEach(b => b.onclick = () => {
     const ids = b.dataset.case.split(',');
-    if (!caseEdit) return ids.length > 1 ? seriesSheet(bookById[ids[0]].d) : bookSheet(ids[0]);
+    if (!caseEdit) return ids.length > 1 ? seriesSheet(setKey(bookById[ids[0]])) : bookSheet(ids[0]);
     const has = ids.every(i => caseEdit.has(i));
     caseEdit = new Set(has ? [...caseEdit].filter(i => !ids.includes(i)) : [...caseEdit, ...ids]);
     books(); app.querySelector(`[data-case="${b.dataset.case}"]`)?.focus({ preventScroll: true });
@@ -1306,7 +1308,7 @@ function againPage() {
 const plusEntries = () => `<p class="h2">${T('再看一次', 'See again')}</p><div class="plus2">
   <button class="wentry" data-plus="fav"><span><b>${T('收藏的卡', 'Favourites')}</b><small>${T(`${favIds().length} 張`, `${favIds().length} cards`)}</small></span><span class="go" aria-hidden="true">›</span></button>
   <button class="wentry" data-plus="again"><span><b>${T('重溫學過的', 'Revisit')}</b><small>${T('依書翻閱、考一考', 'Browse or quiz by book')}</small></span><span class="go" aria-hidden="true">›</span></button>
-  <button class="wentry" data-plus="judge" style="grid-column:1/-1"><span><b>${T('法師糾錯', 'Spot the error')}</b><small>${T('有人這樣回答，你判斷對不對', 'Someone answers; you decide if it is right')}</small></span><span class="go" aria-hidden="true">›</span></button></div>`;
+  <button class="wentry" data-plus="judge" style="grid-column:1/-1"><span><b>${T('辯論：法師糾錯', 'Debate: spot the error')}</b><small>${T('有人這樣回答，你判斷對不對', 'Someone answers; you decide if it is right')}</small></span><span class="go" aria-hidden="true">›</span></button></div>`;
 
 /* 今天的目標學完了（12-08 David）：問他要不要改成不限量，再繼續學 */
 function goalDialog() {
@@ -1928,15 +1930,15 @@ const TOUR_PAD = 6;
 function tourSteps() {
   // 12-10 縮成四步：學習／複習、下方功能列、上方列、開始。細節留給各頁自己說明
   const s = [
-    ['.hacts', '學習與複習', 'Learn and review',
-      '「學習」學新的名相，數字是今天還剩幾個；「複習」複習到期的。答錯的同一回合會再出現，之後間隔越拉越長，記得越牢。',
-      '“Learn” brings new terms; the number is how many are left today. “Review” brings back the ones that are due. A missed term returns in the same round, then at growing intervals.'],
+    ['.hacts', '學習、複習、辯論', 'Learn, review, debate',
+      '「學習」學新的名相，數字是今天還剩幾個；「複習」複習到期的。答錯的同一回合會再出現，之後間隔越拉越長，記得越牢。「辯論」是對面有人回答問題，你來判斷他說得對不對。',
+      '“Learn” brings new terms; the number is how many are left today. “Review” brings back the ones that are due. A missed term returns in the same round, then at growing intervals. In “Debate” someone answers a question and you decide whether they are right.'],
     ['.hdock', '下方功能列', 'The bottom bar',
       '萬佛殿可以禮佛供養；「我的書」加書、改每天目標；詞典查名相；「進度」看熟了多少，也在那裡備份（進度只存在這個瀏覽器）。',
       'Bow and make offerings in the Hall; add books and set your daily goal in My books; look up terms in the Dictionary; see how far you have got in Progress, and back up there (progress lives only in this browser).'],
     ['.htop', '上方', 'The top bar',
-      '左上頭像是個人檔案（徽章、福報商店，也能重看這個導覽）；右上可以隨時切換中文／English。',
-      'Your avatar opens your profile (badges, the merit shop, and this tour again). The button on the right switches between English and 中文 any time.'],
+      '左上頭像是個人檔案：徽章、好友、切換中文／English，也能重看這個導覽。右上是福報商店。',
+      'Your avatar opens your profile: badges, friends, switching between English and 中文, and this tour again. The merit shop is on the right.'],
     [null, '準備好了', 'You are ready',
       '從「學習」開始吧。一天幾分鐘，名相會慢慢熟起來。', 'Start with Learn. A few minutes a day and the terms will become familiar.'],
   ];
@@ -4417,7 +4419,7 @@ function stats() {
     </details>
     ${isEn() ? '<p class="note">Source texts: Demonstration of Consciousness Only (Cheng weishi lun), Abhidharmakośa, Hundred Dharmas commentary, Thirty Verses, Zhonglun and Xiao zhiguan from the CBETA Taishō canon; Pāli suttas and Visuddhimagga from the CBETA Chinese Pāli canon (Yuanheng Temple translation, quoted here for non-commercial use), checked word for word. Theravāda English sentences in the Bodhi deck are from Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>. Yogācāra English terms follow Cook 1999. Śūraṅgama English terms follow the BTTS translation (2009); passages labelled BTTS are quoted from it. In the Yogācārabhūmi and Mahāprajñāpāramitā Śāstra decks, passages labelled Ru-Yi translation are quoted, with permission, from the Ru-Yi Meditation Center’s translation, and English terms follow it. Other English explanations and verse translations in this app are written for study and are not quoted from published translations.</p>' : ''}<p class="note" ${isEn() ? 'hidden' : ''}>原文出處：《成唯識論》《阿毘達磨俱舍論》《大乘百法明門論解》《唯識三十論頌》《中論》《修習止觀坐禪法要》依 CBETA 大正藏，巴利經典、《清淨道論》依 CBETA 漢譯南傳大藏經（元亨寺；非營利引用），逐字核對；綜合問答中南傳的數目依 Bhikkhu Bodhi, <i>A Comprehensive Manual of Abhidhamma</i>。唯識英譯依 Cook 1999。楞嚴經英文名相依萬佛城佛經翻譯委員會（BTTS）2009 年譯本。《瑜伽師地論》《大智度論》的英譯原句與英文名相依如意精舍（Ru-Yi Meditation Center）譯本，經同意使用。</p>`;
   bindScope(stats);
-  app.querySelectorAll('[data-plus]').forEach(b => b.onclick = () => go(b.dataset.plus));
+  app.querySelectorAll('[data-plus]').forEach(b => b.onclick = () => (b.dataset.plus === 'judge' ? openDebate('stats') : go(b.dataset.plus)));
   app.querySelector('#wgo')?.addEventListener('click', () => go('wrong'));
   app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lvl = +b.dataset.lv; lvOpen = null; go('level'); });
   bindBackup();
@@ -4700,7 +4702,7 @@ function shop() {
       <button class="sbtn buy" id="slamp" ${meritBal() < LAMP_COST || s.lamp >= t + LAMP_MAX_AHEAD - LAMP_DAYS ? 'disabled' : ''}>${lampOn ? T(`再添 ${LAMP_DAYS} 天・${LAMP_COST} 點`, `Add ${LAMP_DAYS} days · ${LAMP_COST}`) : T(`供燈・${LAMP_COST} 點`, `Light it · ${LAMP_COST}`)}</button></div></section>` : '';
   const ded = lb ? `<section class="sded">
       <p class="sdv">${DED_VERSE.map(l => `<span>${l}</span>`).join('')}</p>${isEn() ? `<p class="sdve">May this merit adorn the Buddhas’ pure lands, repay the four kindnesses above and relieve the suffering of the three lower paths below. May all who see or hear of it bring forth the mind of awakening, and at the end of this life be born together in the Land of Bliss.</p>` : ''}
-      <p class="snote">${T('把點數迴向給一切眾生。大家迴向的點數加在一起，顯示在首頁；每個人迴向了多少，大家也看得到，可以互相隨喜。', 'Give points to all beings. Everyone’s dedications add up, shown on the home screen. How much each person has dedicated is visible to all, so we can rejoice in one another.')}${S.dedTotal ? T(`目前大家共迴向 ${S.dedTotal} 點；你迴向過 ${s.ded} 點。`, ` So far everyone has dedicated ${S.dedTotal}; you have dedicated ${s.ded}.`) : ''}</p>
+      <p class="snote">${T('把點數迴向給一切眾生。大家迴向的點數會加在一起；每個人迴向了多少，大家也看得到，可以互相隨喜。', 'Give points to all beings. Everyone’s dedications add up. How much each person has dedicated is visible to all, so we can rejoice in one another.')}${S.dedTotal ? T(`目前大家共迴向 ${S.dedTotal} 點；你迴向過 ${s.ded} 點。`, ` So far everyone has dedicated ${S.dedTotal}; you have dedicated ${s.ded}.`) : ''}</p>
       <div class="sdbtns">${DED_OPTS.map(n => `<button class="sbtn" data-ded="${n}" ${meritBal() < n ? 'disabled' : ''}>${T(`迴向 ${n} 點`, `Dedicate ${n}`)}</button>`).join('')}</div></section><div id="dedall"></div>${dedLogHtml(s)}` : '';
   const body = {
     sc: sceneShopHtml(),
@@ -6185,6 +6187,10 @@ const jzStart = (book = '') => { jz = { book, list: jzDeal(book), at: 0 }; jzPag
 const jzOk = r => (r.i < 0 ? r.said === true : r.said === false && r.pick === -1);
 const jzStage = r => (r.said === null ? 'ask' : r.i >= 0 && r.said === false && r.pick === null ? 'pick' : 'end');
 
+// 首頁、進度頁都能進來；返回時回到原來那頁
+let jzFrom = 'stats';
+function openDebate(from) { jzFrom = from; go('judge'); }
+const jzBack = () => (jzFrom === 'home' ? T('首頁', 'Home') : T('進度', 'Progress'));
 // 開場：挑題庫。書櫃裡的書，加上移出書櫃但學過的書
 function judgePage() {
   if (jz && jz.at < jz.list.length) return jzPage();
@@ -6192,14 +6198,14 @@ function judgePage() {
   const all = jzPool().length, count = {}, learned = {};
   DATA.cards.forEach(c => { if (!jzUsable(c)) return; const b = bkOf(c); count[b] = (count[b] || 0) + 1; if (S.cards[c.id]) learned[b] = (learned[b] || 0) + 1; });
   const books = BOOKS.filter(b => (count[b.id] || 0) >= JZ_MIN && (S.books.includes(b.id) || learned[b.id]));
-  app.innerHTML = `<button class="wback" id="jzb">‹ ${T('進度', 'Progress')}</button><h1>${T('法師糾錯', 'Spot the error')}</h1>
+  app.innerHTML = `<button class="wback" id="jzb">‹ ${jzBack()}</button><h1>${T('辯論：法師糾錯', 'Debate: spot the error')}</h1>
     <p class="note">${T('對面的人會回答一個問題，你來判斷他說得對不對。說錯了就破斥，再幫他選出正確的答案。', 'Someone across from you answers a question, and you decide whether it is right. If not, refute it and find the right answer for them.')}</p>
     <p class="note">${T(`每題 ${JZ_PT} 點福報，答對 ${JZ_PT_OK} 點，${JZ_ROUND} 題全對再加 ${JZ_PT_ALL} 點。不會改動複習時間。`, `${JZ_PT} merit point per question, ${JZ_PT_OK} if you get it right, and ${JZ_PT_ALL} more for a perfect ${JZ_ROUND}. Review dates stay as they are.`)}</p>
     ${all >= JZ_MIN ? `<button class="big" data-jb="">${T('從學過的全部出題', 'Debate everything I have learned')}</button>` : ''}
     <p class="h2">${T('挑一本來辯', 'Pick a book to debate')}</p><p class="note">${T('整本都會出題，也會遇到還沒學過的。', 'Questions come from the whole book, including cards you have not learned yet.')}</p>
     ${books.length ? `<ul class="agl">${books.map(b => `<li>${miniCover(b)}<span class="agt"><b>${esc(bFull(b))}</b><small>${T(`${count[b.id]} 題・學過 ${learned[b.id] || 0}`, `${count[b.id]} questions · ${learned[b.id] || 0} learned`)}</small></span><span class="agb"><button data-jb="${b.id}" aria-label="${T('辯論：', 'Debate: ')}${esc(bFull(b))}">${T('辯論', 'Debate')}</button></span></li>`).join('')}</ul>` : `<p class="empty">${T('書櫃裡還沒有可以辯論的書。', 'No books to debate yet.')}</p>`}
     <button class="more" id="jzlib">${T('到藏經閣加別的書', 'Add books from the library')}</button>`;
-  app.querySelector('#jzb').onclick = () => go('stats');
+  app.querySelector('#jzb').onclick = () => go(jzFrom);
   app.querySelector('#jzlib').onclick = () => go('library');
   app.querySelectorAll('[data-jb]').forEach(b => b.onclick = () => jzStart(b.dataset.jb));
 }
@@ -6281,11 +6287,11 @@ function jzDone() {
       <p class="lead">${miss.length ? T(`${n} 題答對 ${n - miss.length} 題。`, `You got ${n - miss.length} of ${n} right.`) : T(`${n} 題全部答對。`, `You got all ${n} right.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
     ${miss.length ? `<p class="h2">${T('答錯的', 'Missed')}</p>${miss.map(r => `<div class="weak"><b>${esc(label(r.c))}</b><span>${esc(jzRight(r.c))}</span></div>`).join('')}<button class="more" id="jzm">${T('把答錯的讀一遍', 'Read these cards again')}</button>` : ''}
     <p class="note">${T('這是額外練習，不會改動複習時間。', 'This is extra practice. Your review dates stay as they are.')}</p>
-    <button class="big" id="jza">${T('再來一輪', 'Another round')}</button><button class="more" id="jzo">${T('換一本來辯', 'Debate another book')}</button><button class="more" id="jzh">${T('回進度', 'Back to Progress')}</button>`;
+    <button class="big" id="jza">${T('再來一輪', 'Another round')}</button><button class="more" id="jzo">${T('換一本來辯', 'Debate another book')}</button><button class="more" id="jzh">${T('回', 'Back to ')}${jzBack()}</button>`;
   app.querySelector('#jzm')?.addEventListener('click', () => readCards(miss.map(r => r.c.id), { title: T('答錯的卡', 'Missed cards') }));
   app.querySelector('#jza').onclick = () => jzStart(book);
   app.querySelector('#jzo').onclick = () => { jz = null; judgePage(); scrollTo(0, 0); };
-  app.querySelector('#jzh').onclick = () => { jz = null; go('stats'); };
+  app.querySelector('#jzh').onclick = () => { jz = null; go(jzFrom); };
 }
 document.addEventListener('keydown', e => {
   if (view !== 'judge' || !jz || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
@@ -6296,8 +6302,8 @@ VIEWS.judge = judgePage;
 SUBVIEWS.push('judge');
 // 一般回合結束時，也可以換個玩法
 onFinish.push(() => {
-  const b = document.createElement('button'); b.className = 'more'; b.textContent = T('換個玩法：法師糾錯', 'Try another way: Spot the error');
-  b.onclick = () => { jz = null; go('judge'); }; app.append(b);
+  const b = document.createElement('button'); b.className = 'more'; b.textContent = T('換個玩法：辯論', 'Try another way: debate');
+  b.onclick = () => { jz = null; openDebate('home'); }; app.append(b);
 });
 
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -7029,10 +7035,8 @@ async function lbPeek() { // 打開時悄悄抓一次：更新信箱紅點與福
   try { lbData = await lbFetch(); meritSync(lbData); } catch (e) { return; }
   lbPaint();
 }
-function lbPaint() { // 資料回來後補上首頁的紅點與迴向總數
-  const b = document.querySelector('#gomail'); if (b) b.classList.toggle('dot', frDots() > 0);
-  const h = document.querySelector('#app .hscene');
-  if (h && S.dedTotal && !document.querySelector('#app .hded')) h.insertAdjacentHTML('afterend', `<p class="hded">${T(`大家已共同迴向 ${S.dedTotal} 點福報`, `${S.dedTotal} merit points dedicated by everyone`)}</p>`);
+function lbPaint() { // 資料回來後補上首頁頭像的紅點
+  const b = document.querySelector('#gome'); if (b) b.classList.toggle('hnew', frDots() > 0);
 }
 async function lbDedicate(n) {
   const me = lbMe();
