@@ -64,12 +64,10 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .enc blockquote{margin:0;font:500 19px/1.75 var(--serif);color:var(--ink);letter-spacing:.03em;text-wrap:pretty}
 .enc blockquote.v span{display:block}
 .enc blockquote.en{font:500 17px/1.6 var(--serif);letter-spacing:0}
-.enc .tr{margin:10px 0 0;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--accent) 25%,transparent);font:500 16px/1.6 var(--serif);color:var(--ink)}
-.enc .zh{margin:8px 0 0;font:15px/1.7 var(--serif);color:var(--ink-2);letter-spacing:.02em}
 .enc cite{display:block;margin-top:6px;font-style:normal;font-size:13px;color:var(--ink-2);text-align:right}
-.enc.swap blockquote,.enc.swap .zh,.enc.swap .tr,.enc.swap cite{animation:encIn .35s ease-out}
+.enc.swap blockquote,.enc.swap cite{animation:encIn .35s ease-out}
 @keyframes encIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.enc.swap blockquote,.enc.swap .zh,.enc.swap .tr,.enc.swap cite{animation:none}.enc{transition:none}}
+@media (prefers-reduced-motion:reduce){.enc.swap blockquote,.enc.swap cite{animation:none}.enc{transition:none}}
 /* today card */
 .today{background:var(--ink);color:var(--bg);border-radius:20px;padding:20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
 .today::after{content:'法';position:absolute;right:-6px;bottom:-34px;font:700 150px/1 var(--serif);opacity:.08;pointer-events:none}
@@ -415,7 +413,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .scene .flk{transform-box:fill-box;transform-origin:50% 100%;animation:flk .9s ease-in-out infinite alternate}@keyframes flk{to{transform:scale(.88,1.12)}}
 .dzhit{position:absolute;z-index:4;background:none;border:0;border-radius:40% 40% 20% 20%;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dzhit:focus-visible{outline:2px dashed #ffe9a8;outline-offset:2px}
-.csay{box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;animation:csin .45s ease-out}.csay .kar{margin:8px 0 6px}.csay .kar .kb{display:block}.csay .kar .ko{opacity:.92}.csay .kc{opacity:.16;animation:kar .8s var(--d) forwards}.csay .kar .kn{color:#ffe2a0}.csay .kfoot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:auto 0 0}.csay .kfoot cite{margin:0;text-wrap:balance}.csay .kback{flex:none;font:400 11px/1.4 var(--sans,system-ui);opacity:.6}@keyframes kar{60%{opacity:1;text-shadow:0 0 10px rgba(255,214,120,.9)}to{opacity:1;text-shadow:none}}@keyframes csin{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.csay,.csay .kc{animation:none;opacity:1}}
+.csay{box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;animation:csin .45s ease-out}.csay .kar{margin:8px 0 6px}.csay .kar .kb{display:block}.csay .kar .ko{opacity:.92}.csay .kch{opacity:.16;animation:kar .8s var(--d) forwards}.csay .kar .kn{color:#ffe2a0}.csay .kfoot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:auto 0 0}.csay .kfoot cite{margin:0;text-wrap:balance}.csay .kback{flex:none;font:400 11px/1.4 var(--sans,system-ui);opacity:.6}@keyframes kar{60%{opacity:1;text-shadow:0 0 10px rgba(255,214,120,.9)}to{opacity:1;text-shadow:none}}@keyframes csin{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.csay,.csay .kch{animation:none;opacity:1}}
 .tsay{position:absolute;z-index:4;box-sizing:border-box;padding:7px 11px 6px;border-radius:12px;background:rgba(255,250,236,.94);color:#2e2216;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 1px rgba(232,196,120,.8);font:500 13px/1.5 'Noto Serif TC','Songti TC',serif;pointer-events:none}
 .tsay b{display:block;font:700 11px/1.4 var(--sans,system-ui);letter-spacing:.04em;color:#9a5a1a;margin-bottom:1px}.tsay p{margin:0}.tsay small{display:block;margin-top:3px;font:400 10.5px/1.35 var(--sans,system-ui);color:#8a6a4a}
 .tsay .ttail{position:absolute;left:var(--tx,50%);bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);box-shadow:1px 1px 0 rgba(232,196,120,.8)}.tsay[data-side=l] .ttail,.tsay[data-side=r] .ttail,.tsay[data-side=t] .ttail{display:none}.tsay[data-side=b] .ttail{bottom:auto;top:-6px;box-shadow:-1px -1px 0 rgba(232,196,120,.8)}
@@ -444,7 +442,6 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hero .enc{background:rgba(12,10,30,.5);border-left:2px solid #e0b55c;margin:0}
 .hero .enc .k{color:#e0b55c}.hero .enc .k span:last-child{color:rgba(255,255,255,.6)}
 .hero .enc blockquote{color:#fff;font-size:18.5px}.hero .enc blockquote.en{font-size:17px}
-.hero .enc .tr,.hero .enc .zh{color:rgba(255,255,255,.82);border-color:rgba(255,255,255,.18);font-size:14px}
 .hero .enc cite{color:rgba(255,255,255,.7)}
 .hmid .hnote{margin:8px 0 0;padding:6px 12px;font-size:12.5px;line-height:1.45}
 .hnote{margin:0 0 10px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:left;border:0;width:100%}
@@ -474,7 +471,6 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
  .hero .enc{padding:10px 14px 9px}
  .hero .enc .k{font-size:11px;margin-bottom:3px}
  .hero .enc blockquote{font-size:16.5px;line-height:1.6}.hero .enc blockquote.en{font-size:15px}
- .hero .enc .tr,.hero .enc .zh{font-size:12.5px;line-height:1.5;margin-top:6px;padding-top:5px}
  .hero .enc cite{font-size:11.5px;margin-top:3px}
  .hacts{gap:10px}
  .glass{min-height:50px;padding:8px 14px;border-radius:14px}.glass span{font-size:14px}.glass b{font-size:18px}
@@ -613,7 +609,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
  <button data-v="board" id="tb-board-btn" hidden><svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg><span id="tb-board">排行</span></button>
 </nav>
 <script src="data-c3c1ed5a80.js"></script>
-<script src="app-0e0a8cfdf3.js"></script>
+<script src="app-d2213a360b.js"></script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>
 </html>

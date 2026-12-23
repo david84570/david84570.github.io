@@ -239,7 +239,7 @@ function encHtml() {
   const body = verse ? parts.reduce((a, p, i) => (i % 2 ? a.concat(`<span>${esc(parts[i - 1] + p)}</span>`) : a), []).join('') : esc(q.q);
   return `<figure class="enc${d ? ' scq' : ''}" id="enc" role="button" tabindex="0" aria-label="${T('經論法語，點一下換一則', 'Words from the scriptures; tap for another')}">
     <p class="k"><span>${esc(head)}</span><span>${num}</span></p>
-    ${isEn() ? `<blockquote lang="en" class="en">${esc(q.en)}</blockquote><p class="zh" lang="zh-Hant">${esc(q.q)}</p>` : `<blockquote lang="zh-Hant" class="${verse ? 'v' : ''}">${body}</blockquote><p class="tr" lang="en">${esc(q.en)}</p>`}
+    ${isEn() ? `<blockquote lang="en" class="en">${esc(q.en)}</blockquote>` : `<blockquote lang="zh-Hant" class="${verse ? 'v' : ''}">${body}</blockquote>`}
     <cite>${esc(T(q.s, q.s_en))}</cite></figure>`;
 }
 function bindEnc() {
@@ -2521,7 +2521,7 @@ function cardSay(o) {
   const step = fast ? 0 : en ? 150 : 210; let d = 0;   // 12-06 David：字跑太快，放慢（原 85／120）
   const bits = t => en ? t.split(/(\s+)/).filter(Boolean) : [...t];
   const part = q => {
-    const inner = q.neu ? bits(q.t).map(ch => /^\s+$/.test(ch) ? ch : `<span class="kc" style="--d:${(d++ * step)}ms">${esc(ch)}</span>`).join('') : esc(q.t);
+    const inner = q.neu ? bits(q.t).map(ch => /^\s+$/.test(ch) ? ch : `<span class="kch" style="--d:${(d++ * step)}ms">${esc(ch)}</span>`).join('') : esc(q.t);
     return `<span class="${q.br ? 'kb ' : ''}${q.neu ? 'kn' : 'ko'}">${inner}</span>`;
   };
   c.innerHTML = `<p class="k"><span>${esc(o.who)}</span><span>${esc(o.hint || '')}</span></p>
