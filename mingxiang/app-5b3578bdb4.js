@@ -1255,7 +1255,8 @@ function againPage() {
 // 進度頁的兩個入口
 const plusEntries = () => `<p class="h2">${T('再看一次', 'See again')}</p><div class="plus2">
   <button class="wentry" data-plus="fav"><span><b>${T('收藏的卡', 'Favourites')}</b><small>${T(`${favIds().length} 張`, `${favIds().length} cards`)}</small></span><span class="go" aria-hidden="true">›</span></button>
-  <button class="wentry" data-plus="again"><span><b>${T('重溫學過的', 'Revisit')}</b><small>${T('依書翻閱、考一考', 'Browse or quiz by book')}</small></span><span class="go" aria-hidden="true">›</span></button></div>`;
+  <button class="wentry" data-plus="again"><span><b>${T('重溫學過的', 'Revisit')}</b><small>${T('依書翻閱、考一考', 'Browse or quiz by book')}</small></span><span class="go" aria-hidden="true">›</span></button>
+  <button class="wentry" data-plus="judge" style="grid-column:1/-1"><span><b>${T('法師糾錯', 'Spot the error')}</b><small>${T('有人這樣回答，你判斷對不對', 'Someone answers; you decide if it is right')}</small></span><span class="go" aria-hidden="true">›</span></button></div>`;
 
 /* 今天的目標學完了（12-08 David）：問他要不要改成不限量，再繼續學 */
 function goalDialog() {
@@ -2836,7 +2837,7 @@ const zjFace = (o = {}) => {
     <path d="M9.6-3Q9.4 5 5 9.4Q2.6 11.4 0 11.5Q6 7 7-2Q7.6-9 4-12Q9.8-10 9.6-3Z" fill="${sd}" opacity=".28"/>
     <ellipse cx="-5.4" cy="4" rx="2.2" ry="1.4" fill="#e0785a" opacity=".3"/><ellipse cx="5.4" cy="4" rx="2.2" ry="1.4" fill="#e0785a" opacity=".3"/>
     <g fill="none" stroke="${ln}" stroke-width=".75" stroke-linecap="round"><path d="M-7.4-4Q-4.6-5.8-1.9-4.2M7.4-4Q4.6-5.8 1.9-4.2"/>${eyes}<path d="M0-1.6V3.4Q-1.2 4.4.8 4.6" stroke-width=".6"/></g>
-    <path d="M-2.8 7.2Q0 ${o.joy ? 9.6 : 8.4} 2.8 7.2" stroke="#b8483a" stroke-width="1" fill="none" stroke-linecap="round"/>`;
+    ${o.mouth || `<path d="M-2.8 7.2Q0 ${o.joy ? 9.6 : 8.4} 2.8 7.2" stroke="#b8483a" stroke-width="1" fill="none" stroke-linecap="round"/>`}`;
 };
 const zjScalp = '<path d="M-9.7-3.4Q-10-12.8 0-12.8Q10-12.8 9.7-3.4Q8-8.4 4-8.6Q0-7.6-4-8.6Q-8-8.4-9.7-3.4Z" fill="#4e5468" opacity=".42"/>';
 const zjBeard = c => `<path d="M-9.4 0Q-9 7-6 11Q0 17 6 11Q9 7 9.4 0Q7 5.4 3.4 5.6Q0 4.6-3.4 5.6Q-7 5.4-9.4 0Z" fill="${c}"/><path d="M-2.6 7.6Q0 8.8 2.6 7.6" stroke="#c8705a" stroke-width="1" fill="none"/>`;
@@ -4494,12 +4495,12 @@ function syncTabs() {
   document.getElementById('tb-books').textContent = T('我的書', 'Books');
   if (view !== 'home' && typeof tourEnd === 'function') tourEnd();
   const scene = ['hall', 'rebirth', 'garden'].includes(view);
-  tabbar.classList.toggle('hide', view === 'study' || view === 'home' || scene);
+  tabbar.classList.toggle('hide', view === 'study' || (view === 'judge' && !!jz && jz.at < jz.list.length) || view === 'home' || scene);
   document.body.classList.toggle('onhall', scene);
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop();
   if (typeof chantStop === 'function' && view !== 'home') chantStop(); // 離開首頁就停念佛音效 // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' ? 'books' : view)));
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (['wrong', 'level', 'fav', 'again', 'judge'].includes(view) ? 'stats' : view === 'library' ? 'books' : view)));
 }
 function render() {
   syncTabs();
@@ -6031,6 +6032,239 @@ SUBVIEWS.push('garden');
 .gdlamp{animation:hflick 2.4s ease-in-out infinite alternate}`;
   document.head.append(css);
 }
+
+/* ---------- 法師糾錯：對面說話的人（12-23 使用者提議）----------
+   同一張卡永遠是同一個人；角色依題目所屬書架，膚色、衣色再依卡號換。
+   他們常常會說錯，所以都是沒有名字的角色，不用祖師、菩薩或任何真實人物。
+   臉、鬍子、頭巾沿用 xz_fig.js。原點＝臉中央，畫到胸口為止。 */
+const JF_SKIN = [[ZJ.skin, ZJ.skind], ['#e8b988', '#bb7f4e'], ['#d59f6c', '#a06a3e']], JF_BROWN = [[ZJ.brown, ZJ.brownd], ['#a96c40', '#7a4526'], ['#c78a58', '#965c34']];
+const JF_HAIR = '#2a1a18', JF_WHITE = '#eee8de', JF_GREY = '#8d8a88';
+const jfHair = c => `<path d="M-10.4 1Q-13-14.6 0-15Q13-14.6 10.4 1Q10.4-6 7-8.4Q0-6.4-7-8.4Q-10.4-6-10.4 1Z" fill="${c}"/>`;
+const jfKnot = c => `<circle cx="0" cy="-16.6" r="4" fill="${c}"/><path d="M-3.4-13.8Q0-12.6 3.4-13.8" stroke="#c8483a" stroke-width="1.5" fill="none"/>`;
+const jfBeads = '<path d="M-9 14Q-7 33 0 34Q7 33 9 14" stroke="#7a3f1e" stroke-width="2.7" stroke-dasharray="0 3.3" stroke-linecap="round" fill="none"/>';
+const jfTilak = '<path d="M0-9.4V-5.4" stroke="#c8382a" stroke-width="1.5" stroke-linecap="round"/>';
+// 衣領：漢服交領、偏袒右肩、袈裟
+const jfBody = c => `<path d="M-31 40Q-32 20-15 16L-5 12.6H5L15 16Q32 20 31 40Z" fill="${c[0]}" stroke="${c[1]}" stroke-width=".7"/>`;
+const jfCollar = c => `${jfBody(c)}<path d="M-6 12.4L4 29M6 12.4L-9 36" stroke="#fff4dc" stroke-width="2.6" fill="none"/><path d="M-9 14L1 31M9 14L-7 40" stroke="${c[1]}" stroke-width="1" fill="none"/>`;
+const jfBare = (c, k) => `${jfBody(k)}<path d="M8 12.6L15 16Q32 20 31 40H-25Q-14 27 8 12.6Z" fill="${c[0]}" stroke="${c[1]}" stroke-width=".7"/><path d="M14 16Q3 28-11 40M22 20Q12 32 5 40" stroke="${c[1]}" stroke-width=".8" fill="none"/>`;
+const jfKasaya = c => `${jfCollar([ZJ.ochre, ZJ.ochred])}<path d="M8 13L15 16Q32 20 31 40H-22Q-12 25 8 13Z" fill="${c[0]}" stroke="${c[1]}" stroke-width=".7"/><path d="M8 13Q-12 25-22 40M17 17Q8 30 2 40M4 29L30 30" stroke="${ZJ.gold}" stroke-width=".9" fill="none"/>`;
+const jfHat = '<path d="M-23-5Q-10-20 0-22Q10-20 23-5Q0-11-23-5Z" fill="#cfa45a" stroke="#8a6428" stroke-width=".8"/><path d="M0-22L-12-7.6M0-22V-8.6M0-22L12-7.6" stroke="#8a6428" stroke-width=".6"/><path d="M-10-7Q-9 7 0 14Q9 7 10-7" stroke="#8a6428" stroke-width=".7" fill="none"/>';
+const jfCap = '<path d="M-10.6-6L-9.6-18H9.6L10.6-6Q0-10-10.6-6Z" fill="#2c3448"/><path d="M-10.4-8Q0-12 10.4-8" stroke="#8fa0c8" stroke-width="1" fill="none"/>';
+
+// 每個角色：稱呼、膚色組、可換的衣色、身體、頭上（back 畫在臉後面）
+const JF = {
+  novice: { n: ['小沙彌', 'Young novice'], sk: JF_SKIN, robe: [['#a9a39a', '#77716a'], ['#c89a5a', '#946a30'], ['#8f9aa6', '#646e7a']], body: jfCollar, top: () => zjScalp },
+  child: { n: ['求法童子', 'Seeking child'], sk: JF_SKIN, robe: [['#e0705a', '#a8432e'], ['#5fa58a', '#357059'], ['#e2a53c', '#a87018']], body: jfCollar, back: () => `<circle cx="-9" cy="-13" r="4.8" fill="${JF_HAIR}"/><circle cx="9" cy="-13" r="4.8" fill="${JF_HAIR}"/>`, top: () => jfHair(JF_HAIR) },
+  scholar: { n: ['學僧', 'Scholar monk'], sk: JF_BROWN, robe: [['#b23a2c', '#7e231c'], ['#93402c', '#632616'], ['#a8562a', '#743614']], body: jfKasaya, top: () => zjScalp },
+  bhikkhu: { n: ['南傳比丘', 'Theravāda monk'], sk: JF_BROWN, robe: [['#d98a2a', '#a05e10'], ['#b8662a', '#824210'], ['#c9782e', '#8c4c12']], body: jfBare, top: () => zjScalp },
+  chan: { n: ['禪和子', 'Chan monk'], sk: JF_SKIN, robe: [['#6f7782', '#4a515b'], ['#7a6a58', '#54463a'], ['#5d6b66', '#3c4844']], body: jfCollar, top: () => zjScalp + jfBeads },
+  walker: { n: ['行腳僧', 'Wandering monk'], sk: JF_SKIN, robe: [['#8a7a62', '#5e5240'], ['#748088', '#4c565e']], body: jfCollar, top: () => jfHat },
+  debater: { n: ['外道論師', 'Rival debater'], sk: JF_BROWN, robe: [['#efe3cc', '#b8a27c'], ['#e6c27a', '#a8823a'], ['#d8d2c4', '#9a927e']], body: jfBare, back: () => jfKnot(JF_WHITE), top: () => jfHair(JF_WHITE) + zjBeard(JF_WHITE) + jfTilak },
+  brahman: { n: ['婆羅門青年', 'Young brahmin'], sk: JF_BROWN, robe: [['#f0e6d2', '#b8a27c'], ['#e8a24a', '#a86a1a'], ['#9ab8c8', '#64828f']], body: jfBare, back: () => jfKnot(JF_HAIR), top: () => jfHair(JF_HAIR) + jfTilak },
+  layman: { n: ['居士', 'Layman'], sk: JF_SKIN, robe: [['#4f6f9a', '#304a6c'], ['#5a7f6a', '#385544'], ['#7a5a86', '#523a5c']], body: jfCollar, back: () => jfKnot(JF_HAIR), top: () => jfHair(JF_HAIR) + jfBeads },
+  elder: { n: ['老居士', 'Elderly layman'], sk: JF_SKIN, robe: [['#7d6a54', '#54442f'], ['#5c6f84', '#3c4c5e'], ['#8a5f4a', '#5e3c2a']], body: jfCollar, back: () => jfKnot(JF_WHITE), top: () => jfHair(JF_WHITE) + zjBeard(JF_WHITE) + jfBeads },
+  laywoman: { n: ['女居士', 'Laywoman'], sk: JF_SKIN, robe: [['#c8788a', '#924a5c'], ['#6f9fa8', '#447078'], ['#a88ac0', '#745a8c']], body: jfCollar, back: () => `<ellipse cx="0" cy="-17" rx="6.4" ry="5" fill="${JF_HAIR}"/><path d="M-11-4Q-15 10-10 17H10Q15 10 11-4Z" fill="${JF_HAIR}"/>`, top: () => `${jfHair(JF_HAIR)}<path d="M4-17L12-20" stroke="${ZJ.gold}" stroke-width="1.4" stroke-linecap="round"/><circle cx="12.6" cy="-20.2" r="1.7" fill="#e0506a"/>` },
+  granny: { n: ['老奶奶', 'Grandmother'], sk: JF_SKIN, robe: [['#8a6a8e', '#5e4462'], ['#6a7f5e', '#46583c'], ['#a0705a', '#6e4636']], body: jfCollar, back: () => `<ellipse cx="0" cy="-16.6" rx="5.6" ry="4.4" fill="${JF_GREY}"/>`, top: () => `${jfHair('#b5b0ac')}<path d="M-8.4 2.4Q-7 3.4-6 2.8M8.4 2.4Q7 3.4 6 2.8" stroke="#a06a3e" stroke-width=".6" fill="none"/>${jfBeads}` },
+  merchant: { n: ['商人', 'Merchant'], sk: JF_BROWN, robe: [['#3f7f8a', '#25555e'], ['#8a3f5e', '#5e243c'], ['#5a6a9a', '#38456c']], body: jfCollar, top: v => zjBeard(JF_HAIR) + zjTurban(['#c8483a', '#e2a53c', '#5a9a7a'][v % 3], '#f6e6c0') },
+  student: { n: ['書生', 'Scholar'], sk: JF_SKIN, robe: [['#7f9ab8', '#54708e'], ['#b8b09a', '#827a62'], ['#7fa08a', '#52705c']], body: jfCollar, top: () => jfHair(JF_HAIR) + jfCap },
+};
+const JF_CAST = {
+  intro: ['novice', 'child', 'laywoman', 'layman'], practice: ['elder', 'laywoman', 'walker'], fun: ['merchant', 'child', 'granny'], sutra: ['child', 'layman', 'laywoman', 'walker', 'student'],
+  thera: ['bhikkhu', 'merchant', 'brahman'], vinaya: ['novice', 'layman', 'chan', 'laywoman'], yog: ['scholar', 'student', 'brahman', 'debater'], mad: ['debater', 'brahman', 'scholar', 'merchant'],
+  tt: ['chan', 'walker', 'novice'], abhi: ['scholar', 'bhikkhu', 'debater'], pure: ['elder', 'granny', 'laywoman', 'layman'], chan: ['chan', 'walker', 'novice'], adv: ['student', 'scholar', 'debater'],
+};
+const jfHash = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+function jfWho(c) {
+  const cast = JF_CAST[(bookById[bkOf(c)] || {}).shelf] || JF_CAST.intro, h = jfHash(c.id);
+  return { k: cast[h % cast.length], v: Math.floor(h / 97) };
+}
+const jfName = w => T(...JF[w.k].n);
+// mood：say 說話、oops 被破斥、joy 高興、sad 知道自己說錯
+const JF_MOUTH = {
+  say: '<path d="M-2.8 6.8Q0 6 2.8 6.8Q1.8 10 0 10Q-1.8 10-2.8 6.8Z" fill="#8e3228"/>',
+  oops: '<ellipse cx="0" cy="8" rx="1.7" ry="2.1" fill="#8e3228"/>',
+  sad: '<path d="M-2.8 8.4Q0 6.6 2.8 8.4" stroke="#b8483a" stroke-width="1" fill="none" stroke-linecap="round"/>',
+  joy: '<path d="M-3.6 6.4Q0 7.4 3.6 6.4Q2.4 10.6 0 10.6Q-2.4 10.6-3.6 6.4Z" fill="#a83a2e"/>',
+};
+function jfFig(w, mood) {
+  const J = JF[w.k], [sk, sd] = J.sk[w.v % J.sk.length], robe = J.robe[Math.floor(w.v / 3) % J.robe.length];
+  const sweat = mood === 'oops' ? '<path d="M14-9Q17.4-4 14-2.6Q10.6-4 14-9Z" fill="#7cc0e8"/>' : '';
+  // 鬍子會蓋住嘴，所以嘴再畫一次在最上面
+  return `<svg class="jff ${mood}" viewBox="-33 -27 66 66" role="img" aria-label="${esc(jfName(w))}">${J.body(robe, [sk, sd])}<g class="jfh">${J.back ? J.back(w.v) : ''}<path d="M-4.6 8V14Q0 18 4.6 14V8Z" fill="${sd}"/>${zjFace({ sk, sd, eyes: 'open', mouth: JF_MOUTH[mood] })}${J.top(w.v)}${JF_MOUTH[mood]}${sweat}</g></svg>`;
+}
+
+/* ---------- 法師糾錯（12-23，出自 Gemini《改善建議》第一項）----------
+   一題配一個說法，判斷它答得對不對：印可（對）或破斥（不對）。
+   1. 說法一定連題目一起出現：很多錯答單獨看沒有錯，只是答非所問
+   2. 不寫 S.cards、S.log：二選一有一半機會猜中，不能拿來排複習
+      題目預設出自學過的卡；也可以自己挑一本書來辯，整本都會出（含還沒學的）
+   3. 錯答和理由都用卡片上手寫的 xm／x 和 xw；偈頌卡的錯答單獨看會有歧義，不收
+   4. 破斥對了，再從三個選項裡選出正解，兩步都對才算對（12-23 使用者提議）
+   5. 對面說話的人在 judge_fig.js，一題一個人；福報：答錯 1 點、答對 2 點、全對再加 5 點（鼓勵辯論）
+   build 插在 __MERIT__ 那一組（VIEWS、onFinish 之後）。 */
+const JZ_ROUND = 10, JZ_MIN = 5, JZ_MISSED = 4, JZ_SWIPE = 70, JZ_PT = 1, JZ_PT_OK = 2, JZ_PT_ALL = 5;
+const jzSeen = new Set(); // 這次打開 app 已經出過的，先排別張
+let jz = null;
+
+const jzWrongs = (c, en) => (en ? c.xm_en || c.x_en : c.xm || c.x) || [];
+const jzWhys = (c, en) => (en ? c.xw_en : c.xw) || [];
+const jzUsable = c => c.type !== 'song' && [false, true].every(en => jzWrongs(c, en).length > 1 && jzWrongs(c, en).length === jzWhys(c, en).length);
+const jzPool = book => DATA.cards.filter(c => (book ? bkOf(c) === book : S.cards[c.id]) && jzUsable(c)); // 沒指定書＝學過的全部
+const jzRight = c => (c.type === 'qa' ? T(c.ans, c.ans_en) : T(c.m, c.m_en));
+const jzText = (c, i) => (i < 0 ? jzRight(c) : jzWrongs(c, isEn())[i]); // i：-1＝正解，其他＝第幾個錯答
+const jzClaim = r => jzText(r.c, r.i);
+
+// 錯答挑哪一個：以前真的選錯過的優先，沒有就隨機
+function jzPickWrong(c) {
+  const lw = st(c.id).lw, was = lw ? [false, true].map(en => jzWrongs(c, en).findIndex(x => x.slice(0, 60) === lw)).find(i => i >= 0) : undefined;
+  return was ?? Math.floor(Math.random() * jzWrongs(c, false).length);
+}
+// 一輪十題：最多四題出自答錯過的卡；對的說法占四到六題
+function jzDeal(book) {
+  const fresh = cs => { const s = shuffle([...cs]); return [...s.filter(c => !jzSeen.has(c.id)), ...s.filter(c => jzSeen.has(c.id))]; };
+  const pool = jzPool(book), missed = fresh(pool.filter(c => st(c.id).w > 0)).slice(0, JZ_MISSED), has = new Set(missed.map(c => c.id));
+  const cards = shuffle([...missed, ...fresh(pool.filter(c => !has.has(c.id)))].slice(0, JZ_ROUND));
+  const trues = Math.round(cards.length * (.4 + Math.random() * .2)), flags = shuffle(cards.map((_, k) => k < trues));
+  cards.forEach(c => jzSeen.add(c.id));
+  return cards.map((c, k) => {
+    const i = flags[k] ? -1 : jzPickWrong(c), rest = jzWrongs(c, false).map((_, n) => n).filter(n => n !== i);
+    return { c, i, said: null, pick: null, opts: i < 0 ? [] : shuffle([-1, ...rest]) };
+  });
+}
+const jzStart = (book = '') => { jz = { book, list: jzDeal(book), at: 0 }; jzPage(); scrollTo(0, 0); };
+const jzOk = r => (r.i < 0 ? r.said === true : r.said === false && r.pick === -1);
+const jzStage = r => (r.said === null ? 'ask' : r.i >= 0 && r.said === false && r.pick === null ? 'pick' : 'end');
+
+// 開場：挑題庫。書櫃裡的書，加上移出書櫃但學過的書
+function judgePage() {
+  if (jz && jz.at < jz.list.length) return jzPage();
+  jz = null; syncTabs();
+  const all = jzPool().length, count = {}, learned = {};
+  DATA.cards.forEach(c => { if (!jzUsable(c)) return; const b = bkOf(c); count[b] = (count[b] || 0) + 1; if (S.cards[c.id]) learned[b] = (learned[b] || 0) + 1; });
+  const books = BOOKS.filter(b => (count[b.id] || 0) >= JZ_MIN && (S.books.includes(b.id) || learned[b.id]));
+  app.innerHTML = `<button class="wback" id="jzb">‹ ${T('進度', 'Progress')}</button><h1>${T('法師糾錯', 'Spot the error')}</h1>
+    <p class="note">${T('對面的人會回答一個問題，你來判斷他說得對不對。說錯了就破斥，再幫他選出正確的答案。', 'Someone across from you answers a question, and you decide whether it is right. If not, refute it and find the right answer for them.')}</p>
+    <p class="note">${T(`每題 ${JZ_PT} 點福報，答對 ${JZ_PT_OK} 點，${JZ_ROUND} 題全對再加 ${JZ_PT_ALL} 點。不會改動複習時間。`, `${JZ_PT} merit point per question, ${JZ_PT_OK} if you get it right, and ${JZ_PT_ALL} more for a perfect ${JZ_ROUND}. Review dates stay as they are.`)}</p>
+    ${all >= JZ_MIN ? `<button class="big" data-jb="">${T('從學過的全部出題', 'Debate everything I have learned')}</button>` : ''}
+    <p class="h2">${T('挑一本來辯', 'Pick a book to debate')}</p><p class="note">${T('整本都會出題，也會遇到還沒學過的。', 'Questions come from the whole book, including cards you have not learned yet.')}</p>
+    ${books.length ? `<ul class="agl">${books.map(b => `<li>${miniCover(b)}<span class="agt"><b>${esc(bFull(b))}</b><small>${T(`${count[b.id]} 題・學過 ${learned[b.id] || 0}`, `${count[b.id]} questions · ${learned[b.id] || 0} learned`)}</small></span><span class="agb"><button data-jb="${b.id}" aria-label="${T('辯論：', 'Debate: ')}${esc(bFull(b))}">${T('辯論', 'Debate')}</button></span></li>`).join('')}</ul>` : `<p class="empty">${T('書櫃裡還沒有可以辯論的書。', 'No books to debate yet.')}</p>`}
+    <button class="more" id="jzlib">${T('到藏經閣加別的書', 'Add books from the library')}</button>`;
+  app.querySelector('#jzb').onclick = () => go('stats');
+  app.querySelector('#jzlib').onclick = () => go('library');
+  app.querySelectorAll('[data-jb]').forEach(b => b.onclick = () => jzStart(b.dataset.jb));
+}
+// 對面的人和他的對話框
+function jzTalk(r, mood, inner) {
+  const w = jfWho(r.c);
+  return `<div class="jzd"><div class="jzw">${jfFig(w, mood)}<small>${esc(jfName(w))}</small></div><div class="jzs">${inner}</div></div>`;
+}
+function jzPut(patch) {
+  jz = { ...jz, list: jz.list.map((x, k) => (k === jz.at ? { ...x, ...patch } : x)) };
+  if (jzOk(jz.list[jz.at])) meritChime();
+  jzPage(); scrollTo(0, 0);
+}
+const jzNow = stage => { const r = jz && jz.list[jz.at]; return !!r && jzStage(r) === stage; };
+function jzSay(said) { if (jzNow('ask')) jzPut({ said }); }
+function jzPick(pick) { if (jzNow('pick')) jzPut({ pick }); }
+function jzNext() { jz = { ...jz, at: jz.at + 1 }; if (jz.at >= jz.list.length) jzDone(); else jzPage(); scrollTo(0, 0); }
+
+function jzAsk(r) {
+  const c = r.c, qa = c.type === 'qa', term = T(c.t, c.e || c.t);
+  return `<section class="qcard jzc" id="jzc"><div>${schoolTag(c)}${topicTags(c)}</div>
+      <div class="qkind">${qa ? T('問題', 'Question') : T('這個名相的意思', 'Meaning of the term')}</div>
+      <div class="qterm ${qa ? 'long' : isEn() ? 'mid en' : 'mid'}">${esc(qa ? T(c.ask, c.ask_en) : term)}</div>
+      ${jzTalk(r, 'say', `<p>${esc(jzClaim(r))}</p>`)}</section>
+    <p class="recall-hint">${T('他說得對嗎？按按鈕，或左右滑卡片。', 'Are they right? Tap a button, or swipe the card.')}</p>
+    <div class="jzb"><button data-j="0"><b>${T('破斥', 'Refute')}</b><small>${T('不對', 'Wrong')}${KEYCAP(1)}</small></button><button data-j="1"><b>${T('印可', 'Approve')}</b><small>${T('說得對', 'Right')}${KEYCAP(2)}</small></button></div>`;
+}
+// 破斥對了：選出正解。先不講錯在哪裡，理由常常會洩漏答案
+function jzChoose(r) {
+  const c = r.c, qa = c.type === 'qa';
+  return `<section class="qcard jzc2"><div class="qkind" role="status">${T('破得好！那正確的是哪一個？', 'Well refuted! Then which one is right?')}</div>
+      <div class="qterm ${qa ? 'long' : isEn() ? 'mid en' : 'mid'}">${esc(qa ? T(c.ask, c.ask_en) : T(c.t, c.e || c.t))}</div>
+      ${jzTalk(r, 'oops', `<p class="jzo"><s>${esc(jzClaim(r))}</s></p><p>${T('咦？那應該怎麼說？', 'Oh? Then what should I say?')}</p>`)}</section>
+    <div class="opts">${r.opts.map((i, k) => `<button class="opt" data-p="${i}">${KEYCAP(k + 1)}${esc(jzText(c, i))}</button>`).join('')}</div>`;
+}
+function jzResult(r) {
+  const ok = jzOk(r), wrong = r.i >= 0, half = wrong && r.said === false && !ok;
+  const head = half ? T('破斥對了，正解選錯了', 'Rightly refuted, but you picked the wrong answer') : ok ? (wrong ? T('破得好，正解也選對了', 'Well refuted, and you found the right answer') : T('印可得對，這個說法正確', 'Rightly approved: the answer was correct'))
+    : (wrong ? T('漏看了，這個說法不對', 'Missed it: the answer was wrong') : T('錯怪了，這個說法其實正確', 'Too harsh: the answer was correct'));
+  const [mood, line] = !wrong ? (ok ? ['joy', T('謝謝印可！', 'Thank you for confirming it!')] : ['say', T('可是，我這樣說沒有錯呀。', 'But what I said was right.')])
+    : ok ? ['joy', T('原來如此，受教了！', 'I see now. Thank you!')] : half ? ['sad', T('嗯……我們再一起想想。', 'Hmm… let us think it over again.')] : ['sad', T('不好意思，其實我說錯了。', 'Sorry, I was actually wrong.')];
+  return `${jzTalk(r, mood, `<p>${line}</p>`)}<section class="jzr ${ok ? 'ok' : 'bad'}" role="status"><b>${head}</b><p class="jzq">${wrong ? `<s>${esc(jzClaim(r))}</s>` : esc(jzClaim(r))}</p>${wrong ? `<p>${esc(jzWhys(r.c, isEn())[r.i])}</p>` : ''}${half ? `<p class="jzq"><small>${T('你選的', 'You chose')}</small><s>${esc(jzText(r.c, r.pick))}</s></p><p>${esc(jzWhys(r.c, isEn())[r.pick])}</p>` : ''}</section>
+    ${detail(r.c, 'recall')}
+    <div class="next"><button class="big" id="jzn">${jz.at + 1 < jz.list.length ? T('下一個', 'Next') : T('看結果', 'See results')}${KEYCAP('Enter')}</button></div>`;
+}
+function jzPage() {
+  const r = jz.list[jz.at], n = jz.list.length, stage = jzStage(r), done = jz.at + (stage === 'end' ? 1 : 0);
+  syncTabs();
+  app.innerHTML = `<div class="top"><button class="x" id="jzx" aria-label="${T('離開', 'Leave')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="prog"><i style="width:${done / n * 100}%"></i></div><span class="cnt">${done}/${n}</span><button class="langbtn" id="jzl" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${{ ask: jzAsk, pick: jzChoose, end: jzResult }[stage](r)}`;
+  app.querySelector('#jzx').onclick = () => { jz = null; judgePage(); scrollTo(0, 0); };
+  app.querySelector('#jzl').onclick = () => { toggleLang(); jzPage(); };
+  app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => jzSay(b.dataset.j === '1'));
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => jzPick(+b.dataset.p));
+  const nx = app.querySelector('#jzn'); if (nx) { nx.onclick = jzNext; nx.focus({ preventScroll: true }); }
+  const card = app.querySelector('#jzc'); if (card) jzSwipe(card);
+}
+// 右滑印可、左滑破斥；上下捲動照常
+function jzSwipe(card) {
+  let x0 = null, dx = 0;
+  const reset = () => { x0 = null; dx = 0; card.style.transform = ''; delete card.dataset.to; };
+  card.addEventListener('pointerdown', e => { if (e.isPrimary && !e.button) { x0 = e.clientX; dx = 0; } });
+  card.addEventListener('pointermove', e => {
+    if (x0 === null) return; dx = e.clientX - x0;
+    if (Math.abs(dx) < 8) return;
+    if (!card.hasPointerCapture(e.pointerId)) card.setPointerCapture(e.pointerId);
+    card.style.transform = `translateX(${dx * .6}px) rotate(${dx * .02}deg)`;
+    if (Math.abs(dx) >= JZ_SWIPE) card.dataset.to = dx > 0 ? T('印可', 'Approve') : T('破斥', 'Refute'); else delete card.dataset.to;
+  });
+  card.addEventListener('pointerup', () => { const d = dx, on = x0 !== null; reset(); if (on && Math.abs(d) >= JZ_SWIPE) jzSay(d > 0); });
+  card.addEventListener('pointercancel', reset);
+}
+function jzDone() {
+  const n = jz.list.length, book = jz.book, miss = jz.list.filter(r => !jzOk(r)), s = shopS();
+  const gain = miss.length * JZ_PT + (n - miss.length) * JZ_PT_OK + (miss.length ? 0 : JZ_PT_ALL);
+  s.study = (s.study || 0) + gain; s.seenE = (s.seenE || 0) + gain; save();
+  syncTabs();
+  app.innerHTML = `<section class="done"><div class="seal">辨</div><h1>${T('這一輪糾錯完成', 'Round complete')}</h1>
+      <p class="lead">${miss.length ? T(`${n} 題答對 ${n - miss.length} 題。`, `You got ${n - miss.length} of ${n} right.`) : T(`${n} 題全部答對。`, `You got all ${n} right.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
+    ${miss.length ? `<p class="h2">${T('答錯的', 'Missed')}</p>${miss.map(r => `<div class="weak"><b>${esc(label(r.c))}</b><span>${esc(jzRight(r.c))}</span></div>`).join('')}<button class="more" id="jzm">${T('把答錯的讀一遍', 'Read these cards again')}</button>` : ''}
+    <p class="note">${T('這是額外練習，不會改動複習時間。', 'This is extra practice. Your review dates stay as they are.')}</p>
+    <button class="big" id="jza">${T('再來一輪', 'Another round')}</button><button class="more" id="jzo">${T('換一本來辯', 'Debate another book')}</button><button class="more" id="jzh">${T('回進度', 'Back to Progress')}</button>`;
+  app.querySelector('#jzm')?.addEventListener('click', () => readCards(miss.map(r => r.c.id), { title: T('答錯的卡', 'Missed cards') }));
+  app.querySelector('#jza').onclick = () => jzStart(book);
+  app.querySelector('#jzo').onclick = () => { jz = null; judgePage(); scrollTo(0, 0); };
+  app.querySelector('#jzh').onclick = () => { jz = null; go('stats'); };
+}
+document.addEventListener('keydown', e => {
+  if (view !== 'judge' || !jz || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  const b = (/^[1-3]$/.test(e.key) && app.querySelectorAll('[data-p]')[e.key - 1]) || app.querySelector({ 1: '[data-j="0"]', 2: '[data-j="1"]', ArrowLeft: '[data-j="0"]', ArrowRight: '[data-j="1"]' }[e.key] || '#none');
+  if (b) { e.preventDefault(); b.click(); }
+});
+VIEWS.judge = judgePage;
+SUBVIEWS.push('judge');
+// 一般回合結束時，也可以換個玩法
+onFinish.push(() => {
+  const b = document.createElement('button'); b.className = 'more'; b.textContent = T('換個玩法：法師糾錯', 'Try another way: Spot the error');
+  b.onclick = () => { jz = null; go('judge'); }; app.append(b);
+});
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.jzc{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.jzc[data-to]::after{content:attr(data-to);position:absolute;top:14px;right:14px;padding:4px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--accent);font:700 18px var(--serif)}
+.jzd{display:flex;align-items:center;gap:16px;margin-top:18px;text-align:center}.jzw{flex:0 0 96px}.jff{display:block;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#d9c6a0,#a98f68)}.jzw small{display:block;margin-top:5px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.jzs{position:relative;flex:1;min-width:0;padding:12px 14px;border-radius:16px;background:var(--surface-2);text-align:start;animation:jzpop .28s ease-out;transform-origin:left center}.jzs::before{content:'';position:absolute;left:-9px;top:50%;margin-top:-9px;border:solid transparent;border-width:9px 10px 9px 0;border-right-color:var(--surface-2)}
+.jfh{animation:jznod 3.4s ease-in-out infinite;transform-origin:0 14px}.jff.oops .jfh{animation:jzshake .5s ease-out}
+@keyframes jzpop{from{opacity:0;transform:scale(.86)}}@keyframes jznod{50%{transform:rotate(2.4deg)}}@keyframes jzshake{25%{transform:rotate(-7deg)}60%{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){.jzs,.jfh,.jff.oops .jfh{animation:none}}@media(max-width:359px){.jzd{gap:12px}.jzw{flex-basis:76px}.jff{width:76px;height:76px}}
+.jzg{margin:6px 0 0;font:700 20px var(--serif);color:var(--accent)}
+.jzs p{margin:0;font:600 19px/1.6 var(--serif);color:var(--ink)}
+.jzb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jzb button{min-height:72px;border-radius:16px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);cursor:pointer}.jzb button[data-j="1"]{background:var(--accent);color:var(--accent-ink)}
+.jzb b{display:block;font:700 21px/1.3 var(--serif)}.jzb small{font-size:13px}.jzb button:active{transform:scale(.98)}.jzb button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.jzr{margin:8px 0 14px;padding:14px 16px;border-radius:16px;border-left:4px solid var(--ok);background:var(--ok-soft)}.jzr.bad{border-color:var(--bad);background:var(--bad-soft)}.jzr>b{color:var(--ok);font-size:15px}.jzr.bad>b{color:var(--bad)}.jzr p{margin:6px 0 0;line-height:1.65}.jzr .jzq{font:600 17px/1.6 var(--serif)}.jzq small{display:block;margin-top:6px;font:700 12.5px var(--sans);color:var(--bad)}
+.jzc2{margin-bottom:16px}.jzs .jzo{margin-bottom:6px;font-size:15px;font-weight:400;color:var(--muted)}
+</style>`);
 
 /* ---------- 好友（12-06 David）：「信箱」改名「好友」，分三欄：好友聊天｜通知（好友邀請、隨喜）｜信件（管理者寫給大家的信）
    加好友：在排行榜點開對方主頁，隨喜過對方 3 次以上才能送邀請（鼓勵隨喜讚歎）。成為好友後可以聊天。
