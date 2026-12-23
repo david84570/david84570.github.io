@@ -608,8 +608,17 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
  <button data-v="stats"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span id="tb-stats">進度</span></button>
  <button data-v="board" id="tb-board-btn" hidden><svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg><span id="tb-board">排行</span></button>
 </nav>
-<script src="data-c3c1ed5a80.js"></script>
-<script src="app-d2213a360b.js"></script>
+<script>
+function mxSay(t,again){var p=document.querySelector('#app .empty');if(!p)return;p.textContent=t;if(again){var b=document.createElement('button');b.className='btn';b.textContent='再試一次 Try again';b.onclick=function(){mxReset()};p.after(b)}}
+function mxReset(){var go=function(){location.replace('./?r='+Date.now()+location.hash)};
+ Promise.resolve().then(async function(){if(window.caches)for(const k of await caches.keys())if(/^mingxiang-[0-9a-f]{10,}$/.test(k))await caches.delete(k)}).then(go,go)}
+function mxFail(){if(window.mxFailed)return;window.mxFailed=1;var n=0;try{n=+sessionStorage.getItem('mx-retry')||0;sessionStorage.setItem('mx-retry',n+1)}catch(e){n=1}
+ if(n<1&&navigator.onLine!==false)mxReset();else mxSay('載入失敗，請確認網路後再試。學習進度還在。 Could not load. Check your connection; your progress is safe.',true)}
+setTimeout(function(){if(!window.mxFailed&&!window.MX_DATA)mxSay('載入中…第一次打開要下載約 5 MB 的題庫，請稍候。 Loading… the first visit downloads about 5 MB.')},5000);
+</script>
+<script src="data-c3c1ed5a80.js" onerror="mxFail()"></script>
+<script src="app-d2213a360b.js" onerror="mxFail()"></script>
+<script>try{if(!window.mxFailed)sessionStorage.removeItem("mx-retry")}catch(e){}</script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>
 </html>
