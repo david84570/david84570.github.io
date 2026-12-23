@@ -507,11 +507,19 @@ function home() {
 
 /* ---------- 書封面（線裝書）；書櫃與藏經閣在 shelf.js ---------- */
 const SHELF_COLOR = { intro: '#24405f', sutra: '#7d2b1f', vinaya: '#35553a', yog: '#563a68', mad: '#1f5552', tt: '#6a5527', abhi: '#4a4038', adv: '#2f3a66', practice: '#7a4a1c', fun: '#8a3d55', pure: '#2c5f74', thera: '#8a5a12', chan: '#3d4a3a' };
+// 中文直排的封面標籤放不下長書名（第一行會被切掉）：依「・」只留前幾段，全名在點開的小卡
+const COVER_MAX = 14;
+function coverTitle(name) {
+  if (isEn() || name.length <= COVER_MAX) return name;
+  const parts = name.split('・');
+  let k = 1; while (k < parts.length && parts.slice(0, k + 1).join('・').length <= COVER_MAX) k++;
+  return parts.slice(0, k).join('・');
+}
 // 封面本身；vols 是一疊（同一部的好幾冊）時的進度，不標單冊的獎章
 function coverFace(b, { small = false, vols = null } = {}) {
   const { seen, n } = vols || bookStat([b.id]);
   const title = vols ? deckTitle(b.d) : bTitle(b), series = vols ? '' : bSeries(b), bd = vols ? null : badgeOf(b.id), ml = bd ? bd.l : 0; // 書脊（右邊裝訂線）依獎章染成銅、銀、金
-  return `<span class="bk${isEn() ? ' h' : ''}${ml ? ' sp' : ''}" style="--c:${SHELF_COLOR[b.shelf] || '#444'}${ml ? `;--sp:${BADGE_LV[ml][2]};--sp2:${BADGE_LV[ml][3]}` : ''}"${ml ? ` title="${esc(lvName(ml))}"` : ''}><span class="lbl">${esc(title)}</span>${series && !small ? `<span class="ser">${esc(series)}</span>` : ''}${!small && bd ? `<span class="bmark">${badgeSvg(b.id, ml, 26)}</span>` : ''}<span class="cbar"><i style="width:${seen / (n || 1) * 100}%"></i></span></span>`;
+  return `<span class="bk${isEn() ? ' h' : ''}${ml ? ' sp' : ''}" style="--c:${SHELF_COLOR[b.shelf] || '#444'}${ml ? `;--sp:${BADGE_LV[ml][2]};--sp2:${BADGE_LV[ml][3]}` : ''}"${ml ? ` title="${esc(lvName(ml))}"` : ''}><span class="lbl">${esc(coverTitle(title))}</span>${series && !small ? `<span class="ser">${esc(series)}</span>` : ''}${!small && bd ? `<span class="bmark">${badgeSvg(b.id, ml, 26)}</span>` : ''}<span class="cbar"><i style="width:${seen / (n || 1) * 100}%"></i></span></span>`;
 }
 const miniCover = b => `<span class="mini" aria-hidden="true">${coverFace(b, { small: true })}</span>`;
 
@@ -683,13 +691,42 @@ function caseCover(it) {
     <span class="cvw">${cover}${many ? `<em class="vcnt">${T(`${it.ids.length}${it.ids.length < all ? ` / ${all}` : ''} 冊`, `${it.ids.length}${it.ids.length < all ? `/${all}` : ''} vols`)}</em>` : ''}${caseEdit ? `<i class="ck" aria-hidden="true">${picked ? gl('check') : ''}</i>` : ''}</span>
     <small>${T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`)}</small></button>`;
 }
+/* 書多時依書架分類收合（12-23）：最上面放最近在學的，其餘一架一列，點開才看封面 */
+const CASE_FLAT_MAX = 9, CASE_RECENT = 3; // 幾套以內不分類；最近在學列幾套
+const caseOpen = new Set();
+const lastSeen = ids => ids.reduce((m, id) => (byBook[id] || []).reduce((x, c) => Math.max(x, st(c.id).t || 0), m), 0);
+const caseRecent = items => items.map(it => ({ it, t: lastSeen(it.ids) })).filter(x => x.t).sort((a, b) => b.t - a.t).slice(0, CASE_RECENT).map(x => x.it);
+const caseGroups = items => SHELVES.map(sh => ({ sh, items: items.filter(it => bookById[it.ids[0]].shelf === sh.id) })).filter(g => g.items.length);
+function caseGroup({ sh, items }) {
+  const ids = items.flatMap(it => it.ids), s = bookStat(ids), open = caseOpen.has(sh.id), name = T(sh.name, sh.name_en), all = caseEdit && ids.every(i => caseEdit.has(i));
+  return `<section class="csg${open ? ' open' : ''}"><div class="csgh"><button class="csgo" data-csg="${sh.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><span class="csgm" style="--c:${SHELF_COLOR[sh.id] || '#444'}" aria-hidden="true">${items.slice(0, 5).map(() => '<u></u>').join('')}</span><span class="csgt"><b>${esc(name)}</b><small>${T(`${ids.length} 本・學過 ${s.seen} / ${s.n}`, `${ids.length} ${ids.length === 1 ? 'book' : 'books'} · ${s.seen} / ${s.n} learned`)}</small></span></button>${caseEdit ? `<button class="badd${all ? ' on' : ''}" data-csall="${ids.join(',')}" aria-pressed="${all}" aria-label="${esc(name)}${T('，全選', ', select all')}">${all ? gl('check') + T(' 已選', ' Selected') : T('全選', 'Select all')}</button>` : ''}</div>
+    ${open ? `<div class="bcase">${items.map(caseCover).join('')}</div>` : ''}</section>`;
+}
+// 整理模式的快速選取
+function casePicks() {
+  const rows = S.books.map(id => ({ id, s: bookStat([id]) }));
+  return [
+    ['new', T('還沒開始的', 'Not started'), rows.filter(r => !r.s.seen)],
+    ['done', T('全部已熟的', 'Fully mastered'), rows.filter(r => r.s.n && r.s.m === r.s.n)],
+  ].filter(x => x[2].length).map(([k, n, rs]) => ({ k, n, ids: rs.map(r => r.id) }));
+}
+function caseBody(items) {
+  const add = `<button class="cover addbk" id="golib"><span class="cvw"><span class="addp"><b aria-hidden="true">＋</b>${T('加書', 'Add books')}</span></span><small>${T(`藏經閣有 ${BOOKS.length} 本`, `${BOOKS.length} in the library`)}</small></button>`;
+  const picks = caseEdit ? casePicks() : [];
+  const quick = picks.length ? `<div class="filters cspk" role="group" aria-label="${T('快速選取', 'Quick select')}"><span class="flab">${T('一次選：', 'Select:')}</span>${picks.map(x => { const on = x.ids.every(i => caseEdit.has(i)); return `<button data-pick="${x.ids.join(',')}" aria-pressed="${on}" class="${on ? 'on' : ''}">${x.n} ${x.ids.length}</button>`; }).join('')}</div>` : '';
+  if (items.length <= CASE_FLAT_MAX) return `${quick}<div class="bcase">${items.map(caseCover).join('')}${caseEdit ? '' : add}</div>`;
+  const recent = caseEdit ? [] : caseRecent(items), groups = caseGroups(items), allOpen = groups.every(g => caseOpen.has(g.sh.id));
+  return `${quick}${recent.length ? `<p class="h2">${T('最近在學', 'Recently studied')}</p><div class="bcase">${recent.map(caseCover).join('')}</div>` : ''}
+    <div class="csgs"><p class="h2">${T('依書架', 'By shelf')}</p><button id="csall">${allOpen ? T('全部收起', 'Close all') : T('全部展開', 'Open all')}</button></div>
+    ${groups.map(caseGroup).join('')}${caseEdit ? '' : `<button class="more csadd" id="golib">＋ ${T(`從藏經閣加書（共 ${BOOKS.length} 本）`, `Add books from the library (${BOOKS.length})`)}</button>`}`;
+}
 function books() {
   const items = caseItems(), n = S.books.length;
   const paused = BOOKS.filter(b => !isOnBook(b.id) && bookStat([b.id]).seen > 0);
   const shown = pausedAll ? paused : paused.slice(0, PAUSED_MAX);
   app.innerHTML = `<div class="cshd"><div><p class="eyebrow">${T(`${n} 本在學`, `${n} ${n === 1 ? 'book' : 'books'} in progress`)}</p><h1>${T('我的書櫃', 'My bookcase')}</h1></div>${n > 1 ? `<button class="csed" id="csed" aria-pressed="${!!caseEdit}">${caseEdit ? T('完成', 'Done') : T('整理', 'Organize')}</button>` : ''}</div>
   <p class="lead">${caseEdit ? T('點要移出的書，可以一次選好幾本。進度都會保留。', 'Tap the books to remove; pick as many as you like. Progress is kept.') : T('只放你正在學的書。點一本看進度，或把它移出。', 'Only the books you are studying. Tap one to see progress or remove it.')}</p>
-  <div class="bcase">${items.map(caseCover).join('')}${caseEdit ? '' : `<button class="cover addbk" id="golib"><span class="cvw"><span class="addp"><b aria-hidden="true">＋</b>${T('加書', 'Add books')}</span></span><small>${T(`藏經閣有 ${BOOKS.length} 本`, `${BOOKS.length} in the library`)}</small></button>`}</div>
+  ${caseBody(items)}
   ${caseEdit ? '' : `${paused.length ? `<p class="h2">${T('學過、先放下的書', 'Set aside for now')}</p><div class="pslist">${shown.map(b => { const s = bookStat([b.id]); return `<div class="lrow">${miniCover(b)}<button class="lmeta" data-sheet="${b.id}">${b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<b>${esc(bTitle(b))}</b><span class="sub">${T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`)}</span></button><button class="badd" data-add="${b.id}" aria-label="${esc(T('加回書櫃：', 'Put back: ') + bFull(b))}">${T('加回', 'Put back')}</button></div>`; }).join('')}</div>${paused.length > PAUSED_MAX ? `<button class="bslink" id="psall" aria-expanded="${pausedAll}">${pausedAll ? T('收起', 'Show fewer') : T(`看全部 ${paused.length} 本 ›`, `Show all ${paused.length} ›`)}</button>` : ''}` : ''}
   <p class="h2">${T('每天目標（新名相；達成後仍可繼續學）', 'Daily goal (new terms; you can keep going after it)')}</p>
   <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${GOALS.map(k => `<button role="radio" aria-checked="${S.daily === k}" class="${S.daily === k ? 'on' : ''}" data-daily="${k}">${k === UNLIMITED ? T('不限', 'No limit') : k}</button>`).join('')}</div>
@@ -704,6 +741,13 @@ function books() {
     caseEdit = new Set(has ? [...caseEdit].filter(i => !ids.includes(i)) : [...caseEdit, ...ids]);
     books(); app.querySelector(`[data-case="${b.dataset.case}"]`)?.focus({ preventScroll: true });
   });
+  app.querySelectorAll('[data-csg]').forEach(b => b.onclick = () => { const k = b.dataset.csg; caseOpen.has(k) ? caseOpen.delete(k) : caseOpen.add(k); books(); app.querySelector(`[data-csg="${k}"]`)?.focus({ preventScroll: true }); });
+  app.querySelectorAll('[data-csall],[data-pick]').forEach(b => b.onclick = () => {
+    const key = b.dataset.csall ? 'csall' : 'pick', ids = b.dataset[key].split(','), has = ids.every(i => caseEdit.has(i));
+    caseEdit = new Set(has ? [...caseEdit].filter(i => !ids.includes(i)) : [...caseEdit, ...ids]);
+    books(); app.querySelector(`[data-${key}="${b.dataset[key]}"]`)?.focus({ preventScroll: true });
+  });
+  if (q('#csall')) q('#csall').onclick = () => { const ks = caseGroups(items).map(g => g.sh.id), all = ks.every(k => caseOpen.has(k)); ks.forEach(k => (all ? caseOpen.delete(k) : caseOpen.add(k))); books(); q('#csall').focus({ preventScroll: true }); };
   if (q('#csed')) q('#csed').onclick = () => { document.querySelector('.utoast')?.remove(); caseEdit = caseEdit ? null : new Set(); books(); };
   if (caseEdit) {
     q('#cscancel').onclick = () => { caseEdit = null; books(); };
@@ -790,6 +834,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cshd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.csed{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px}.csed[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .bcase{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 16px;margin:4px 0 22px}
 @media(min-width:520px){.bcase{grid-template-columns:repeat(4,1fr)}}
+.csgs{display:flex;align-items:baseline;justify-content:space-between}.csgs button{border:0;background:none;min-height:44px;color:var(--accent);font-size:14px;font-weight:600}
+.csgh{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}.csg .bcase{margin:18px 0 26px}
+.csgo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 0;border:0;background:none;text-align:start}.csgo>i{flex:none;width:12px;font:600 20px/1 var(--sans);color:var(--muted);transition:transform .2s}.csg.open .csgo>i{transform:rotate(90deg)}
+.csgm{flex:none;display:flex;align-items:flex-end;gap:2px;width:48px;height:36px}.csgm u{width:8px;height:34px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.2),transparent 45%),var(--c);box-shadow:0 0 0 .5px rgba(255,255,255,.18)}.csgm u:nth-child(2){height:29px}.csgm u:nth-child(3){height:36px}.csgm u:nth-child(4){height:31px}
+.csgt b{display:block;font:700 18px/1.4 var(--serif)}.csgt small{font-size:13px;color:var(--muted)}.csgo:hover b{color:var(--accent)}.csadd{margin-top:16px}.cspk{flex-wrap:wrap;overflow-x:visible;row-gap:6px}.cspk .flab{padding-left:0}
+@media(prefers-reduced-motion:reduce){.csgo>i{transition:none}}
 .cvw{position:relative;display:block}.bcase .cover small{line-height:1.4}
 .stack .cvw::before,.stack .cvw::after{content:'';position:absolute;inset:0;border-radius:3px 8px 8px 3px;background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .stack .cvw::before{transform:translate(8px,-7px)}.stack .cvw::after{transform:translate(4px,-3.5px)}.stack .bk{z-index:1}
