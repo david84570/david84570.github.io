@@ -1,10 +1,10 @@
 // 名相刷題離線快取（2026-12-19 改版）：
 // 打開時一律先用手機裡存好的版本（馬上能用），新版由瀏覽器更新 sw.js 時在背景下載，下次打開才換。
 // data-／app- 檔名帶內容雜湊，內容沒變就不重新下載；audio/（念佛錄音）、art/（頭像、祖師像）用到才下載，下載過就存著。
-const CACHE = 'mingxiang-377768ccb6';
+const CACHE = 'mingxiang-f64abfbc0f';
 const AUDIO = 'mingxiang-audio';
 const ART = 'mingxiang-art';
-const ASSETS = ["./", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./data-1ca91d1550.js", "./app-58ee051ac2.js"];
+const ASSETS = ["./", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./data-1ca91d1550.js", "./app-c7038c73c0.js"];
 
 // 2026-12-23：首頁一定要跟程式同一版才換版。以前用 addAll，會拿到瀏覽器存了 10 分鐘的舊首頁，
 // 舊首頁找不到已刪掉的舊程式，就永遠停在「載入中」。對不上就放棄這次更新，繼續用手機裡的舊版，下次打開再試。
@@ -12,7 +12,7 @@ const HASHED = /\/(data|app)-[0-9a-f]+\.js$/;
 async function save(c, u) {
   const hashed = HASHED.test(u), hit = hashed && await caches.match(u);
   if (hit) return c.put(u, hit);                                   // 雜湊檔內容不會變：手機裡有就直接沿用，不重新下載
-  const res = await fetch(new Request(u === './' ? './?v=377768ccb6' : u, { cache: hashed ? 'default' : 'reload' }));
+  const res = await fetch(new Request(u === './' ? './?v=f64abfbc0f' : u, { cache: hashed ? 'default' : 'reload' }));
   if (!res.ok) throw new Error(`${u} ${res.status}`);
   if (u === './') {
     const html = await res.clone().text();
