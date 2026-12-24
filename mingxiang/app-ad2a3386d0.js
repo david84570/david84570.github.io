@@ -370,6 +370,9 @@ function songQ(card) {
   const lines = mine.map((l, j) => j === i ? { t: '＿＿＿＿＿', gap: true } : { t: l });
   return { kind: T('補上缺的一句', 'Fill in the missing line'), verse: lines, no: card.no, answer: mine[i], opts: shuffle([mine[i], ...otherLines(3)]), vopt: true, en };
 }
+// 熟了以後的兩種題：看白話找名相；經文挖空填名相。白話裡寫著答案、經文只剩名相的，不出
+const plainQ = c => { const p = T(c.p, c.p_en), t = T(c.t, c.e); return p && t && !p.toLowerCase().includes(t.toLowerCase()) ? p : ''; };
+const quoteGap = c => (c.q && c.q.includes(c.t) && c.q.length >= c.t.length + 6 ? c.q.replaceAll(c.t, '＿＿＿') : '');
 function makeQ(card) {
   if (card.type === 'song') return makeSongQ(card);
   if (card.type === 'qa') return isEn() ? { kind: 'Question', prompt: card.ask_en, size: 'long', answer: card.ans_en, opts: shuffle([card.ans_en, ...card.x_en]) }
@@ -379,7 +382,8 @@ function makeQ(card) {
   const easy = isEasy(card.id); // 新學、剛答錯：選項同單元但意思分得開，還不用手寫的似是而非選項
   const kinds = ['t2m'];
   if (b >= 1) kinds.push('m2t');
-  if (b >= 2) { if (groupsOf(card.d).length >= 4) kinds.push('t2g'); if (card.s) kinds.push('t2s'); if (card.e) kinds.push('e2t'); }
+  if (b >= 2) { if (groupsOf(card.d).length >= 4) kinds.push('t2g'); if (en && card.s && pickOthers(card, 's', 3).length === 3) kinds.push('t2s'); if (plainQ(card)) kinds.push('p2t'); if (!en && quoteGap(card)) kinds.push('q2t'); }
+  // 介面是哪種語言就只考那種語言：中文不考英譯、梵文、巴利文，英文不考中文字（12-24）
   const k = b === 0 ? 't2m' : kinds[Math.floor(Math.random() * kinds.length)];
   const tsize = card.t.length > 4 ? 'mid' : '';
   const pali = card.d === 'pali' || card.d === 'vsm';
@@ -410,8 +414,9 @@ function makeQ(card) {
   }
   if (k === 't2g') { const gs = shuffle(groupsOf(card.d).filter(g => g !== card.g)).slice(0, 3); return { kind: card.d === 'zl' ? T('出自哪一品？', 'Which chapter is it from?') : T('屬於哪一類？', 'Which group does it belong to?'), ...P, noTopic: true, answer: gx(card), opts: shuffle([card.g, ...gs]).map(g => T(g, gEn[g] || g)) }; }
   if (k === 't2s') return { kind: pali ? T('巴利文是？', 'What is the Pāli?') : T('梵文是？', 'What is the Sanskrit?'), ...P, answer: card.s, opts: shuffle([card.s, ...pickOthers(card, 's', 3)]) };
-  if (en) return { kind: 'Which Chinese term is this?', prompt: card.e, also: alsoLine(card), size: (card.e.length > 18 ? 'mid ' : '') + 'en', answer: card.t, opts: shuffle([card.t, ...(termX('t') || others('t'))]) };
-  return { kind: '英譯對應哪個名相？', prompt: card.e, also: alsoLine(card), size: 'mid', answer: card.t, opts: shuffle([card.t, ...(termX('t') || others('t'))]) };
+  const f = en ? 'e' : 't', opts = shuffle([card[f], ...(termX(f) || others(f))]);
+  if (k === 'q2t') return { kind: '空格裡是哪個名相？', prompt: quoteGap(card), size: 'long', answer: card.t, opts };
+  return { kind: T('這段白話說的是哪個名相？', 'Which term does this describe?'), prompt: plainQ(card), size: 'long', answer: card[f], opts };
 }
 
 /* ---------- 視圖 ---------- */
@@ -661,7 +666,7 @@ function me() {
 function bindMeRows() {
   app.querySelectorAll('[data-row]').forEach(b => b.onclick = () => {
     const k = b.dataset.row;
-    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); }
+    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'look') wkPick(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); }
     else { if (k === 'shop' && typeof shopTab !== 'undefined') shopTab = 'sc'; go(k); }
   });
   app.querySelector('#meback')?.addEventListener('click', () => go('me'));
@@ -675,6 +680,7 @@ function badgesPage() {
 function settings() {
   const rows = (PROFILE.board ? [['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · sources and vows')]] : [])
     .concat(PROFILE.remind ? [['remind', ICON.bell, T('提醒通知', 'Reminders')]] : [])
+    .concat(typeof wkPick === 'function' && wkArt('walk/faces') ? [['look', WK_ICON, T('殿裡的人物', 'Character in the halls')]] : [])
     .concat([['tour', ICON.tour, T('新手導覽', 'Home screen tour')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]])
     .concat(PROFILE.feedback ? [['feedback', ICON.fb, T('意見回饋', 'Feedback')]] : []);
   app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button><h1>${T('更多設定', 'More settings')}</h1>
@@ -729,7 +735,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`);
 
 /* ---------- 我的書櫃（books）＋藏經閣（library） ----------
- * 2026-12-06 站主：書越來越多，在學的書難找、難關掉，封面又會跳去詞典。
+ * 2026-12-06：書越來越多，在學的書難找、難關掉，封面又會跳去詞典。
  * 書櫃只放正在學的書（長度只跟在學幾本有關）；全部的書在藏經閣，可搜尋、篩選。
  * 資料仍是 S.books（在學的書 id），沒有新增進度欄位；移出書櫃只是不出題，S.cards 與徽章都不動。
  */
@@ -759,16 +765,19 @@ function undoToast(msg, undo) {
   document.querySelector('.utoast')?.remove();
   const el = document.createElement('div'); el.className = 'utoast'; el.setAttribute('role', 'status');
   el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${T('復原', 'Undo')}</button>` : ''}`;
-  document.body.append(el);
+  (document.querySelector('dialog.bsheet[open]') || document.body).append(el); // 小卡開著時放進小卡，才按得到
   const t = setTimeout(() => el.remove(), undo ? UNDO_MS : 3200);
   if (undo) el.querySelector('button').onclick = () => { clearTimeout(t); el.remove(); undo(); };
 }
-const shelfRedraw = () => { if (view === 'books') books(); else if (view === 'library') libList(); };
+const shelfRedraw = () => { if (view === 'books') books(); else if (view === 'library') libList(); document.querySelector('dialog.bsheet[open]')?.redraw?.(); };
 function addBooks(ids) {
   const add = ids.filter(id => !isOnBook(id)); if (!add.length) return;
   setBooks(S.books.concat(add)); shelfRedraw();
-  undoToast(add.length === 1 ? T(`「${bFull(bookById[add[0]])}」放進書櫃了`, `${bFull(bookById[add[0]])} is in your bookcase`) : T(`${add.length} 本放進書櫃了`, `${add.length} books are in your bookcase`));
+  undoToast(add.length === 1 ? T(`「${bFull(bookById[add[0]])}」放進書櫃了`, `${bFull(bookById[add[0]])} is in your bookcase`) : T(`${add.length} 本放進書櫃了`, `${add.length} books are in your bookcase`),
+    () => { setBooks(S.books.filter(x => !add.includes(x))); shelfRedraw(); });
   hardHint(Math.min(...add.map(i => bookById[i].lv || 0)));
+  const sheet = document.querySelector('dialog.bsheet[open]'), hint = document.querySelector('body > .hhint');
+  if (sheet && hint) { sheet.append(hint); hint.querySelector('button')?.focus(); }
 }
 function removeBooks(ids) {
   const out = ids.filter(isOnBook); if (!out.length) return false;
@@ -791,15 +800,16 @@ function shelfDialog(html, label) {
   const d = document.createElement('dialog'); d.className = 'bsheet'; d.setAttribute('aria-label', label);
   d.innerHTML = `<button class="bsx" aria-label="${T('關閉', 'Close')}">×</button>${html}`;
   document.body.append(d);
-  const close = () => { if (d.open) d.close(); d.remove(); };
+  const close = () => { if (d.open) d.close(); };
   d.querySelector('.bsx').onclick = close;
   d.addEventListener('click', e => { if (e.target === d) close(); });
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { const t = d.querySelector('.utoast'); if (t) document.body.append(t); d.remove(); });
   d.showModal();
   return { d, close };
 }
 function bookSheet(id) {
   const b = bookById[id]; if (!b) return;
+  if (view === 'library') libReveal(b); // 從別頁跳來時，先展開它那一區
   const s = bookStat([id]), on = isOnBook(id), sib = setVols(setKey(b)).length, deck = DATA.decks.find(x => x.id === b.d);
   const { d, close } = shelfDialog(`<div class="bshd">${miniCover(b)}<div>${b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<h2>${esc(bTitle(b))}</h2>${diffHtml(b.lv)}${readFirst(b.lv)}</div></div>
     ${b.bl ? `<p class="bsbl">${esc(T(b.bl, b.bl_en))}</p>` : ''}
@@ -814,16 +824,47 @@ function bookSheet(id) {
   const act = { only: () => onlyBooks([id], bFull(b)), dict: () => openInDict(b), out: () => removeBooks([id]), add: () => addBooks([id]), set: () => seriesSheet(setKey(b)), again: () => readCards(learnedIn(id), { title: bFull(b) }) };
   d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { close(); act[x.dataset.a](); });
 }
+/* 套書：@ 開頭是書櫃裡的一疊，其他是一套（牌組）。超過 20 冊依十冊一段收合 */
+const SEG_OVER = 20, SEG_SIZE = 10;
+const sheetVols = k => (k[0] === '@' ? setVols(k) : volsOf(k));
+// 下一冊：接在最後一本學過或在書櫃的後面；後面沒有了，就補前面還沒加入的
+function nextVol(vs) {
+  const last = vs.reduce((m, b, i) => (isOnBook(b.id) || bookStat([b.id]).seen ? i : m), -1);
+  return vs.slice(last + 1).find(b => !isOnBook(b.id)) || vs.find(b => !isOnBook(b.id));
+}
+function volSegs(vs) {
+  if (vs.length <= SEG_OVER) return null;
+  return Array.from({ length: Math.ceil(vs.length / SEG_SIZE) }, (_, i) => vs.slice(i * SEG_SIZE, (i + 1) * SEG_SIZE));
+}
+function segName(seg, from) {
+  const a = seg[0], z = seg[seg.length - 1], no = b => (isEn() ? /^Fascicle (\d+)/.exec(b.name_en || '') : /^卷([一二三四五六七八九十百]+)/.exec(b.name));
+  const p = no(a), q = no(z);
+  if (p && q) return p[1] === q[1] ? T(`卷${p[1]}`, `Fascicle ${p[1]}`) : T(`卷${p[1]}至${q[1]}`, `Fascicles ${p[1]}–${q[1]}`);
+  return T(`第 ${from + 1} 至 ${from + seg.length} 冊`, `Volumes ${from + 1}–${from + seg.length}`);
+}
 function seriesSheet(dk) {
-  const vs = setVols(dk), name = setTitle(dk), s = bookStat(vs.map(b => b.id));
-  const on = vs.filter(b => isOnBook(b.id)).map(b => b.id);
-  const { d, close } = shelfDialog(`<div class="bshd"><div><h2>${esc(name)}</h2><p class="bsst">${T(`${vs.length} 冊，${on.length} 冊在書櫃・共 ${s.n} 題・已熟 ${s.m}`, `${vs.length} volumes, ${on.length} in your bookcase · ${s.n} cards · ${s.m} mastered`)}</p></div></div>
-    <ul class="bsvol">${vs.map(b => { const v = bookStat([b.id]); return `<li><button class="bsv" data-v="${b.id}"><b>${esc(dk[0] === '@' ? bFull(b) : bTitle(b))}</b><small>${T(`學過 ${v.seen} / ${v.n}`, `${v.seen} / ${v.n} learned`)}</small></button>${addBtn(b)}</li>`; }).join('')}</ul>
-    <div class="bsbt">${on.length < vs.length ? `<button class="bsb" data-a="all">${on.length ? T('加入其餘各冊', 'Add the rest') : T('整套加入', 'Add the whole set')}</button>` : ''}${on.length && on.length < S.books.length ? `<button class="bsb" data-a="only">${T('只學這一套', 'Study only this set')}</button><button class="bsb out" data-a="out">${T('整套移出', 'Remove the set')}</button>` : ''}</div>`, name);
-  d.querySelectorAll('[data-v]').forEach(x => x.onclick = () => bookSheet(x.dataset.v));
-  d.querySelectorAll('[data-add]').forEach(x => x.onclick = () => { const y = d.querySelector('.bsvol').scrollTop; close(); toggleBook(x.dataset.add); seriesSheet(dk); const l = document.querySelector('.bsvol'); if (l) l.scrollTop = y; document.querySelector(`.bsheet [data-add="${x.dataset.add}"]`)?.focus(); });
-  const act = { all: () => addBooks(vs.map(b => b.id)), only: () => onlyBooks(on, name), out: () => removeBooks(on) };
-  d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { close(); act[x.dataset.a](); });
+  const vs = sheetVols(dk), name = setTitle(dk), segs = volSegs(vs), first = nextVol(vs) || vs[0];
+  const segOpen = new Set(segs ? [segs.findIndex(g => g.includes(first))] : []);
+  const { d, close } = shelfDialog('<div class="cj-body"></div>', name), box = d.querySelector('.cj-body');
+  const row = b => { const v = bookStat([b.id]); return `<li><button class="bsv" data-v="${b.id}"><b>${esc(dk[0] === '@' ? bFull(b) : bTitle(b))}</b><small>${v.n && v.m === v.n ? T(`${v.n} 題・已熟`, `${v.n} cards · mastered`) : T(`學過 ${v.seen} / ${v.n}`, `${v.seen} / ${v.n} learned`)}</small></button>${addBtn(b)}</li>`; };
+  const seg = (g, i) => { const open = segOpen.has(i), on = g.filter(b => isOnBook(b.id)).length; return `<div class="cj-seg${open ? ' open' : ''}"><button class="cj-sego" data-seg="${i}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${segName(g, i * SEG_SIZE)}</b><small>${T(`${g.length} 冊${on ? `・${on} 冊在學` : ''}`, `${g.length} volumes${on ? ` · ${on} added` : ''}`)}</small></button>${open ? `<ul class="cj-vols">${g.map(row).join('')}</ul>` : ''}</div>`; };
+  const draw = () => {
+    const s = bookStat(vs.map(b => b.id)), on = vs.filter(b => isOnBook(b.id)).map(b => b.id), next = nextVol(vs), left = vs.length - on.length;
+    const y = d.querySelector('.bsvol')?.scrollTop || 0;
+    box.innerHTML = `<div class="bshd"><div><h2>${esc(name)}</h2><p class="bsst">${T(`${vs.length} 冊・${on.length} 冊在學・學過 ${s.seen} / ${s.n} 題・已熟 ${s.m}`, `${vs.length} volumes · ${on.length} added · ${s.seen} / ${s.n} learned · ${s.m} mastered`)}</p></div></div>
+    ${statBar(s)}
+    ${next ? `<button class="big cj-next" data-a="next"><span>${T('加入下一冊', 'Add the next volume')}</span><small>${esc(dk[0] === '@' ? bFull(next) : bTitle(next))}</small></button>` : ''}
+    ${segs ? `<div class="bsvol">${segs.map(seg).join('')}</div>` : `<ul class="bsvol">${vs.map(row).join('')}</ul>`}
+    <div class="bsbt">${left ? `<button class="bsb" data-a="all">${on.length ? T(`整套加入（其餘 ${left} 冊）`, `Add the whole set (${left} more)`) : T(`整套加入 ${left} 冊`, `Add the whole set (${left})`)}</button>` : ''}${on.length && on.length < S.books.length ? `<button class="bsb" data-a="only">${T('只學這一套', 'Study only this set')}</button><button class="bsb out" data-a="out">${T('整套移出', 'Remove the set')}</button>` : ''}</div>`;
+    d.querySelector('.bsvol').scrollTop = y;
+    const again = q => box.querySelector(q)?.focus({ preventScroll: true });
+    box.querySelectorAll('[data-v]').forEach(x => x.onclick = () => bookSheet(x.dataset.v));
+    box.querySelectorAll('[data-add]').forEach(x => x.onclick = () => { toggleBook(x.dataset.add); if (!d.querySelector('.hhint')) again(`[data-add="${x.dataset.add}"]`); });
+    box.querySelectorAll('[data-seg]').forEach(x => x.onclick = () => { const i = +x.dataset.seg; segOpen.has(i) ? segOpen.delete(i) : segOpen.add(i); draw(); again(`[data-seg="${i}"]`); });
+    const act = { next: () => addBooks([next.id]), all: () => addBooks(vs.map(b => b.id)), only: () => onlyBooks(on, name), out: () => removeBooks(on) };
+    box.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { close(); act[x.dataset.a](); });
+  };
+  d.redraw = draw; draw();
 }
 const toggleBook = id => (isOnBook(id) ? removeBooks([id]) : addBooks([id]));
 const addBtn = b => { const on = isOnBook(b.id); return `<button class="badd${on ? ' on' : ''}" data-add="${b.id}" aria-pressed="${on}" aria-label="${esc((on ? T('移出書櫃：', 'Remove from bookcase: ') : T('加入書櫃：', 'Add to bookcase: ')) + bFull(b))}">${on ? gl('check') + T(' 已加入', ' Added') : T('＋ 加入', '+ Add')}</button>`; };
@@ -918,9 +959,15 @@ function books() {
   q('#hlc').onclick = () => { setLearnCards(!learnOn()); books(); };
 }
 
-/* ---------- 藏經閣：全部的書，搜尋＋書架＋難度＋還沒加入的 ---------- */
-const lib = { q: '', shelf: 'all', lv: 0, fresh: false, bu: '' };  // bu＝經典書架的部（CBETA 分類）
-const libOpen = new Set(); // 展開的套書
+/* ---------- 藏經閣：全部的書，依書架分區收合；搜尋＋書架、狀態、難度、排序 ---------- */
+const LIB_NONE = { q: '', shelf: 'all', bu: '', state: 'all', lv: 0, sort: 'std' }; // bu＝大乘經典的部（CBETA 分類）
+const LIB_KEY = 'mingxiang-lib-open'; // 使用者自己開合過的區（只存這台裝置，不進進度資料）
+const LIB_HITS = 3; // 一套裡只有幾冊符合時，先列幾冊
+let lib = { ...LIB_NONE };
+let libSaved = (() => { try { const v = JSON.parse(localStorage.getItem(LIB_KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+let libJump = null; // 從別頁跳來的書所在的區：先展開，不記住
+let libShut = new Set(); // 篩選時暫時收起的區；條件一變就重算
+let libMore = new Set(); // 篩選時「其餘幾冊」已展開的套書
 const libNorm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const shelfName = id => SHELVES.find(s => s.id === id) || { name: '', name_en: '' };
 const BUS = (SHELVES.find(s => s.id === 'sutra') || {}).bu || [];
@@ -930,61 +977,133 @@ const bookText = BOOKS.reduce((m, b) => { // 搜尋用：書名、套名、簡�
   const units = [...new Set((byBook[b.id] || []).flatMap(c => [c.g, c.g_en]))];
   return { ...m, [b.id]: { top: libNorm([b.dn, b.dn_en, dk.name, dk.name_en, sh.name, sh.name_en, ...(b.bu || []).flatMap(u => [buName(u).name, buName(u).name_en])].join(' ')), own: libNorm([b.name, b.name_en, b.sub, b.sub_en, b.bl, b.bl_en, ...units].join(' ')) } };
 }, {});
+const libMastered = b => { const s = bookStat([b.id]); return s.n > 0 && s.m === s.n; };
+const LIB_STATE = {
+  all: { n: ['全部', 'All'], ok: () => true },
+  on: { n: ['已加入', 'Added'], ok: b => isOnBook(b.id) },
+  off: { n: ['未加入', 'Not added'], ok: b => !isOnBook(b.id) },
+  todo: { n: ['未熟', 'Not mastered'], ok: b => !libMastered(b) },
+  done: { n: ['已熟', 'Mastered'], ok: libMastered },
+};
+const LIB_SORT = { std: ['預設次第', 'Default order'], recent: ['最近學習', 'Recent'], name: ['書名', 'Title'], prog: ['進度', 'Progress'] };
+function libFind(f) {
+  const words = libNorm(f.q).split(/\s+/).filter(Boolean);
+  const hit = b => words.every(w => bookText[b.id].own.includes(w) || bookText[b.id].top.includes(w));
+  return BOOKS.filter(b => (f.shelf === 'all' || b.shelf === f.shelf) && (!f.bu || (b.bu || []).includes(f.bu)) && (!f.lv || b.lv === f.lv) && hit(b) && LIB_STATE[f.state].ok(b));
+}
+const libFiltered = () => !!(lib.q.trim() || lib.shelf !== 'all' || lib.bu || lib.lv || lib.state !== 'all');
+// 同一套合成一組；排序在組與組之間進行，一套之內永遠照冊次
+function libGroups(bs) {
+  const gs = [...bs.reduce((m, b) => m.set(b.d, [...(m.get(b.d) || []), b]), new Map())].map(([d, list]) => ({ d, list, all: volsOf(d) }));
+  const by = (val, cmp) => gs.map(g => ({ g, v: val(g) })).sort((a, b) => cmp(a.v, b.v)).map(x => x.g), ids = g => g.all.map(b => b.id), desc = (a, b) => b - a;
+  if (lib.sort === 'recent') return by(g => lastSeen(ids(g)), desc);
+  if (lib.sort === 'prog') return by(g => { const s = bookStat(ids(g)); return (s.seen + s.m) / (s.n || 1); }, desc);
+  if (lib.sort === 'name') return by(g => (g.all.length > 1 ? deckTitle(g.d) : bTitle(g.all[0])), new Intl.Collator(isEn() ? 'en' : 'zh-Hant-TW', { numeric: true }).compare);
+  return gs;
+}
+/* 分區開合：預設只開最近學習的那一區，新使用者開「入門」 */
+function libHome() {
+  const top = SHELVES.map(sh => ({ id: sh.id, t: lastSeen(BOOKS.filter(b => b.shelf === sh.id).map(b => b.id)) })).reduce((a, b) => (b.t > a.t ? b : a), { id: 'intro', t: 0 });
+  return top.id;
+}
+const libIsOpen = (id, home) => (libFiltered() ? !libShut.has(id) : libJump === id || (libSaved[id] ?? id === home));
+function libToggle(id) {
+  if (libFiltered()) { libShut = new Set(libShut.has(id) ? [...libShut].filter(x => x !== id) : [...libShut, id]); return; }
+  libSaved = { ...libSaved, [id]: !libIsOpen(id, libHome()) };
+  if (libJump === id) libJump = null;
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(libSaved)); } catch (e) { /* 無痕模式存不進去：這次開著時照樣有效 */ }
+}
+function libReveal(b) {
+  const find = () => app.querySelector(`#liblist [data-sheet="${b.id}"]`) || app.querySelector(`#liblist [data-lset="${b.d}"]`);
+  if (!find()) {
+    if (!libFind(lib).includes(b)) { lib = { ...LIB_NONE }; library(); }
+    if (!find()) { libJump = b.shelf; libShut = new Set(); libList(); }
+  }
+  const el = find(), r = el?.getBoundingClientRect();
+  if (el && (r.top < app.querySelector('.libtop').offsetHeight || r.bottom > innerHeight - 90)) el.scrollIntoView({ block: 'center' });
+}
 function libRow(b, inSet, showLv = true) {
   const s = bookStat([b.id]);
-  return `<div class="lrow${inSet ? ' in' : ''}">${inSet ? '' : miniCover(b)}<button class="lmeta" data-sheet="${b.id}">${!inSet && b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<span class="bkt"><b>${esc(bTitle(b))}</b>${showLv ? diffHtml(b.lv) : ''}</span><span class="sub">${esc(b.bl ? T(b.bl, b.bl_en) : bookSub(b))}</span><span class="lst">${s.seen ? T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`) : T(`${s.n} 題`, `${s.n} cards`)}</span></button>${addBtn(b)}</div>`;
+  return `<div class="lrow${inSet ? ' in' : ''}">${inSet ? '' : miniCover(b)}<button class="lmeta" data-sheet="${b.id}"><span class="bkt"><b>${esc(bTitle(b))}</b>${showLv ? diffHtml(b.lv) : ''}</span><span class="sub">${esc(b.bl ? T(b.bl, b.bl_en) : bookSub(b))}</span><span class="lst">${s.seen ? T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`) : T(`${s.n} 題`, `${s.n} cards`)}</span></button>${addBtn(b)}</div>`;
+}
+// 一套一張卡，點開是整套的小卡；只有幾冊符合條件時，把那幾冊列在下面
+function libSet(g) {
+  const s = bookStat(g.all.map(b => b.id)), on = g.all.filter(b => isOnBook(b.id)).length, lv = g.all.map(b => b.lv).filter(Boolean), one = new Set(lv).size === 1;
+  const part = g.list.length < g.all.length, more = libMore.has(g.d), hits = part ? (more ? g.list : g.list.slice(0, LIB_HITS)) : [], rest = part ? g.list.length - LIB_HITS : 0;
+  return `<div class="cj-set"><button class="cj-go" data-lset="${g.d}" aria-haspopup="dialog"><span class="cj-pile">${miniCover(g.all[0])}</span><span class="cj-tx"><span class="bkt"><b>${esc(deckTitle(g.d))}</b>${one ? diffHtml(lv[0]) : ''}</span><small>${T(`${g.all.length} 冊${on ? `・${on} 冊在學` : ''}・學過 ${s.seen} / ${s.n}`, `${g.all.length} volumes${on ? ` · ${on} added` : ''} · ${s.seen} / ${s.n} learned`)}${one ? '' : ` ${diffRange(lv)}`}</small>${s.seen ? statBar(s) : ''}</span><i aria-hidden="true">›</i></button>
+    ${part ? `<div class="cj-hits"><p>${T(`符合的 ${g.list.length} 冊`, `${g.list.length} matching`)}</p>${hits.map(b => libRow(b, true, !one)).join('')}${rest > 0 ? `<button class="bslink" data-lmore="${g.d}" aria-expanded="${more}">${more ? T('收起', 'Show fewer') : T(`再看 ${rest} 冊`, `Show ${rest} more`)}</button>` : ''}</div>` : ''}</div>`;
+}
+const libItems = bs => libGroups(bs).map(g => (g.all.length === 1 ? libRow(g.all[0]) : libSet(g))).join('');
+function libSection({ sh, bs }, home) {
+  const open = libIsOpen(sh.id, home), sets = new Set(bs.map(b => b.d)).size;
+  const byBu = lib.shelf === 'sutra' && !lib.bu && lib.sort === 'std'; // 只看大乘經典時，照大正藏的部分段
+  const body = () => (byBu ? BUS.map(u => ({ u, list: bs.filter(b => (b.bu || [])[0] === u.id) })).filter(x => x.list.length).map(x => `<h3 class="cj-bu">${esc(T(x.u.name, x.u.name_en))}<small>${x.list.length}</small></h3>${libItems(x.list)}`).join('') : libItems(bs));
+  return `<section class="csg${open ? ' open' : ''}"><h2 class="csgh cj-h"><button class="csgo" data-lsec="${sh.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><span class="cj-spine" style="--c:${SHELF_COLOR[sh.id] || '#444'}" aria-hidden="true"></span><span class="csgt"><b>${esc(T(sh.name, sh.name_en))}</b></span><small>${T(`${bs.length} 冊・${sets} 部`, `${bs.length} ${bs.length === 1 ? 'volume' : 'volumes'} · ${sets} ${sets === 1 ? 'work' : 'works'}`)}</small></button></h2>${open ? `<div class="cj-in">${body()}</div>` : ''}</section>`;
 }
 function libList() {
   const box = app.querySelector('#liblist'); if (!box) return;
-  const words = libNorm(lib.q).split(/\s+/).filter(Boolean);
-  const own = b => words.every(w => bookText[b.id].own.includes(w));
-  const hit = b => words.every(w => bookText[b.id].own.includes(w) || bookText[b.id].top.includes(w));
-  const list = BOOKS.filter(b => (lib.shelf === 'all' || b.shelf === lib.shelf) && (!lib.lv || b.lv === lib.lv) && (!lib.bu || (b.bu || []).includes(lib.bu)) && (!lib.fresh || !isOnBook(b.id)) && hit(b));
-  const group = bs => {
-    const gs = bs.reduce((a, b) => { const g = a.find(x => x.d === b.d); if (g) g.list.push(b); else a.push({ d: b.d, list: [b] }); return a; }, []);
-    return gs.map(g => {
-      if (volsOf(g.d).length === 1 || g.list.length === 1) return g.list.map(b => libRow(b)).join('');
-      const on = g.list.filter(b => isOnBook(b.id)).length, name = deckTitle(g.d), lv = g.list.map(b => b.lv).filter(Boolean);
-      const byName = words.every(w => bookText[g.list[0].id].top.includes(w)); // 搜的是整套的名字就不拆
-      const found = words.length > 0 && !byName && !g.list.every(own) && g.list.some(own); // 只中其中幾冊就直接展開
-      const open = found || libOpen.has(g.d);
-      const rows = found ? g.list.filter(own) : g.list;
-      return `<div class="series${open ? ' open' : ''}"><div class="shead"><button class="sopen" data-sopen="${g.d}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(name)}</b><small>${lv.length ? (Math.min(...lv) === Math.max(...lv) ? diffHtml(lv[0]) : diffRange(lv)) : ''}<span>${T(`${g.list.length} 冊${on ? `・${on} 冊在書櫃` : ''}`, `${g.list.length} volumes${on ? ` · ${on} added` : ''}`)}</span></small></button>
-        <button class="badd${on === g.list.length ? ' on' : ''}" data-addset="${g.list.map(b => b.id).join(',')}" aria-label="${esc(name)}${T('，整套', ', whole set')}">${on === g.list.length ? gl('check') + T(' 整套', ' All') : on ? T('＋ 其餘', '+ Rest') : T('＋ 整套', '+ Set')}</button></div>
-        ${open ? `<div class="slist">${rows.map(b => libRow(b, true, new Set(lv).size > 1)).join('')}</div>` : ''}</div>`;
-    }).join('');
-  };
-  const body = lib.shelf === 'all'
-    ? SHELVES.map(sh => { const bs = list.filter(b => b.shelf === sh.id); return bs.length ? `<h2 class="cath">${esc(T(sh.name, sh.name_en))}<small>${bs.length}</small></h2>${group(bs)}` : ''; }).join('')
-    : lib.shelf === 'sutra' && !lib.bu
-      ? BUS.map(u => { const bs = list.filter(b => (b.bu || [])[0] === u.id); return bs.length ? `<h2 class="cath">${esc(T(u.name, u.name_en))}<small>${bs.length}</small></h2>${group(bs)}` : ''; }).join('')
-      : group(list);
-  const filtered = lib.q.trim() || lib.shelf !== 'all' || lib.lv || lib.fresh || lib.bu;
-  box.innerHTML = `<p class="lbcnt" role="status">${filtered ? T(`找到 ${list.length} 本`, `${list.length} found`) : T(`共 ${list.length} 本`, `${list.length} books`)}${T(`・${S.books.length} 本在書櫃`, ` · ${S.books.length} in your bookcase`)}${filtered ? `<button id="libclr">${T('清除條件', 'Clear')}</button>` : ''}</p>${body || `<p class="lbno">${T('沒有符合的書。換個字，或清除條件看看。', 'No books match. Try another word or clear the filters.')}</p>`}`;
-  box.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => bookSheet(b.dataset.sheet));
-  box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { toggleBook(b.dataset.add); app.querySelector(`[data-add="${b.dataset.add}"]`)?.focus({ preventScroll: true }); });
-  box.querySelectorAll('[data-addset]').forEach(b => b.onclick = () => { const ids = b.dataset.addset.split(','); ids.every(isOnBook) ? removeBooks(ids) : addBooks(ids); });
-  box.querySelectorAll('[data-sopen]').forEach(b => b.onclick = () => { const d = b.dataset.sopen; libOpen.has(d) ? libOpen.delete(d) : libOpen.add(d); libList(); app.querySelector(`[data-sopen="${d}"]`)?.focus({ preventScroll: true }); });
-  if (box.querySelector('#libclr')) box.querySelector('#libclr').onclick = () => { Object.assign(lib, { q: '', shelf: 'all', lv: 0, fresh: false, bu: '' }); library(); };
+  const list = libFind(lib), home = libHome(), filtered = libFiltered(), dirty = filtered || lib.sort !== 'std';
+  const secs = SHELVES.map(sh => ({ sh, bs: list.filter(b => b.shelf === sh.id) })).filter(x => x.bs.length);
+  const order = lib.sort === 'recent' ? secs.map(x => ({ x, t: lastSeen(x.bs.map(b => b.id)) })).sort((a, b) => b.t - a.t).map(o => o.x) : secs;
+  box.innerHTML = `<p class="lbcnt"><span role="status">${filtered ? T(`找到 ${list.length} 冊`, `${list.length} found`) : T(`共 ${list.length} 冊`, `${list.length} volumes`)}${T(`・${S.books.length} 冊在書櫃`, ` · ${S.books.length} in your bookcase`)}</span>${dirty ? `<button id="libclr">${T('清除條件', 'Clear all')}</button>` : ''}</p>${order.map(x => libSection(x, home)).join('') || `<p class="lbno">${T('沒有符合的書。換個字，或清除條件看看。', 'No books match. Try another word or clear the filters.')}</p>`}`;
+  const on = (attr, fn) => box.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => fn(b.dataset[attr]); });
+  const back = (attr, v) => box.querySelector(`[data-${attr}="${v}"]`)?.focus({ preventScroll: true });
+  on('sheet', bookSheet); on('lset', seriesSheet);
+  on('add', id => { toggleBook(id); if (!document.querySelector('.hhint')) back('add', id); });
+  on('lsec', id => { libToggle(id); libList(); back('lsec', id); });
+  on('lmore', d => { libMore = new Set(libMore.has(d) ? [...libMore].filter(x => x !== d) : [...libMore, d]); libList(); back('lmore', d); });
+  const clr = box.querySelector('#libclr');
+  if (clr) clr.onclick = () => { libApply({ ...LIB_NONE }); app.querySelector('#libq').value = ''; app.querySelector('[data-lpick]').focus({ preventScroll: true }); };
+}
+// 改條件：重畫按鈕和清單；已經往下捲的話，回到清單開頭
+function libApply(patch) {
+  lib = { ...lib, ...patch }; libShut = new Set(); libMore = new Set(); libJump = null;
+  libBar(); libList();
+  const y = app.querySelector('#liblist').getBoundingClientRect().top + scrollY - app.querySelector('.libtop').offsetHeight;
+  if (scrollY > y) scrollTo(0, y);
+}
+/* 四顆篩選鈕：沒選時寫類別名，選了就寫選到的值 */
+const libPicks = () => ({
+  shelf: { n: T('書架', 'Shelf'), on: lib.shelf !== 'all', v: lib.bu ? T(buName(lib.bu).name, buName(lib.bu).name_en) : T(shelfName(lib.shelf).name, shelfName(lib.shelf).name_en) },
+  state: { n: T('狀態', 'Status'), on: lib.state !== 'all', v: T(...LIB_STATE[lib.state].n) },
+  lv: { n: T('難度', 'Level'), on: lib.lv > 0, v: lib.lv ? T(...DIFF[lib.lv]) : '' },
+  sort: { n: T('排序', 'Sort'), on: lib.sort !== 'std', v: T(...LIB_SORT[lib.sort]) },
+});
+function libBar() {
+  const box = app.querySelector('#libbar'); if (!box) return;
+  box.innerHTML = Object.entries(libPicks()).map(([k, p]) => `<button class="cj-f${p.on ? ' on' : ''}" data-lpick="${k}" aria-haspopup="dialog" aria-label="${esc(p.on ? T(`${p.n}：${p.v}`, `${p.n}: ${p.v}`) : p.n)}"><span>${esc(p.on ? p.v : p.n)}</span><i aria-hidden="true"></i></button>`).join('');
+  box.querySelectorAll('[data-lpick]').forEach(b => { b.onclick = () => libPick(b.dataset.lpick); });
+}
+function libPick(kind) {
+  const count = patch => libFind({ ...lib, ...patch }).length;
+  const opt = (patch, html, on, n) => `<button class="cj-o${on ? ' on' : ''}" data-o="${esc(JSON.stringify(patch))}" aria-pressed="${on}"><span>${html}</span>${n === undefined ? '' : `<small>${n}</small>`}</button>`;
+  const pick = (patch, name, on) => opt(patch, name, on, count(patch));
+  const grid = (label, html, two) => `<div class="cj-os${two ? ' two' : ''}" role="group" aria-label="${esc(label)}">${html}</div>`;
+  const title = libPicks()[kind].n;
+  const body = {
+    shelf: () => {
+      const shs = SHELVES.filter(sh => BOOKS.some(b => b.shelf === sh.id)), bus = BUS.filter(u => BOOKS.some(b => (b.bu || []).includes(u.id))), bl = T('大乘經典的部（依 CBETA 大正藏）', 'Mahāyāna sūtras by division (Taishō, as in CBETA)');
+      return grid(title, pick({ shelf: 'all', bu: '' }, T('全部', 'All'), lib.shelf === 'all') + shs.map(sh => pick({ shelf: sh.id, bu: '' }, esc(T(sh.name, sh.name_en)), lib.shelf === sh.id && !lib.bu)).join(''), true)
+        + (bus.length ? `<p class="h2">${bl}</p>${grid(bl, bus.map(u => pick({ shelf: 'sutra', bu: u.id }, esc(T(u.name, u.name_en)), lib.bu === u.id)).join(''), true)}` : '');
+    },
+    state: () => grid(title, Object.entries(LIB_STATE).map(([k, x]) => pick({ state: k }, T(...x.n), lib.state === k)).join('')) + `<p class="bsnote">${T('已熟：這一冊的每一題都熟了。其他的都算未熟。', 'Mastered: every card in the volume is mastered. Everything else counts as not mastered.')}</p>`,
+    lv: () => grid(title, pick({ lv: 0 }, T('全部', 'All'), !lib.lv) + [1, 2, 3, 4].map(l => pick({ lv: l }, diffHtml(l), lib.lv === l)).join('')),
+    sort: () => grid(title, Object.entries(LIB_SORT).map(([k, n]) => opt({ sort: k }, T(...n), lib.sort === k)).join('')),
+  }[kind]();
+  const { d, close } = shelfDialog(`<div class="bshd"><h2>${title}</h2></div>${body}`, title);
+  d.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { close(); libApply(JSON.parse(b.dataset.o)); app.querySelector(`[data-lpick="${kind}"]`)?.focus({ preventScroll: true }); }; });
+  d.querySelector('.cj-o.on')?.focus();
 }
 function library() {
-  const chip = (k, v, n) => `<button data-${k}="${v}" aria-pressed="${String(lib[k]) === String(v)}" class="${String(lib[k]) === String(v) ? 'on' : ''}">${esc(n)}</button>`;
-  const shs = SHELVES.filter(sh => BOOKS.some(b => b.shelf === sh.id));
   app.innerHTML = `<button class="lbback" id="libback">‹ ${T('我的書櫃', 'My bookcase')}</button><h1>${T('藏經閣', 'Library')}</h1>
   <p class="lead">${T('全部的書都在這裡，想學哪本就加入書櫃。', 'Every book is here. Add the ones you want to study.')}</p>
   <div class="libtop"><input type="search" id="libq" class="libq" value="${esc(lib.q)}" placeholder="${T('搜尋書名或主題，例如：楞嚴、四聖諦', 'Search titles or topics')}" aria-label="${T('搜尋書', 'Search books')}" autocomplete="off" enterkeyhint="search">
-  <div class="filters" id="libsh" role="group" aria-label="${T('書架', 'Shelves')}">${chip('shelf', 'all', T('全部', 'All'))}${shs.map(sh => chip('shelf', sh.id, T(sh.name, sh.name_en))).join('')}</div>${lib.shelf === 'sutra' && BUS.length ? `<div class="filters sub" id="libbu" role="group" aria-label="${T('部（依 CBETA 大正藏）', 'Division (Taishō, as in CBETA)')}">${chip('bu', '', T('全部經典', 'All sūtras'))}${BUS.map(u => chip('bu', u.id, T(u.name, u.name_en))).join('')}</div>` : ''}</div>
-  <div class="filters" id="libmore" role="group" aria-label="${T('其他條件', 'More filters')}"><button id="libfresh" aria-pressed="${lib.fresh}" class="${lib.fresh ? 'on' : ''}">${T('還沒加入的', 'Not added yet')}</button><span class="flab">${T('難度', 'Level')}</span>${[1, 2, 3, 4].map(l => `<button class="lvf${lib.lv === l ? ' on' : ''}" data-lv="${l}" aria-pressed="${lib.lv === l}" aria-label="${T('難度：', 'Level: ') + T(DIFF[l][0], DIFF[l][1])}">${diffHtml(l)}</button>`).join('')}</div>
+  <div class="cj-bar" id="libbar" role="group" aria-label="${T('篩選和排序', 'Filter and sort')}"></div></div>
   <div id="liblist"></div>
   <details class="note diffnote"><summary>${T('難度怎麼分？', 'What do the difficulty levels mean?')} ${[1, 2, 3, 4].map(diffHtml).join(' ')}</summary>${T('入門不需要先備知識；初階要先懂基本名相；中階是經論原文或一宗的體系；進階是論典的細部論證。', 'Beginner needs no background; Elementary assumes the basic terms; Intermediate is sūtra or treatise text, or a school’s system; Advanced is detailed argument in the treatises.')}</details>`;
-  libList();
-  const keep = fn => { const x = app.querySelector('#libsh').scrollLeft; fn(); library(); app.querySelector('#libsh').scrollLeft = x; };
+  libBar(); libList();
   app.querySelector('#libback').onclick = () => go('books');
-  app.querySelector('#libq').oninput = e => { lib.q = e.target.value; libList(); };
-  app.querySelectorAll('[data-shelf]').forEach(b => b.onclick = () => keep(() => { lib.shelf = b.dataset.shelf; lib.bu = ''; }));
-  app.querySelectorAll('[data-bu]').forEach(b => b.onclick = () => keep(() => { lib.bu = b.dataset.bu; }));
-  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => keep(() => { lib.lv = lib.lv === +b.dataset.lv ? 0 : +b.dataset.lv; }));
-  app.querySelector('#libfresh').onclick = () => keep(() => { lib.fresh = !lib.fresh; });
+  app.querySelector('#libq').oninput = e => libApply({ q: e.target.value });
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
 .cshd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.csed{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px}.csed[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -1011,10 +1130,22 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .badd{flex:none;min-height:40px;min-width:76px;padding:0 12px;border-radius:99px;border:1px solid var(--accent);background:none;color:var(--accent);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s}.badd:hover{background:var(--accent-soft)}.badd.on{border-color:transparent;background:var(--ok-soft);color:var(--ok)}.badd:active{transform:scale(.97)}
 .shead .badd{margin-right:-4px}
 .lbback{border:0;background:none;padding:0;margin-top:14px;min-height:44px;color:var(--accent);font-size:14px;font-weight:600}
-.libtop{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0 2px;margin-bottom:2px}
-.libq{width:100%;min-height:46px;margin:0 0 10px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:16px/1.4 var(--sans)}
-.lbcnt{display:flex;align-items:center;flex-wrap:wrap;min-height:36px;margin:4px 0 0;font-size:13px;color:var(--muted)}.lbcnt button{margin-left:auto;border:0;background:none;min-height:36px;color:var(--accent);font-size:13px;font-weight:600}
-.lbno{padding:26px 0;text-align:center;color:var(--muted)}#liblist .cath small{margin-left:8px;font:500 13px/1 var(--sans);color:var(--muted)}#liblist .series{margin:10px 0}
+.libtop{position:sticky;top:0;z-index:4;background:var(--bg);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.libq{width:100%;min-height:46px;margin:0 0 6px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:16px/1.4 var(--sans)}
+.lbcnt{display:flex;align-items:center;flex-wrap:wrap;min-height:44px;margin:0;font-size:13px;color:var(--muted)}.lbcnt button{margin-left:auto;border:0;background:none;min-height:44px;padding:0 0 0 12px;color:var(--accent);font-size:13px;font-weight:600}
+.lbno{padding:26px 0;text-align:center;color:var(--muted)}
+.cj-bar{display:flex;gap:6px}.cj-f{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink-2);font-size:14px;font-weight:600}
+.cj-f[data-lpick=shelf]{flex-shrink:1;min-width:0}.cj-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cj-f i{flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);opacity:.6}.cj-f:hover{border-color:var(--accent)}@media(max-width:400px){.cj-bar{gap:5px}.cj-f.on{padding:0 5px;font-size:12px;letter-spacing:0}.cj-f.on i{display:none}}.cj-f.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cj-h{margin:0;font:inherit}.cj-h .csgo>small{flex:none;font:500 13px/1.4 var(--sans);color:var(--muted)}.cj-h .csgt{flex:1}.cj-spine{flex:none;width:7px;height:32px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.25),transparent 50%),var(--c)}
+.cj-in{padding:4px 0 26px}.cj-in>.lrow{padding:14px 0}.cj-bu{margin:20px 0 2px;font:700 13px/1.4 var(--sans);letter-spacing:.06em;color:var(--ink-2)}.cj-bu small{margin-left:8px;font-weight:500;color:var(--muted)}
+.cj-set{border-bottom:1px solid var(--line)}.cj-go{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:14px 0;border:0;background:none;text-align:start}.cj-go>i{flex:none;padding:0 6px;font:600 20px/1 var(--sans);color:var(--muted)}.cj-go:hover b{color:var(--accent)}
+.cj-tx{flex:1;display:block}.cj-tx b{font-size:16px;line-height:1.4}.cj-tx small{display:block;font-size:13px;line-height:1.55;color:var(--muted)}.cj-tx .bar{margin-top:6px}
+.cj-pile{position:relative;flex:none;display:block}.cj-pile::before,.cj-pile::after{content:'';position:absolute;inset:0;border-radius:2px 4px 4px 2px;border:1px solid var(--line);background:var(--surface-2)}.cj-pile::before{transform:translate(5px,-5px)}.cj-pile::after{transform:translate(2.5px,-2.5px)}.cj-pile .mini{position:relative;z-index:1;display:block}
+.cj-hits{margin:0 0 14px 16px;padding-left:12px;border-left:2px solid var(--accent-soft)}.cj-hits>p{margin:0;font-size:12.5px;color:var(--muted)}.cj-hits .lrow:last-child{border-bottom:0}#liblist .badd,.bsheet .badd{min-height:44px}
+.cj-os{display:grid;gap:6px;margin-top:14px}.cj-os.two{grid-template-columns:1fr 1fr}.cj-o{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:start;font-size:15px;line-height:1.35}.cj-o small{flex:none;font-size:12.5px;color:var(--muted)}.cj-o .diff{margin:0}.cj-o:hover{border-color:var(--accent)}.cj-o.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.cj-next{flex-direction:column;gap:0;padding:8px 14px;margin:14px 0 0;line-height:1.4}.cj-next small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500}.cj-body .bar{margin-top:10px}
+.cj-sego{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:0 2px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start}.cj-sego i{font:600 18px/1 var(--sans);color:var(--muted);transition:transform .2s}.cj-sego b{flex:1;font-size:15px}.cj-sego small{font-size:12.5px;color:var(--muted)}.cj-seg.open .cj-sego i{transform:rotate(90deg)}.cj-vols{list-style:none;margin:0;padding:0 0 0 14px}
+@media(prefers-reduced-motion:reduce){.cj-sego i{transition:none}}
 .bsheet{border:0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));width:min(100vw,460px);max-width:100vw;max-height:86vh;max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
 .bsheet::backdrop{background:rgba(8,6,4,.5)}
 @media(max-width:519px){.bsheet{margin:auto auto 0;border-radius:22px 22px 0 0}}
@@ -1024,8 +1155,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .bsbt{display:grid;gap:8px;margin-top:16px}.bsbt .big{margin:0}.bsb{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:15px}.bsb.out{color:var(--bad)}.bsb:hover{border-color:currentColor}
 .bslink{display:block;width:100%;min-height:44px;margin-top:6px;border:0;background:none;color:var(--accent);font-size:14px;font-weight:600}.bsnote{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:var(--muted)}
 .bsvol{list-style:none;margin:12px 0 0;padding:0;max-height:44vh;overflow:auto;border-top:1px solid var(--line)}.bsvol li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:4px 2px}.bsv{flex:1;border:0;background:none;text-align:start;min-height:48px;padding:4px 0}.bsv b{display:block;font-size:15px;line-height:1.4}.bsv small{font-size:12px;color:var(--muted)}
-.utoast{position:fixed;z-index:60;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;max-width:min(92vw,460px);padding:6px 8px 6px 18px;min-height:48px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.3)}body:has(.csbar) .utoast{bottom:calc(env(safe-area-inset-bottom) + 146px)}#libsh,#libmore,#libbu{flex-wrap:wrap;overflow-x:visible;row-gap:6px}
-.filters .flab{flex:none;align-self:center;padding:0 2px 0 8px;font-size:12.5px;color:var(--muted)}.filters .lvf{display:inline-flex;align-items:center;padding:0 5px}.lvf .diff{margin:0;vertical-align:0}.filters .lvf.on{background:var(--surface);border:2px solid var(--ink)}.utoast span{padding:4px 8px 4px 0}.utoast button{flex:none;min-height:40px;padding:0 12px;border:0;background:none;color:light-dark(#ffc9a8,#8c2f1f);font-weight:700}
+.utoast{position:fixed;z-index:60;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;max-width:min(92vw,460px);padding:6px 8px 6px 18px;min-height:48px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.3)}body:has(.csbar) .utoast{bottom:calc(env(safe-area-inset-bottom) + 146px)}
+.filters .flab{flex:none;align-self:center;padding:0 2px 0 8px;font-size:12.5px;color:var(--muted)}.utoast span{padding:4px 8px 4px 0}.utoast button{flex:none;min-height:44px;padding:0 12px;border:0;background:none;color:light-dark(#ffc9a8,#8c2f1f);font-weight:700}
 @media (min-width:700px){.csbar{bottom:84px;border:1px solid var(--line);border-radius:16px}}</style>`);
 
 /* ---------- 徽章：每本書一枚圓形獎章；盾牌只給「由幾枚獎章組成的一套」（多冊的經、整個書架）；銅＝每張答對過、銀＝每張熟悉、金＝每張已熟 ---------- */
@@ -4966,7 +5097,7 @@ function ysArt(id) {
    A3 是 build 填入的 {圖名: 網址}；沒有圖檔的版本（單檔版）A3 是 null，照舊畫手繪 SVG。
    位置一律用「圖的百分比」[x, y, w, h]。互動、字幕、泡泡、領法寶都沿用 scenes.js／rite.js，
    這裡只提供它們要找的記號：.fig 主體範圍、.dzb 點擊範圍、.sga 法寶飛出點、.tfig 說話的人。 */
-const A3 = {"buddhas/guanyin_thousand": "art/67ce7554c7.webp", "chars/animal_realm_deer": "art/14cd59d24a.webp", "chars/asura": "art/8cc080ebfd.webp", "chars/asura_balin": "art/c7b703419c.webp", "chars/bandit": "art/c4b1320d34.webp", "chars/bandit_kneel": "art/526bfc3b3a.webp", "chars/bandit_raise": "art/2fa750f772.webp", "chars/bandit_unarmed": "art/f2d53eeabc.webp", "chars/bhikkhu": "art/adea4f2eed.webp", "chars/brahmin_daughter": "art/9035e68a82.webp", "chars/debater_ascetic": "art/04442bce1e.webp", "chars/debater_ascetic_yield": "art/3fc4e9c3ae.webp", "chars/debater_brahmin": "art/d76f347b5e.webp", "chars/debater_brahmin_yield": "art/f839f7f6f9.webp", "chars/debater_scholar": "art/46c470bd4b.webp", "chars/debater_scholar_yield": "art/8f5b4b58cf.webp", "chars/deva_celestial": "art/4a8b53b1dc.webp", "chars/ghost_king_wudu": "art/fd091d00b4.webp", "chars/hell_being": "art/8edeed549d.webp", "chars/hell_warden": "art/68f22a7937.webp", "chars/human_traveler": "art/2caf1aa2bd.webp", "chars/human_traveler_kneel": "art/fcb30d07d6.webp", "chars/king_harsha": "art/fce6773033.webp", "chars/king_harsha_bow": "art/193e33fcb6.webp", "chars/preta": "art/0a03646097.webp", "chars/preta_drink": "art/2594b82c20.webp", "chars/queen_vaidehi": "art/5c98fa5bd9.webp", "chars/tusita_god": "art/98de5b0b36.webp", "chars/tusita_god_kneel": "art/760135ef13.webp", "chars/yaksha_andira": "art/f9c8496bc6.webp", "chars/yaksha_anila": "art/dc25699308.webp", "chars/yaksha_caundhula": "art/3e49244e67.webp", "chars/yaksha_cidala": "art/9ea304062b.webp", "chars/yaksha_general": "art/557078f254.webp", "chars/yaksha_indra": "art/690cd0e52e.webp", "chars/yaksha_kumbhira": "art/ce177ee70f.webp", "chars/yaksha_mahala": "art/e7d0a8f858.webp", "chars/yaksha_mihira": "art/7c8af8d0f3.webp", "chars/yaksha_payila": "art/303d875cdd.webp", "chars/yaksha_shandila": "art/3b2f1ac2ea.webp", "chars/yaksha_vajra": "art/bdeadca1af.webp", "chars/yaksha_vikala": "art/f2da7f7490.webp", "chars/yama_messenger": "art/a07a3bf0d5.webp", "layers/bodhi_bg": "art/d9193483a9.webp", "layers/bodhi_fg": "art/d48c22be90.webp", "layers/cave_bg": "art/02c2521512.webp", "layers/cave_fg": "art/040c26d808.webp", "layers/desert_bg": "art/34a08cc072.webp", "layers/desert_fg": "art/5810831ca7.webp", "layers/dizang_bg": "art/b6a66467c9.webp", "layers/dizang_fg": "art/9a80555d31.webp", "layers/ganges_bg": "art/2d7c957c41.webp", "layers/ganges_fg": "art/72254167a0.webp", "layers/guanyin_bg": "art/495e35db30.webp", "layers/guanyin_fg": "art/8e5dd77ab3.webp", "offerings/flower_open": "art/e4ae6df3e1.webp", "offerings/flower_vase": "art/00faffc43a.webp", "offerings/fruit_peach": "art/e3c35bff00.webp", "offerings/fruit_plate": "art/e3e7bc5c1d.webp", "offerings/incense_burner": "art/7879cd6867.webp", "props/celestial_ribbon": "art/d1280a2d57.webp", "props/cintamani_jewel": "art/004993101d.webp", "props/dharma_wheel": "art/dc4f06135d.webp", "props/khakkhara": "art/dccd9254e6.webp", "props/lotus": "art/793f24fe45.webp", "props/lotus_lamp": "art/889c350b09.webp", "props/medicine_bowl": "art/db5b717c88.webp", "props/sutra_scroll": "art/f7c9753da1.webp", "props/vajra_bell": "art/cca8bf4f10.webp", "props/willow_vase": "art/5017573483.webp", "rooms/hall": "art/a3db3a2b30.webp", "rooms/hall_wide": "art/f68ed71f75.webp", "scenes/bodhi": "art/0b90065f9b.webp", "scenes/cave": "art/b3d95e11ea.webp", "scenes/dana": "art/bf8c509438.webp", "scenes/debate": "art/508604e330.webp", "scenes/desert": "art/902074ebf2.webp", "scenes/dizang": "art/7204d1607d.webp", "scenes/dizang_sea": "art/a0490bd43a.webp", "scenes/dizang_step2": "art/56a084ad82.webp", "scenes/dizang_step3": "art/c533b5b8e6.webp", "scenes/ganges": "art/1d1ea12217.webp", "scenes/guanyin": "art/9bebb131d8.webp", "scenes/guanyin_step2": "art/737372145f.webp", "scenes/guanyin_step3": "art/93dc6ed236.webp", "scenes/lotus": "art/900bf0cd0a.webp", "scenes/nalanda": "art/54fd1b6266.webp", "scenes/sixpaths": "art/a9632a9399.webp", "scenes/sixpaths_bee": "art/684923f31d.webp", "scenes/sixpaths_step2": "art/ce55988c4a.webp", "scenes/sixpaths_step3": "art/9443726383.webp", "scenes/sukhavati": "art/2e46479607.webp", "scenes/sukhavati_shakya": "art/820786199f.webp", "scenes/sukhavati_step1": "art/8dfb15a6d7.webp", "scenes/sukhavati_step2": "art/982bd8a619.webp", "scenes/tusita": "art/d7192d66af.webp", "scenes/tusita_palace": "art/86ece29165.webp", "scenes/vulture": "art/8a136fb3d5.webp", "scenes/yaoshi": "art/304ecc9c6b.webp", "scenes/yaoshi_sick": "art/90a069799a.webp", "scenes/yaoshi_step2": "art/caa4a71b7f.webp", "scenes/yaoshi_step3": "art/ce0aef59a7.webp", "scenes/yaoshi_step4": "art/0b27390a6e.webp", "scenes/yuhua": "art/8a475032ef.webp", "spin/cintamani_jewel": "art/0a20c2b046.webp", "spin/dharma_wheel": "art/f1cdee2038.webp", "spin/lotus": "art/2938e8f461.webp", "walk/laywoman_bow_back": "art/51a4e367fd.webp", "walk/laywoman_walk_back": "art/e97177db27.webp", "walk/laywoman_walk_front": "art/9500cca60d.webp", "walk/laywoman_walk_side": "art/f6158e1da9.webp", "wide/bodhi": "art/3e2e0f7b35.webp", "wide/cave": "art/db57ed30cd.webp", "wide/dana": "art/388774382b.webp", "wide/debate": "art/3b857f33a1.webp", "wide/desert": "art/492293976c.webp", "wide/dizang": "art/0ecbb76414.webp", "wide/dizang_sea": "art/b30faf113f.webp", "wide/dizang_step2": "art/7cc3fc5a51.webp", "wide/dizang_step3": "art/e4805a1629.webp", "wide/ganges": "art/5863f9bb14.webp", "wide/guanyin": "art/d7eb481b30.webp", "wide/guanyin_step2": "art/7052292610.webp", "wide/guanyin_step3": "art/88a71ea3f8.webp", "wide/lotus": "art/55e1c43a8d.webp", "wide/nalanda": "art/8b87b71ee8.webp", "wide/sixpaths": "art/1f43022afd.webp", "wide/sixpaths_bee": "art/afed8d20ca.webp", "wide/sixpaths_step2": "art/95f5a1d23f.webp", "wide/sixpaths_step3": "art/e50860b742.webp", "wide/sukhavati": "art/a219b894e3.webp", "wide/sukhavati_shakya": "art/6855fa7ae8.webp", "wide/sukhavati_step1": "art/6176247a2f.webp", "wide/sukhavati_step2": "art/79262ab1be.webp", "wide/tusita": "art/cfb2d88a3b.webp", "wide/tusita_palace": "art/d1539cad00.webp", "wide/vulture": "art/ef10641ba3.webp", "wide/yaoshi": "art/67e06e11aa.webp", "wide/yaoshi_sick": "art/58630b4dcf.webp", "wide/yaoshi_step2": "art/0b09116b04.webp", "wide/yaoshi_step3": "art/af485c35e3.webp", "wide/yaoshi_step4": "art/dc194367a4.webp", "wide/yuhua": "art/6865c3268a.webp"};
+const A3 = {"buddhas/amitabha": "art/af0c4b1d4b.webp", "buddhas/dizang": "art/7370b1d1a0.webp", "buddhas/guanyin_thousand": "art/67ce7554c7.webp", "buddhas/yaoshi": "art/3b77165e39.webp", "chars/animal_realm_deer": "art/14cd59d24a.webp", "chars/asura": "art/8cc080ebfd.webp", "chars/asura_balin": "art/c7b703419c.webp", "chars/bandit": "art/c4b1320d34.webp", "chars/bandit_kneel": "art/526bfc3b3a.webp", "chars/bandit_raise": "art/2fa750f772.webp", "chars/bandit_unarmed": "art/f2d53eeabc.webp", "chars/bhikkhu": "art/adea4f2eed.webp", "chars/brahmin_daughter": "art/9035e68a82.webp", "chars/debater_ascetic": "art/04442bce1e.webp", "chars/debater_ascetic_yield": "art/3fc4e9c3ae.webp", "chars/debater_brahmin": "art/d76f347b5e.webp", "chars/debater_brahmin_yield": "art/f839f7f6f9.webp", "chars/debater_scholar": "art/46c470bd4b.webp", "chars/debater_scholar_yield": "art/8f5b4b58cf.webp", "chars/deva_celestial": "art/4a8b53b1dc.webp", "chars/ghost_king_wudu": "art/fd091d00b4.webp", "chars/hell_being": "art/8edeed549d.webp", "chars/hell_warden": "art/68f22a7937.webp", "chars/human_traveler": "art/2caf1aa2bd.webp", "chars/human_traveler_kneel": "art/fcb30d07d6.webp", "chars/king_harsha": "art/fce6773033.webp", "chars/king_harsha_bow": "art/193e33fcb6.webp", "chars/preta": "art/0a03646097.webp", "chars/preta_drink": "art/2594b82c20.webp", "chars/queen_vaidehi": "art/5c98fa5bd9.webp", "chars/tusita_god": "art/98de5b0b36.webp", "chars/tusita_god_kneel": "art/760135ef13.webp", "chars/yaksha_andira": "art/f9c8496bc6.webp", "chars/yaksha_anila": "art/dc25699308.webp", "chars/yaksha_caundhula": "art/3e49244e67.webp", "chars/yaksha_cidala": "art/9ea304062b.webp", "chars/yaksha_general": "art/557078f254.webp", "chars/yaksha_indra": "art/690cd0e52e.webp", "chars/yaksha_kumbhira": "art/ce177ee70f.webp", "chars/yaksha_mahala": "art/e7d0a8f858.webp", "chars/yaksha_mihira": "art/7c8af8d0f3.webp", "chars/yaksha_payila": "art/303d875cdd.webp", "chars/yaksha_shandila": "art/3b2f1ac2ea.webp", "chars/yaksha_vajra": "art/bdeadca1af.webp", "chars/yaksha_vikala": "art/f2da7f7490.webp", "chars/yama_messenger": "art/a07a3bf0d5.webp", "debate/busts": "art/af7883f59e.webp", "debate/foe_ascetic": "art/3cbae88021.webp", "debate/foe_ascetic_yield": "art/4f3f703ef1.webp", "debate/foe_bhikkhu": "art/8414c90956.webp", "debate/foe_brahmin": "art/0a2e859c4f.webp", "debate/foe_brahmin_yield": "art/b13ec71b42.webp", "debate/foe_chan": "art/c593dae0a6.webp", "debate/foe_chan_yield": "art/ce4271c7ee.webp", "debate/foe_merchant": "art/2234d6eee6.webp", "debate/foe_merchant_yield": "art/693733629a.webp", "debate/foe_novice": "art/a45e52bda0.webp", "debate/foe_novice_yield": "art/75290904f3.webp", "debate/foe_scholar": "art/7197b827d5.webp", "debate/foe_scholar_yield": "art/d8d615199e.webp", "debate/foe_walker": "art/5fdef02a63.webp", "debate/foe_walker_yield": "art/bd1dd31875.webp", "debate/foe_youth": "art/6cd04e4568.webp", "debate/foe_youth_yield": "art/024150e5b1.webp", "debate/hero_claim": "art/80666e9582.webp", "debate/hero_joy": "art/5173813961.webp", "debate/hero_miss": "art/7cb221fcfa.webp", "debate/hero_refute": "art/defcaee80e.webp", "debate/hero_speak": "art/8c6bc6181d.webp", "debate/hero_stand": "art/8e65843bbf.webp", "debate/hero_think": "art/9434b78c59.webp", "debate/look_child": "art/564f9e085c.webp", "debate/look_elder_man": "art/bea59f3d5c.webp", "debate/look_elder_woman": "art/059897b217.webp", "debate/look_laywoman": "art/d0258b2b62.webp", "debate/look_youth": "art/7d3ec4f352.webp", "layers/bodhi_bg": "art/d9193483a9.webp", "layers/bodhi_fg": "art/d48c22be90.webp", "layers/cave_bg": "art/02c2521512.webp", "layers/cave_fg": "art/040c26d808.webp", "layers/desert_bg": "art/34a08cc072.webp", "layers/desert_fg": "art/5810831ca7.webp", "layers/dizang_bg": "art/b6a66467c9.webp", "layers/dizang_fg": "art/9a80555d31.webp", "layers/ganges_bg": "art/2d7c957c41.webp", "layers/ganges_fg": "art/72254167a0.webp", "layers/guanyin_bg": "art/495e35db30.webp", "layers/guanyin_fg": "art/8e5dd77ab3.webp", "offerings/banner_body": "art/70d0419d37.webp", "offerings/banner_head": "art/8f174f3345.webp", "offerings/banner_tail": "art/bc789605d9.webp", "offerings/canopy_tier": "art/b2aceb878d.webp", "offerings/canopy_top": "art/0a075db349.webp", "offerings/cushion": "art/66aa114cd6.webp", "offerings/flower_bud": "art/d506da01ed.webp", "offerings/flower_half": "art/459c167709.webp", "offerings/flower_open": "art/e4ae6df3e1.webp", "offerings/flower_vase": "art/00faffc43a.webp", "offerings/flower_vase2": "art/6f763057df.webp", "offerings/fruit_apple": "art/dcfd658b44.webp", "offerings/fruit_grape": "art/6a80f563ed.webp", "offerings/fruit_orange": "art/274f17dbc0.webp", "offerings/fruit_peach": "art/e3c35bff00.webp", "offerings/fruit_plate": "art/e3e7bc5c1d.webp", "offerings/incense_burner": "art/7879cd6867.webp", "offerings/oil_lamp": "art/a3753b30c5.webp", "offerings/rb_flower_vase": "art/8e7335ed40.webp", "offerings/rb_fruit_plate": "art/86e4381968.webp", "offerings/rb_incense_burner": "art/7ebcbad2fd.webp", "offerings/rb_oil_lamp": "art/0b762b8151.webp", "offerings/tablet_red": "art/e95e601dc4.webp", "offerings/tablet_yellow": "art/acbc988fa0.webp", "props/celestial_ribbon": "art/d1280a2d57.webp", "props/cintamani_jewel": "art/004993101d.webp", "props/dharma_wheel": "art/dc4f06135d.webp", "props/khakkhara": "art/dccd9254e6.webp", "props/lotus": "art/793f24fe45.webp", "props/lotus_lamp": "art/889c350b09.webp", "props/medicine_bowl": "art/db5b717c88.webp", "props/sutra_scroll": "art/f7c9753da1.webp", "props/vajra_bell": "art/cca8bf4f10.webp", "props/willow_vase": "art/5017573483.webp", "rooms/garden_dawn": "art/d6d5e19f8e.webp", "rooms/garden_dawn_wide": "art/1d918c81dc.webp", "rooms/garden_dusk": "art/1b737bb2e3.webp", "rooms/garden_dusk_wide": "art/8d4b5c8208.webp", "rooms/garden_night": "art/dd2101a2ac.webp", "rooms/garden_night_wide": "art/f15451d454.webp", "rooms/hall": "art/a3db3a2b30.webp", "rooms/hall_wide": "art/f68ed71f75.webp", "rooms/rebirth": "art/67c9c223fa.webp", "rooms/rebirth_wide": "art/209296712e.webp", "scenes/bodhi": "art/0b90065f9b.webp", "scenes/cave": "art/b3d95e11ea.webp", "scenes/dana": "art/bf8c509438.webp", "scenes/debate": "art/508604e330.webp", "scenes/desert": "art/902074ebf2.webp", "scenes/dizang": "art/7204d1607d.webp", "scenes/dizang_sea": "art/a0490bd43a.webp", "scenes/dizang_step2": "art/56a084ad82.webp", "scenes/dizang_step3": "art/c533b5b8e6.webp", "scenes/ganges": "art/1d1ea12217.webp", "scenes/guanyin": "art/9bebb131d8.webp", "scenes/guanyin_step2": "art/737372145f.webp", "scenes/guanyin_step3": "art/93dc6ed236.webp", "scenes/lotus": "art/900bf0cd0a.webp", "scenes/nalanda": "art/54fd1b6266.webp", "scenes/sixpaths": "art/a9632a9399.webp", "scenes/sixpaths_bee": "art/684923f31d.webp", "scenes/sixpaths_step2": "art/ce55988c4a.webp", "scenes/sixpaths_step3": "art/9443726383.webp", "scenes/sukhavati": "art/2e46479607.webp", "scenes/sukhavati_shakya": "art/820786199f.webp", "scenes/sukhavati_step1": "art/8dfb15a6d7.webp", "scenes/sukhavati_step2": "art/982bd8a619.webp", "scenes/tusita": "art/d7192d66af.webp", "scenes/tusita_palace": "art/86ece29165.webp", "scenes/vulture": "art/8a136fb3d5.webp", "scenes/yaoshi": "art/304ecc9c6b.webp", "scenes/yaoshi_sick": "art/90a069799a.webp", "scenes/yaoshi_step2": "art/caa4a71b7f.webp", "scenes/yaoshi_step3": "art/ce0aef59a7.webp", "scenes/yaoshi_step4": "art/0b27390a6e.webp", "scenes/yuhua": "art/8a475032ef.webp", "spin/cintamani_jewel": "art/0a20c2b046.webp", "spin/dharma_wheel": "art/f1cdee2038.webp", "spin/lotus": "art/2938e8f461.webp", "walk/child_bow_back": "art/0df8f585c9.webp", "walk/child_sit": "art/7021c72811.webp", "walk/child_walk_back": "art/bc784339df.webp", "walk/child_walk_front": "art/f065d3f60a.webp", "walk/child_walk_side": "art/9fe91acd57.webp", "walk/elder_man_bow_back": "art/060ae659a6.webp", "walk/elder_man_sit": "art/5aa605c183.webp", "walk/elder_man_walk_back": "art/49e884f60a.webp", "walk/elder_man_walk_front": "art/8b90c93105.webp", "walk/elder_man_walk_side": "art/ed5e0a7d73.webp", "walk/elder_woman_bow_back": "art/ef220bb124.webp", "walk/elder_woman_sit": "art/97d464a9c3.webp", "walk/elder_woman_walk_back": "art/8eda399fd1.webp", "walk/elder_woman_walk_front": "art/73ee57469b.webp", "walk/elder_woman_walk_side": "art/ea834d1c49.webp", "walk/faces": "art/52016e19e8.webp", "walk/layman_bow_back": "art/bdc67af091.webp", "walk/layman_sit": "art/8f1ee9db5a.webp", "walk/layman_walk_back": "art/64a9ebb430.webp", "walk/layman_walk_front": "art/5d071f1e92.webp", "walk/layman_walk_side": "art/9fb2bebcac.webp", "walk/laywoman_bow_back": "art/51a4e367fd.webp", "walk/laywoman_sit": "art/9e882e32ca.webp", "walk/laywoman_walk_back": "art/e97177db27.webp", "walk/laywoman_walk_front": "art/9500cca60d.webp", "walk/laywoman_walk_side": "art/f6158e1da9.webp", "walk/youth_bow_back": "art/554a63bad5.webp", "walk/youth_sit": "art/5a506231c0.webp", "walk/youth_walk_back": "art/a917092c56.webp", "walk/youth_walk_front": "art/d0e6feb551.webp", "walk/youth_walk_side": "art/26e9a19f77.webp", "wide/bodhi": "art/3e2e0f7b35.webp", "wide/cave": "art/db57ed30cd.webp", "wide/dana": "art/388774382b.webp", "wide/debate": "art/3b857f33a1.webp", "wide/desert": "art/492293976c.webp", "wide/dizang": "art/0ecbb76414.webp", "wide/dizang_sea": "art/b30faf113f.webp", "wide/dizang_step2": "art/7cc3fc5a51.webp", "wide/dizang_step3": "art/e4805a1629.webp", "wide/ganges": "art/5863f9bb14.webp", "wide/guanyin": "art/d7eb481b30.webp", "wide/guanyin_step2": "art/7052292610.webp", "wide/guanyin_step3": "art/88a71ea3f8.webp", "wide/lotus": "art/55e1c43a8d.webp", "wide/nalanda": "art/8b87b71ee8.webp", "wide/sixpaths": "art/1f43022afd.webp", "wide/sixpaths_bee": "art/afed8d20ca.webp", "wide/sixpaths_step2": "art/95f5a1d23f.webp", "wide/sixpaths_step3": "art/e50860b742.webp", "wide/sukhavati": "art/a219b894e3.webp", "wide/sukhavati_shakya": "art/6855fa7ae8.webp", "wide/sukhavati_step1": "art/6176247a2f.webp", "wide/sukhavati_step2": "art/79262ab1be.webp", "wide/tusita": "art/cfb2d88a3b.webp", "wide/tusita_palace": "art/d1539cad00.webp", "wide/vulture": "art/ef10641ba3.webp", "wide/yaoshi": "art/67e06e11aa.webp", "wide/yaoshi_sick": "art/58630b4dcf.webp", "wide/yaoshi_step2": "art/0b09116b04.webp", "wide/yaoshi_step3": "art/af485c35e3.webp", "wide/yaoshi_step4": "art/dc194367a4.webp", "wide/yuhua": "art/6865c3268a.webp"};
 const A3_FRAME = 9 / 16, A3_KEEP = 99;
 /* 每一幕：fig 主體範圍；say 說話的人；sga 法寶從哪裡出來；mote 光點數；petal 落花
    st（有互動的）：fr [從第幾步起, 圖, 往下移百分之幾（頭被經文卡蓋到時）]；cam {第幾步: [看哪裡x, y, 放大幾倍]}，沒寫的步驟鏡頭拉回全景；
@@ -6219,7 +6350,7 @@ function syncTabs() {
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop();
   if (typeof chantStop === 'function' && view !== 'home') chantStop(); // 離開首頁就停念佛音效 // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (['wrong', 'level', 'fav', 'again', 'judge'].includes(view) ? 'stats' : view === 'library' ? 'books' : view)));
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'judge' ? jzFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' ? 'books' : view)));
 }
 function render() {
   syncTabs();
@@ -6657,7 +6788,7 @@ function mergeMore(r, newer) {
   if (bkNum(r.joined) > 0) S.joined = Math.min(S.joined || Infinity, bkNum(r.joined));
   if (r.toured) S.toured = true;
   if (r.fav) { const a = bkObj(S.fav), b = bkObj(r.fav); S.fav = Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, Math.abs(bkNum(a[k])) >= Math.abs(bkNum(b[k])) ? bkNum(a[k]) : bkNum(b[k])])); } // 收藏：較晚的動作為準
-  if (newer) for (const k of ['rnd', 'hfold', 'deep', 'title', 'garden', 'rebirth']) if (r[k] != null) S[k] = r[k];
+  if (newer) for (const k of ['rnd', 'hfold', 'deep', 'title', 'garden', 'rebirth', 'look']) if (r[k] != null) S[k] = r[k];
   if (r.mail) { const a = bkObj(S.mail), b = bkObj(r.mail); S.mail = Object.assign({}, a, { lt: Math.max(bkNum(a.lt), bkNum(b.lt)), jt: Math.max(bkNum(a.jt), bkNum(b.jt)), rd: bkUnion(a.rd, b.rd), del: bkUnion(a.del, b.del) }); }
   if (r.fr) { const a = bkObj(S.fr), b = bkObj(r.fr); S.fr = Object.assign({}, a, { seen: bkMaxMap(a.seen, b.seen), known: bkUnion(a.known, b.known) }); }
 }
@@ -6967,24 +7098,35 @@ const tpCanopyOne = (id, tier, fresh) => { const up = (3 - tier) * 26, top = tie
 const tpCanopy = id => ({ v: '', c: n => [[-104, -18, .32], [104, -18, .32], [-150, 14, .28], [150, 14, .28]].slice(0, Math.max(0, n - 3)).map(([x, y, k], i) => tpIt(i + 3, n, `<g transform="translate(${x} ${y}) scale(${k})">${tpCanopyOne(id, 3)}</g>`)).join('') + tpCanopyOne(id, Math.min(3, n), tpFresh && n < 4) });
 const TP_OFFER = { incense: tpIncense, flower: tpVase, fruit: tpFruit, banner: tpBanner, canopy: tpCanopy };
 const TP_MAX = { incense: 15, flower: 9, fruit: 13, banner: 11, canopy: 7, lamp: 24 };   // 畫到這裡為止，再多只加數字
-const tpOffer = (id, k, n, ghost = 0, real = false) => { const a = ((real && TP_REAL[k]) || TP_OFFER[k])(id); return a.v + (n ? `<g class="tpc">${a.c(Math.min(n, TP_MAX[k]))}</g>` : ghost ? `<g class="tpc" opacity="${ghost}">${a.c(1)}</g>` : '') + (a.f || ''); };
+const tpOffer = (id, k, n, ghost = 0, real = false) => { const a = ((real && TP_REAL[k]) || TP_OFFER[k])(id, real === 'rb'); return a.v + (n ? `<g class="tpc">${a.c(Math.min(n, TP_MAX[k]))}</g>` : ghost ? `<g class="tpc" opacity="${ghost}">${a.c(1)}</g>` : '') + (a.f || ''); };
 /* 立體繪本版的供品（gem_web/offerings）：原點、大小、一份多一樣的規則都和上面一樣；f 是蓋在最前面的器皿前緣 */
 const tpImg = (k, x, y, w, h, more = '') => `<image href="${wkArt(k)}" x="${tpF(x)}" y="${tpF(y)}" width="${tpF(w)}" height="${tpF(h)}" ${more}/>`;
 const tpRest = (rx, ry = rx * .16) => `<ellipse cy="1" rx="${rx * 1.25}" ry="${tpF(ry * 1.5)}" fill="#080201" opacity=".4"/><ellipse cy="0" rx="${rx}" ry="${tpF(ry)}" fill="#080201" opacity=".55"/>`;   // 桌上的影子
+// rb：往生延生堂用白瓷鑲金的一套（rb_ 開頭），擺法和萬佛殿一樣
+const tpVes = (rb, k) => `offerings/${rb ? 'rb_' : ''}${k}`;
 // 香：插在灰裡，前後錯開；香頭一點紅
-const tpIncenseR = id => ({ v: tpRest(46) + tpImg('offerings/incense_burner', -60, -113, 120, 113.4),
-  c: n => [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7].slice(0, n).map((t, i) => { const x0 = t * 3.7, y0 = -86 + [0, 4, -4][i % 3] * (1 - Math.abs(t) / 9), x1 = t * 6.2, y = -186 + Math.abs(t) * 4 + (i % 3) * 5;
+const tpIncenseR = (id, rb) => ({ v: tpRest(46) + tpImg(tpVes(rb, 'incense_burner'), -60, -113, 120, 113.4),
+  c: n => [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7].slice(0, n).map((t, i) => { const x0 = t * 3.7, y0 = (rb ? -91 : -86) + [0, 4, -4][i % 3] * (1 - Math.abs(t) / 9), x1 = t * 6.2, y = -186 + Math.abs(t) * 4 + (i % 3) * 5;
     return tpIt(i, n, `<ellipse cx="${tpF(x0)}" cy="${tpF(y0)}" rx="2.6" ry="1" fill="#6a625a" opacity=".7"/><path d="M${tpF(x0)} ${tpF(y0)}L${tpF(x1)} ${y}" stroke="#4a2416" stroke-width="2.3" stroke-linecap="round"/><path d="M${tpF(x0 - .5)} ${tpF(y0)}L${tpF(x1 - .5)} ${y}" stroke="#a8683c" stroke-width=".8"/><circle cx="${tpF(x1)}" cy="${y}" r="6.5" fill="url(#${id('halo')})"/><path d="M${tpF(x1)} ${y - 1}v4" stroke="#ff8a3a" stroke-width="2.6" stroke-linecap="round" class="tpemb"/>`); }).join('') });
-// 花：一枝枝插進瓶口。[傾斜, 大小, 插多深]；先畫後面高的，再畫前面矮的
-const TP_STEM = [[0, .19, 34], [-25, .175, 24], [26, .175, 28], [-12, .185, 6], [13, .185, 2], [-46, .16, 22], [46, .16, 26], [1, .19, -16], [-33, .165, -4]];
-const tpVaseR = id => ({ v: `<clipPath id="${id('vm')}"><path d="M-90-260H90V-104H14Q10-97 0-96.6Q-10-97-14-104H-90Z"/></clipPath>` + tpRest(16) + tpImg('offerings/flower_vase', -24.2, -104, 53.4, 104),
-  c: n => `<g clip-path="url(#${id('vm')})">${TP_STEM.slice(0, n).map((q, i) => [q, i]).sort((p, q) => p[0][2] - q[0][2]).map(([[a, k, d], i]) => tpIt(i, n, `<g transform="rotate(${a} 0 -96)">${tpImg('offerings/flower_open', -180 * k, -96 + d * .62 - 510 * k, 339 * k, 512 * k)}</g>`)).join('')}</g>` });
-// 果：桃子在盤裡一層層堆起來；盤的前緣蓋住最下層的底。[x, y（果底）, 層]
-const TP_PEACH = [[0, -72, 0], [-29, -74, 0], [29, -74, 0], [-14, -84, -1], [15, -84, -1], [-43, -83, -1], [43, -83, -1], [-15, -97, 1], [15, -97, 1], [0, -106, .5], [-32, -101, .5], [32, -101, .5], [0, -121, 2]];
-const tpFruitR = id => ({ v: `<clipPath id="${id('fr')}"><path d="M-66-88Q-60-76-48-73.5Q-26-65 0-65Q26-65 48-73.5Q60-76 66-88V4H-66Z"/></clipPath>` + tpRest(30) + tpImg('offerings/fruit_plate', -66, -108.8, 132, 108.8),
-  c: n => TP_PEACH.slice(0, n).map((q, i) => [q, i]).sort((p, q) => p[0][2] - q[0][2]).map(([[x, y, z], i]) => tpIt(i, n, `${z > 0 ? '' : `<ellipse cx="${x}" cy="${y - 3}" rx="12" ry="3.4" fill="#1a0804" opacity=".45"/>`}<g transform="translate(${x} ${y}) rotate(${(i * 37) % 17 - 8} 0 -14)${i % 2 ? ' scale(-1 1)' : ''}">${tpImg('offerings/fruit_peach', -16.6, -39, 32.5, 39)}</g>${z < 0 ? `<ellipse cx="${x}" cy="${y - 15}" rx="15.5" ry="15" fill="#2a0e06" opacity=".22"/>` : ''}`)).join(''),
-  f: tpImg('offerings/fruit_plate', -66, -108.8, 132, 108.8, `clip-path="url(#${id('fr')})"`) });
-const TP_REAL = { incense: tpIncenseR, flower: tpVaseR, fruit: tpFruitR };
+// 花：一枝枝插進瓶口，有全開、半開、花苞。[傾斜, 大小, 插多深, 哪一種]；先畫後面高的，再畫前面矮的
+const TP_BLOOM = { open: [339, 180], half: [316, 158], bud: [183, 92] };   // 圖寬、花莖在圖裡的 x（圖高都是 512）
+const TP_STEM = [[0, .19, 34, 'open'], [-25, .175, 24, 'open'], [26, .175, 28, 'half'], [-12, .185, 6, 'open'], [13, .185, 2, 'bud'], [-46, .16, 22, 'half'], [46, .16, 26, 'open'], [1, .19, -16, 'half'], [-33, .165, -4, 'bud']];
+const tpVaseR = (id, rb) => ({ v: `<clipPath id="${id('vm')}"><path d="M-90-260H90V-100H15Q10-94.6 0-94.2Q-10-94.6-15-100H-90Z"/></clipPath>` + tpRest(18) + (rb ? tpImg('offerings/rb_flower_vase', -31.6, -104, 65.4, 104) : tpImg('offerings/flower_vase2', -35.5, -104, 73.7, 104)),
+  c: n => `<g clip-path="url(#${id('vm')})">${TP_STEM.slice(0, n).map((q, i) => [q, i]).sort((p, q) => p[0][2] - q[0][2]).map(([[a, k, d, f], i]) => tpIt(i, n, `<g transform="rotate(${a} 0 -96)">${tpImg(`offerings/flower_${f}`, -TP_BLOOM[f][1] * k, -96 + d * .62 - 510 * k, TP_BLOOM[f][0] * k, 512 * k)}</g>`)).join('')}</g>` });
+// 果：桃、橙、蘋果、葡萄在盤裡一層層堆起來；盤的前緣蓋住最下層的底。[x, y（果底）, 層, 種類]
+const TP_FRUITS = { peach: [32.5, 39], orange: [34, 36], apple: [31.5, 37.5], grape: [33, 42] };
+const TP_PILE = [[0, -72, 0, 'peach'], [-29, -74, 0, 'orange'], [29, -74, 0, 'apple'], [-14, -84, -1, 'apple'], [15, -84, -1, 'orange'], [-43, -83, -1, 'peach'], [43, -83, -1, 'peach'], [-15, -97, 1, 'grape'], [15, -97, 1, 'peach'], [0, -106, .5, 'orange'], [-32, -101, .5, 'apple'], [32, -101, .5, 'orange'], [0, -121, 2, 'peach']];
+const tpFruitR = (id, rb) => { const plate = (more = '') => tpImg(tpVes(rb, 'fruit_plate'), -66, rb ? -104.4 : -108.8, 132, rb ? 104.4 : 108.8, more);
+  return { v: `<clipPath id="${id('fr')}"><path d="M-66-88Q-60-76-48-73.5Q-26-65 0-65Q26-65 48-73.5Q60-76 66-88V4H-66Z"/></clipPath>` + tpRest(30) + plate(),
+    c: n => TP_PILE.slice(0, n).map((q, i) => [q, i]).sort((p, q) => p[0][2] - q[0][2]).map(([[x, y, z, f], i]) => { const [w, h] = TP_FRUITS[f]; return tpIt(i, n, `${z > 0 ? '' : `<ellipse cx="${x}" cy="${y - 3}" rx="12" ry="3.4" fill="#1a0804" opacity=".45"/>`}<g transform="translate(${x} ${y}) rotate(${(i * 37) % 17 - 8} 0 -14)${i % 2 ? ' scale(-1 1)' : ''}">${tpImg(`offerings/fruit_${f}`, -w / 2, -h, w, h)}</g>${z < 0 ? `<ellipse cx="${x}" cy="${y - 15}" rx="15.5" ry="15" fill="#2a0e06" opacity=".22"/>` : ''}`); }).join(''),
+    f: plate(`clip-path="url(#${id('fr')})"`) }; };
+// 幢幡：銅幡頭、一節節繡蓮的幡身、三條掛鈴的幡腳。份數的規則和上面的 tpBanner 一樣
+const tpBannerOneR = (seg, fresh) => `<path d="M0-12V4" stroke="#8a6a34" stroke-width="1.6"/>${tpImg('offerings/banner_tail', -24, 44 + seg * 26, 48, 62.7)}${tpR(seg, i => `<g class="${fresh && i === 0 ? 'tpnew' : ''}">${tpImg('offerings/banner_body', -25, 46 + (seg - 1 - i) * 26, 50, 29)}</g>`)}${tpImg('offerings/banner_head', -31, 0, 62, 61)}`;
+const tpBannerR = () => ({ v: '', c: n => [[n + 1, 0, 0, 1, 0], [n - 3, -50, -16, .72, 1], [n - 7, 50, -16, .72, 2]].filter(b => b[0] > 0).reverse().map(([g, x, y, k, c]) => `<g transform="translate(${x} ${y}) scale(${k})">${tpBannerOneR(Math.min(4, g), tpFresh && (c === 0 ? n < 4 : c === 1 ? n > 3 && n < 8 : n > 7))}</g>`).join('') });
+// 寶蓋：一份是蓋頂，再添兩層瓔珞；三份以上在兩旁添小寶蓋
+const tpCanopyOneR = (tier, fresh) => `<path d="M0-34V-20" stroke="#8a6a34" stroke-width="2"/>${tier > 2 ? `<g class="${fresh ? 'tpnew' : ''}">${tpImg('offerings/canopy_tier', -100, 38, 200, 138)}</g>` : ''}${tier > 1 ? `<g class="${fresh && tier === 2 ? 'tpnew' : ''}">${tpImg('offerings/canopy_tier', -75, 24, 150, 103.4)}</g>` : ''}${tpImg('offerings/canopy_top', -52, -22, 104, 89.6)}`;
+const tpCanopyR = () => ({ v: '', c: n => [[-104, -18, .36], [104, -18, .36], [-150, 14, .3], [150, 14, .3]].slice(0, Math.max(0, n - 3)).map(([x, y, k], i) => tpIt(i + 3, n, `<g transform="translate(${x} ${y}) scale(${k})">${tpCanopyOneR(3)}</g>`)).join('') + tpCanopyOneR(Math.min(3, n), tpFresh && n < 4) });
+const TP_REAL = { incense: tpIncenseR, flower: tpVaseR, fruit: tpFruitR, banner: tpBannerR, canopy: tpCanopyR };
 {
   const css = document.createElement('style');
   css.textContent = `.tpfl{transform-box:fill-box;transform-origin:50% 100%;animation:tpfl 1.7s ease-in-out infinite alternate}@keyframes tpfl{0%{transform:scale(1,.96) skewX(-2deg)}50%{transform:scale(.95,1.06)}100%{transform:scale(1.02,1) skewX(3deg)}}
@@ -7070,10 +7212,12 @@ function tpSmoke(n, ok) {
   return `<g fill="none" stroke="#f8eef4" stroke-linecap="round">${tpR(m, i => { const x = [0, -14, 14, -28, 28][i], e = big ? [0, -70, 70, -96, 96][i] : [0, -14, 14, -26, 26][i], d = `M${x}-172Q${x - 20}-204 ${x + 2}-236T${x + e} ${i ? -310 : -350}`; return `<path d="${d}" stroke-width="9" opacity=".1"/><path class="tpsm" style="animation-delay:-${i * 1.6}s" d="${d}" stroke-width="${i ? 2.6 : 3.6}" opacity="${tpF(.5 - i * .05)}"/>`; })}</g>${big ? cloud(-104, -318, .5 + w * .45) + cloud(104, -318, .5 + w * .45) : ''}`;
 }
 // 殿前燈臺：兩排各 12 盞蓮花燈，亮的是正在供的
-function tpLampRow(n, slots) {
+function tpLampRow(n, slots, art = '') {   // art：立體版的燈（gem_web/offerings 的檔名）
   const id = tpId, m = Math.min(n, slots), half = slots / 2, order = Array.from({ length: slots }, (_, i) => i), rank = order.map(i => { const c = i % half; return Math.abs(c - (half - 1) / 2) * 2 + (i < half ? 1 : 0) + (c < half / 2 ? 0 : .5); });
   const pos = order.slice().sort((a, b) => rank[a] - rank[b]);   // 從中間往兩旁點亮
   const lit = new Map(pos.slice(0, m).map((p, i) => [p, i]));
+  if (art) return order.map(i => { const x = 112 + (i % half) * 16, y = i < half ? 513 : 526, on = lit.has(i), lamp = tpImg(`offerings/${art}`, -7.4, -12.6, 14.8, 15.2);
+    return `<g transform="translate(${x} ${y})"><ellipse cy="1.6" rx="7" ry="1.8" fill="#080201" opacity=".6"/>${on ? tpIt(lit.get(i), m, `${lamp}<g transform="translate(0 -8.6)">${tpFlame(id, .34, 1.15)}</g>`) : `<g opacity=".34">${lamp}</g>`}</g>`; }).join('');
   return `<defs><g id="${id('lof')}" opacity=".62"><g transform="translate(0 -1) scale(.2)"><path d="M-30-10C-40-30-28-34-14-28C-8-40 8-40 14-28C28-34 40-30 30-10Q0 6-30-10Z" fill="#a8506e" stroke="#e08aa4" stroke-width="2"/></g><path d="M-4-1H4L5.6 2.6H-5.6Z" fill="#a8742e"/></g></defs>`
     + order.map(i => { const x = 112 + (i % half) * 16, y = i < half ? 513 : 526, on = lit.has(i);
       return `<g transform="translate(${x} ${y})">${on ? tpIt(lit.get(i), m, `<g transform="translate(0 -8)">${tpFlame(id, .34, 1.15)}</g><g transform="translate(0 -1)">${tpLotus(id, .21)}</g><path d="M-4-1H4L5.6 2.6H-5.6Z" fill="url(#${id('gold')})"/>`) : `<use href="#${id('lof')}"/>`}</g>`; }).join('');
@@ -7135,28 +7279,59 @@ const tpCushion = (x, y, s) => `<g transform="translate(${tpF(x)} ${tpF(y)}) sca
 /* ===== 萬佛殿・立體繪本版（圖在 gem_web，只有公開版有；沒有圖就用上面那座）=====
    底圖放大 .6、左上角在 (-26.8, -70)：供桌面 y 464、供桌腳 520、石階到 543，以下是地板。寬螢幕用兩側接景的 hall_wide。 */
 const TP_HALL3_SPOT = { flower: [[121, 468, .46], [279, 468, .46]], fruit: [[159, 469, .33], [241, 469, .33]], incense: [[200, 470, .42]], banner: [[104, 214, .5], [296, 214, .5]], canopy: [[200, 176, .5]] };
+const tpCushionR = (x, y, w, tone) => `<g transform="translate(${tpF(x)} ${tpF(y)}) scale(${tpF(w / 40)})"><ellipse cx="0" cy="8" rx="22" ry="6.4" fill="#0a0402" opacity=".5"/><g filter="url(#${tone})">${tpImg('offerings/cushion', -20, -12, 40, 24, 'preserveAspectRatio="none"')}</g><ellipse rx="25" ry="15" fill="transparent"/></g>`;
+const tpTone = (id, k, m, warm = 1) => `<filter id="${id(k)}" color-interpolation-filters="sRGB"><feColorMatrix values="${m * warm} 0 0 0 0 0 ${m} 0 0 0 0 0 ${m / warm} 0 0 0 0 0 1 0"/></filter>`;   // 東西的亮度跟著房間走
 const tpWideRoom = matchMedia('(min-aspect-ratio: 11/20)');
 // 香煙：細細幾縷，往兩旁散開，不飄到佛面前
 const tpWisp = n => `<g fill="none" stroke="#e8dcd0" stroke-linecap="round">${tpR(Math.min(5, Math.ceil(n / 2)), i => { const x = [0, -13, 13, -25, 25][i], e = [-46, -84, 84, -118, 118][i], d = `M${x}-184Q${tpF(x - 9)}-206 ${tpF(x + e * .2)}-224T${tpF(x + e * .55)}-262T${x + e}-300`; return `<path d="${d}" stroke-width="8" opacity=".05"/><path class="tpsm" style="animation-delay:-${i * 1.6}s" d="${d}" stroke-width="2.4" opacity="${tpF(.32 - i * .03)}"/>`; })}</g>`;
-const tpRoom = () => (tpWideRoom.matches ? tpImg('rooms/hall_wide', -566.8, -70, 1533.6, 932.4) : tpImg('rooms/hall', -26.8, -70, 453.6, 932.4));
-tpWideRoom.addEventListener('change', () => document.querySelectorAll('.h3room').forEach(g => { g.innerHTML = tpRoom(); }));
-function tpHall3Scene(cush, offers, label, lamps = '', dim = '') {
+const tpRoom = k => (tpWideRoom.matches ? tpImg(`rooms/${k}_wide`, -566.8, -70, 1533.6, 932.4) : tpImg(`rooms/${k}`, -26.8, -70, 453.6, 932.4));
+tpWideRoom.addEventListener('change', () => document.querySelectorAll('.h3room').forEach(g => { g.innerHTML = tpRoom(g.dataset.room); }));
+// 兩座殿共用的底：房間、佛前的光、供品、燈、拜墊。figs 是佛像，more 是牌位架這類
+function tpRoom3({ room, cls = '', label, figs, more = '', offers, offId, lamps = '', lampId, cush = '', dim = '' }) {
   const id = tpId, r = sceneRng(17);
   const motes = tpR(12, k => `<circle class="tptw" style="animation-delay:-${tpF(r() * 5)}s" cx="${tpF(70 + r() * 260)}" cy="${tpF(250 + r() * 280)}" r="${tpF(.5 + r() * .8)}" fill="#ffdca0"/>`);
-  return `<svg class="scene hscene-svg h3d" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${label}">
-  <defs>${tpDefs(id)}${anRad(id, 'bud', [[0, '#ffdf9a', .95], [.45, '#ffbe62', .42], [1, '#ff9a3a', 0]])}${anRad(id, 'pool', [[0, '#ffc070', .5], [1, '#ff9a3a', 0]])}${anLin(id, 'top3', [[0, '#080403'], [1, '#080403', 0]])}
-    <filter id="${id('dusk')}" color-interpolation-filters="sRGB" x="-10%" y="-10%" width="120%" height="120%"><feColorMatrix values=".6 .1 .03 0 0 .06 .48 .04 0 0 .05 .08 .38 0 0 0 0 0 1 0"/></filter></defs>
+  return `<svg class="scene hscene-svg h3d ${cls}" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${label}">
+  <defs>${tpDefs(id)}${anRad(id, 'bud', [[0, '#ffdf9a', .95], [.45, '#ffbe62', .42], [1, '#ff9a3a', 0]])}${anRad(id, 'pool', [[0, '#ffc070', .5], [1, '#ff9a3a', 0]])}${anLin(id, 'top3', [[0, '#080403'], [1, '#080403', 0]])}${tpTone(id, 'dusk', .66, 1.06)}</defs>
   <rect x="-900" y="-400" width="2200" height="1700" fill="#080403"/>
-  <g class="h3room">${tpRoom()}</g>
+  <g class="h3room" data-room="${room}">${tpRoom(room)}</g>
   <rect x="-900" y="-71" width="2200" height="90" fill="url(#${id('top3')})"/>
-  <ellipse class="h3glow" cx="200" cy="352" rx="128" ry="136" fill="url(#${id('bud')})"/><ellipse class="h3glow" cx="200" cy="600" rx="150" ry="52" fill="url(#${id('pool')})"/>
-  <ellipse cx="200" cy="451" rx="44" ry="5" fill="#0a0301" opacity=".7"/>${tpImg('buddhas/guanyin_thousand', 141, 268, 118, 186)}
-  ${dim}<g id="hoff">${offers}</g>
-  <g id="hlamps" data-of="lamp" class="tpof">${lamps}</g>
+  <ellipse class="h3glow" cx="200" cy="600" rx="150" ry="52" fill="url(#${id('pool')})"/>
+  ${figs}
+  ${dim}<g id="${offId}">${offers}</g>
+  <g id="${lampId}" data-of="lamp" class="tpof">${lamps}</g>
   <g pointer-events="none">${motes}</g>
-  <rect class="hfloor" x="-900" y="546" width="2200" height="320" fill="transparent"/><g>${cush}</g>
+  <rect class="hfloor" x="-900" y="546" width="2200" height="320" fill="transparent"/>${more}<g>${cush}</g>
 </svg>`;
 }
+const tpHall3Scene = (cush, offers, label, lamps = '', dim = '') => tpRoom3({ room: 'hall', label, offers, offId: 'hoff', lamps, lampId: 'hlamps', cush, dim,
+  figs: `<ellipse class="h3glow" cx="200" cy="352" rx="128" ry="136" fill="url(#${tpId('bud')})"/><ellipse cx="200" cy="451" rx="44" ry="5" fill="#0a0301" opacity=".7"/>${tpImg('buddhas/guanyin_thousand', 141, 268, 118, 186)}` });
+
+/* ===== 往生延生堂・立體繪本版：中門外是蓮池，阿彌陀佛坐在門前；左龕地藏菩薩，右龕藥師佛；兩旁是牌位架 ===== */
+const TP_RB3_SPOT = { flower: [[136, 468, .37], [264, 468, .37]], fruit: [[166, 469, .25], [234, 469, .25]], incense: [[200, 470, .36]], banner: [[133, 226, .44], [267, 226, .44]], canopy: [[200, 196, .48]] };
+const RB3_RACK = { w: 49, y: 351 };   // 牌位架的中心 x；架頂 y 500、架腳 y 650
+// 牌位少就放大，看得清楚名字：[最多幾個, 一排幾個, 牌位寬]
+const RB3_FIT = [[1, 1, 46], [2, 2, 40], [4, 2, 35], [6, 3, 27], [Infinity, 4, 20.5]];
+function tpTablet3(k, name, w) {
+  const h = w * 512 / 355, ink = k === 'w' ? '#3a1c04' : '#fff2d0', s = w * .505, t = h * .58;   // s、t：中間那塊牌面的寬高
+  return `<g>${tpImg(`offerings/tablet_${k === 'w' ? 'yellow' : 'red'}`, -w / 2, -h, w, h)}${name ? `<g transform="translate(0 ${tpF(-h * .555)}) scale(${tpF(Math.min(s / 13, t / 38) * 100) / 100}) translate(-8.5 -28.6)">${tpTabName(name, ink)}</g>` : ''}</g>`;
+}
+function tpRack3(k, list, title) {
+  const id = tpId, cx = RB3_RACK[k], n = Math.max(1, list.length), [, cols, w] = RB3_FIT.find(f => n <= f[0]), rows = Math.ceil(n / cols), step = 84 / cols;
+  const at = i => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols); return [cx + (i % cols - (inRow - 1) / 2) * step, rows > 1 && !r ? 556 : 604]; };
+  const one = (t, i) => { const [x, y] = at(i); return [y, `<g transform="translate(${tpF(x)} ${y})"><ellipse cy="0" rx="${tpF(w * .5)}" ry="2.4" fill="#080201" opacity=".6"/>${t ? `<ellipse class="tpglow" cy="${tpF(-w * .8)}" rx="${tpF(w * .8)}" ry="${tpF(w)}" fill="url(#${id('halo')})" opacity=".32"/>${tpTablet3(k, t.n, w)}` : `<g opacity=".38">${tpTablet3(k, '', w)}</g>`}</g>`]; };
+  const all = (list.length ? list : [null]).map(one), row = y => all.filter(a => a[0] === y).map(a => a[1]).join(''), X = d => tpF(cx + d);
+  const board = (y0, y1, a, b) => `<path d="M${X(-a)} ${y0}H${X(a)}V${y1}H${X(-a)}Z" fill="url(#${id('wood3')})"/><path d="M${X(-a - 2)} ${y0 - 3}H${X(a + 2)}V${y0 + 2.4}H${X(-a - 2)}Z" fill="#6e4122"/><path d="M${X(-a - 2)} ${y0 - 3}H${X(a + 2)}" stroke="#b07a44" stroke-width=".9" opacity=".8"/>${b}`;
+  return `<g data-rack="${k}" class="rbrack"><defs>${anLin(id, 'wood3', [[0, '#4a2813'], [1, '#1c0d06']])}</defs><ellipse cx="${cx}" cy="650" rx="56" ry="6" fill="#050201" opacity=".6"/><rect x="${X(-46)}" y="490" width="92" height="162" fill="transparent"/>
+    ${rows > 1 ? board(556, 606, 42, '') + row(556) : ''}${board(604, 648, 45, `<path d="M${X(-38)} 612H${X(38)}V640H${X(-38)}Z" fill="none" stroke="#8a5a2c" stroke-width=".8" opacity=".8"/>`)}${row(604)}
+    <text x="${cx}" y="630.6" text-anchor="middle" font-size="${isEn() ? 11 : 13}" font-weight="700" fill="${k === 'w' ? '#ffd76a' : '#ff9a86'}" letter-spacing="${isEn() ? 0 : 1.5}">${title}</text></g>`;
+}
+const tpRebirth3Scene = ({ racks, offers, lamps, cush = '', names, label, dim = '' }) => { const id = tpId, name = (x, y, s) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${isEn() ? 7.4 : 8.6}" font-weight="700" fill="#e8bf7a" letter-spacing="${isEn() ? 0 : 1}">${s}</text>`;
+  return tpRoom3({ room: 'rebirth', cls: 'r3d', label, offers, offId: 'rboff', lamps, lampId: 'rblamps', cush, dim, more: racks,
+    figs: `<ellipse class="h3glow" cx="98" cy="368" rx="44" ry="66" fill="url(#${id('bud')})"/><ellipse class="h3glow" cx="302" cy="380" rx="44" ry="62" fill="url(#${id('bud')})"/><ellipse class="h3glow" cx="200" cy="360" rx="104" ry="112" fill="url(#${id('bud')})"/>
+      <ellipse cx="98" cy="441" rx="24" ry="3" fill="#0a0301" opacity=".6"/><circle cx="103" cy="339" r="14" fill="#ffe2a0" opacity=".28"/><circle cx="103" cy="339" r="14" fill="none" stroke="#ffdf9a" stroke-width="1" opacity=".85"/>${tpImg('buddhas/dizang', 70.5, 324, 55, 118)}
+      <ellipse cx="302" cy="441" rx="30" ry="3" fill="#0a0301" opacity=".6"/>${tpImg('buddhas/yaoshi', 269, 351, 66, 91)}
+      <ellipse cx="200" cy="454" rx="54" ry="5" fill="#0a0301" opacity=".7"/>${tpImg('buddhas/amitabha', 142, 294, 116, 161.4)}
+      ${name(98, 455, names[0])}${name(200, 496, names[1])}${name(302, 455, names[2])}` }); };
 
 /* ===== 往生延生堂：西方落日的壁畫前，中阿彌陀佛、左地藏菩薩、右藥師佛；前景蓮池 ===== */
 const TP_RB_SPOT = { flower: [[124, 516, .32], [276, 516, .32]], fruit: [[159, 518, .29], [241, 518, .29]], incense: [[200, 519, .34]] };
@@ -7248,6 +7423,7 @@ function tpRebirthScene(racks, offers, names, label, dim = '') {
 // 鏡頭：[中心 x, 底邊 y, 寬, 高]
 const OV_CAM = { hall: { incense: [200, 480, 138, 176], flower: [112, 478, 118, 152], fruit: [148, 480, 92, 118], lamp: [200, 540, 100, 70], lamps: [200, 548, 206, 90], banner: [88, 406, 176, 268], canopy: [200, 352, 250, 262] },
   h3: { incense: [200, 474, 104, 132], flower: [121, 472, 76, 98], fruit: [159, 473, 62, 78], lamp: [200, 555, 100, 70], lamps: [200, 563, 206, 90], banner: [104, 352, 112, 156], canopy: [200, 312, 176, 170] },
+  rb3: { incense: [200, 474, 92, 116], flower: [136, 473, 66, 84], fruit: [166, 473, 54, 68], lamp: [200, 555, 100, 70], lamps: [200, 563, 206, 90], banner: [133, 338, 96, 126], canopy: [200, 290, 166, 152] },
   rb: { incense: [200, 530, 124, 158], flower: [124, 530, 104, 132], fruit: [159, 530, 84, 104] } };
 const OV_KINDS = [OFFER[0], OFFER[1], OFFER_LAMP, OFFER[2], OFFER[3], OFFER[4]];
 const ovTill = k => (k === 'lamp' ? shopS().lamp : shopS().of[k]) || 0;
@@ -7256,12 +7432,12 @@ const ovWho = k => hallOfferList(hallOffers || []).filter(x => (k === 'lamp' ? x
 const ovCount = k => ovWho(k).filter(x => !x.me).length + ovMine(k);
 const ovPetals = n => { const r = sceneRng(19); return tpR(n, () => `<i style="left:${tpF(r() * 100)}%;animation-delay:-${tpF(r() * 11)}s;animation-duration:${tpF(8 + r() * 6)}s;background:${['#f8b8c8', '#fff0f2', '#f48fae'][Math.floor(r() * 3)]}"></i>`); };
 function ovArt(k, n, fresh) {
-  const rb = view === 'rebirth' && OV_CAM.rb[k], real = !rb && hallIs3(), [x, b, w, h] = (rb ? OV_CAM.rb : real ? OV_CAM.h3 : OV_CAM.hall)[k === 'lamp' && n > 10 ? 'lamps' : k];   // 燈多了鏡頭退遠一點
+  const real = hallIs3(), rb = view === 'rebirth' && (real || OV_CAM.rb[k]), [x, b, w, h] = OV_CAM[rb ? (real ? 'rb3' : 'rb') : real ? 'h3' : 'hall'][k === 'lamp' && n > 10 ? 'lamps' : k];   // 燈多了鏡頭退遠一點
   const dim = `<rect x="-900" y="-400" width="2200" height="1700" fill="#1c0806" opacity="${real ? (k === 'canopy' ? 0 : .3) : k === 'canopy' ? .12 : k === 'lamp' ? .5 : .4}"/>`;   // 後面壓暗，供品才清楚
   tpPre = 'ov-'; tpFresh = fresh;
   try {
     const svg = rb ? rbScene(dim) : real ? tpHall3Scene('', hallOfferSvg(), '', hallLampsSvg(ovCount('lamp')), dim) : tpHallScene('', hallOfferSvg(), '', tpLampRow(ovCount('lamp'), HALL_LAMP_SLOTS), dim);
-    return svg.replace('viewBox="0 0 400 860"', `viewBox="${x - w / 2} ${b - h} ${w} ${h}"`).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"').replace(/ id="h(off|lamps|me)"| id="rboff"| class="scene[^"]*"/g, '')
+    return svg.replace('viewBox="0 0 400 860"', `viewBox="${x - w / 2} ${b - h} ${w} ${h}"`).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"').replace(/ id="h(off|lamps|me)"| id="rb(off|lamps)"| class="scene[^"]*"/g, '')
       + `<div class="ovpets">${k === 'flower' || k === 'canopy' ? ovPetals(Math.min(20, n * 2)) : ''}</div>`;
   } finally { tpPre = 'tp-'; tpFresh = false; }
 }
@@ -7269,7 +7445,7 @@ function ovArt(k, n, fresh) {
 // 殿裡的供品跟著更新
 function ovRefresh() {
   if (view === 'hall') hallLoadLamps();
-  if (view === 'rebirth') { const g = app.querySelector('#rboff'); if (g) g.innerHTML = rbOfferSvg(); }
+  if (view === 'rebirth') rbRefresh();
 }
 function offerView(k0) {
   let k = k0;
@@ -7496,19 +7672,31 @@ function ambMusicSched() {
 }
 
 /* ---------- 會走路、會禮佛的人物（萬佛殿、往生堂、禪園共用）----------
-   用法：const w = walker({ host, svg, room, look, at })；w.walk(x, y, { face, then })、w.bow(次數, 毫秒)、w.face('back')、w.pos。
+   用法：const w = walker({ host, svg, room, look, at })；w.walk(x, y, { face, then })、w.bow(次數, 毫秒)、w.sit(x, y, then)、w.rise(then)、w.face('back')、w.dress(人物)、w.pos。
+   坐著的時候叫他走，會先起身再走。坐姿圖是 gem_web/walk/<人物>_sit（make_sit.py）。
    room（座標和場景 svg 的 viewBox 一樣）：
      box [寬, 高]、cx 消失點 x、horizon 地平線 y、per 每往下 1 單位身高加多少（身高 = per × (y − horizon)）
      top／bot 可走的上下限、left(y)／right(y) 左右邊、blocks [{ x, y, rx, ry }] 繞過去的東西、light(x, y) → [暗, 暖]（0–1，隨燈光變色）
    腳不打滑：先算出這條路要走幾步，位置和腳步都由「走到第幾步」決定；變快變慢時兩個一起變。步幅是從走路圖量出來的。
    畫面：一張 210×300 的 canvas 疊兩格淡入淡出；移動只用 transform；站著不動就完全不跑動畫。圖在 A3（gem_web/walk），進殿才下載。 */
 const WK_W = 210, WK_H = 300, WK_FOOT = 290, WK_TALL = 270, WK_DEPTH = 420;   // 一格的大小、腳底、站立身高；WK_DEPTH 是前後距離和左右距離的換算
-// n 格數、sec 一輪秒數、steps 一輪幾步、far 一輪走多遠（身高的倍數）、p0 兩腳並攏的那一格
-const WK_GAIT = { front: { n: 16, sec: 1.58, steps: 2, far: .74, p0: 15 }, back: { n: 16, sec: 1.62, steps: 2, far: .76, p0: 6 }, side: { n: 16, sec: 2.12, steps: 3, far: 1.043, p0: 8 } };
+/* 六位人物。size 身高（女居士 = 1）；各方向走路圖：n 格數、sec 一輪秒數、steps 一輪幾步、far 一輪走多遠（身高的倍數）、p0 兩腳並攏的那一格。
+   數字是 make_walk.py 從各人的影片量出來印的。多一位就加一行，再跑 make_sit.py、make_faces.py。 */
+const WK_LOOK = {
+  laywoman: { size: 1, zh: '女居士', en: 'Laywoman', gait: { front: { n: 16, sec: 1.58, steps: 2, far: .74, p0: 15 }, back: { n: 16, sec: 1.62, steps: 2, far: .76, p0: 6 }, side: { n: 16, sec: 2.12, steps: 3, far: 1.043, p0: 8 } } },
+  layman: { size: 1.04, zh: '男居士', en: 'Layman', gait: { front: { n: 16, sec: 1.54, steps: 2, far: 0.55, p0: 6 }, back: { n: 16, sec: 1.79, steps: 2, far: 0.55, p0: 13 }, side: { n: 16, sec: 1.46, steps: 2, far: 0.55, p0: 1 } } },
+  elder_woman: { size: 0.93, zh: '老奶奶', en: 'Grandmother', gait: { front: { n: 16, sec: 1.54, steps: 2, far: 0.504, p0: 4 }, back: { n: 16, sec: 1.83, steps: 2, far: 0.504, p0: 2 }, side: { n: 16, sec: 1.67, steps: 2, far: 0.504, p0: 13 } } },
+  elder_man: { size: 0.98, zh: '老爺爺', en: 'Grandfather', gait: { front: { n: 16, sec: 1.62, steps: 2, far: 0.536, p0: 3 }, back: { n: 16, sec: 1.83, steps: 2, far: 0.536, p0: 7 }, side: { n: 16, sec: 1.83, steps: 2, far: 0.536, p0: 4 } } },
+  youth: { size: 1.03, zh: '年輕人', en: 'Young adult', gait: { front: { n: 16, sec: 1.5, steps: 2, far: 0.665, p0: 3 }, back: { n: 16, sec: 1.5, steps: 2, far: 0.665, p0: 11 }, side: { n: 16, sec: 1.29, steps: 2, far: 0.665, p0: 7 } } },
+  child: { size: 0.74, zh: '小朋友', en: 'Child', gait: { front: { n: 16, sec: 1.29, steps: 2, far: 0.606, p0: 5 }, back: { n: 16, sec: 1.25, steps: 2, far: 0.606, p0: 2 }, side: { n: 16, sec: 1.42, steps: 2, far: 0.606, p0: 7 } } },
+};
+const wkLook = () => (Object.hasOwn(WK_LOOK, S.look) ? S.look : 'laywoman');   // 選了誰（S.look）
+const wkFace = k => `<span class="wkface"><i style="background-image:url('${wkArt('walk/faces')}');background-position:${Object.keys(WK_LOOK).indexOf(k) * 20}% 0"></i></span>`;
 const WK_STAND = 5;                                   // 禮拜圖裡背面合掌站好的那一格
 const WK_ACC = 4.2, WK_TURN = 200, WK_SETTLE = 280;   // 起步停步的快慢（步／秒²）、轉身和站定的淡入（毫秒）
 // 一拜的時間表 [到第幾格, 佔一拜的幾分之幾]：合掌、跪下、五體投地停一停、起身、合掌
 const WK_BOW = [[5, .06], [8, .15], [13, .3], [17, .4], [22, .64], [26, .74], [31, .86], [34, .95], [38, 1]];
+const WK_DOWN = 1700, WK_KNEEL = 12, WK_UP = 30;    // 坐下或起身多久（毫秒）、跪下的那一格、起身從哪一格開始
 const WK_STILL = [WK_STAND, 12, 19, 12];              // 減少動態：一拜只給這幾個定格
 const wkArt = k => { try { return (A3 && A3[k]) || null; } catch { return null; } };   // 內嵌版沒有立體圖
 const wkSheets = {};
@@ -7521,6 +7709,37 @@ function wkSheet(look, name) {
   }
   return wkSheets[k];
 }
+/* 選人物：三個殿右上角的按鈕、更多設定都開這一張。選了馬上換，記在 S.look */
+const WK_ICON = '<svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="7.5" r="3.5"/><path d="M3 20c0-4 2.8-6.5 6.5-6.5 1.4 0 2.6.3 3.6 1M15 17h6m-2-2 2 2-2 2M21 21h-6"/></svg>';
+const wkBtn = () => `<button class="hall-back wkbtn" data-look aria-label="${T('換人物', 'Change character')}">${WK_ICON}</button>`;
+function wkPick() {
+  const dlg = document.createElement('dialog'), keys = Object.keys(WK_LOOK); dlg.className = 'lbdlg wkdlg'; dlg.setAttribute('aria-labelledby', 'wkh');
+  dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button><h2 id="wkh">${T('選人物', 'Choose a character')}</h2>
+    <p>${T('在萬佛殿、往生延生堂和禪園裡，由這一位走路、禮佛、打坐。', 'This is who walks, bows and sits in the Buddha Hall, the Rebirth Hall and the Zen Garden.')}</p>
+    <div class="wkpick" role="radiogroup" aria-labelledby="wkh">${keys.map(k => `<button role="radio" data-k="${k}" aria-checked="${k === wkLook()}" tabindex="${k === wkLook() ? 0 : -1}">${wkFace(k)}<span>${T(WK_LOOK[k].zh, WK_LOOK[k].en)}</span></button>`).join('')}</div>
+    <p class="wkmsg" role="status"></p>`;
+  document.body.append(dlg);
+  const btns = [...dlg.querySelectorAll('[data-k]')], msg = dlg.querySelector('.wkmsg'), close = () => { dlg.close(); dlg.remove(); };
+  const mark = k => btns.forEach(b => { const on = b.dataset.k === k; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  async function pick(k) {
+    const was = wkLook(), man = typeof hallMan !== 'undefined' && hallMan && hallMan.el.isConnected ? hallMan : null;   // 不在殿裡就只記下來
+    mark(k); S.look = k; save();
+    if (!man) { msg.textContent = T(`選好了：${WK_LOOK[k].zh}`, `Chosen: ${WK_LOOK[k].en}`); return; }
+    msg.textContent = T('正在換…', 'Changing…');
+    const ok = await man.dress(k); if (wkLook() !== k) return;   // 又點了別人
+    if (ok) { msg.textContent = T(`換好了：${WK_LOOK[k].zh}`, `Changed to: ${WK_LOOK[k].en}`); return; }
+    S.look = was; save(); mark(was); msg.textContent = T('圖還沒下載到，連上網路再選一次。', 'The pictures did not download. Try again when you are online.');
+  }
+  btns.forEach((b, i) => {
+    b.onclick = () => pick(b.dataset.k);
+    b.onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 3, ArrowLeft: -1, ArrowUp: -3 }[e.key]; if (d) { e.preventDefault(); btns[(i + d + btns.length) % btns.length].focus(); } };
+  });
+  dlg.querySelector('.lbx').onclick = close;
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dlg.showModal(); btns.find(b => b.tabIndex === 0).focus();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-look]')) wkPick(); });
 /* 繞路：直線走得到就直走，不然走障礙四角之間最短的路 */
 function wkRoute(a, b, blocks) {
   const inside = (p, r) => Math.abs(p[0] - r.x) < r.rx && Math.abs(p[1] - r.y) < r.ry;
@@ -7548,24 +7767,24 @@ function wkRoute(a, b, blocks) {
   const path = []; for (let k = 1; k !== undefined; k = from[k]) path.unshift(pts[k]);
   return path;
 }
-function walker({ host, svg, room, look = 'laywoman', at }) {
+function walker({ host, svg, room, look = wkLook(), at }) {
   const layer = document.createElement('div'); layer.className = 'wkl'; layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `<div class="wk"><i></i><canvas width="${WK_W}" height="${WK_H}"></canvas></div>`;
   layer.style.width = `${room.box[0]}px`; layer.style.height = `${room.box[1]}px`;
   svg.after(layer);
   const fig = layer.firstChild, shade = fig.firstChild, g = fig.lastChild.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)'), pos = { x: at[0], y: at[1] };
-  const tall = y => room.per * (y - room.horizon), world = p => ({ X: (p[0] - room.cx) / tall(p[1]), z: WK_DEPTH / tall(p[1]) });
-  let pose = { s: 'bow_back', f: WK_STAND, flip: false }, old = null, fade = 1, fadeMs = WK_TURN, trip = null, rite = null, raf = 0, last = 0, turn = 0, shown = false, gone = false;
+  const tall = y => room.per * (y - room.horizon), size = () => WK_LOOK[look].size, world = p => ({ X: (p[0] - room.cx) / tall(p[1]), z: WK_DEPTH / tall(p[1]) });
+  let pose = { s: 'bow_back', f: WK_STAND, flip: false }, old = null, fade = 1, fadeMs = WK_TURN, trip = null, rite = null, seat = null, low = null, raf = 0, last = 0, turn = 0, swap = 0, shown = false, gone = false;
 
   function fit() {   // 跟場景 svg 對齊
     const m = svg.getScreenCTM(), h = host.getBoundingClientRect(); if (!m) return;
     layer.style.transform = `translate(${m.e - h.left}px, ${m.f - h.top}px) scale(${m.a})`;
   }
-  const place = () => { fig.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) scale(${(tall(pos.y) / WK_TALL).toFixed(4)})`; };
+  const place = () => { fig.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) scale(${(tall(pos.y) * size() / WK_TALL).toFixed(4)})`; };
   function stamp(p, w) {   // 一個姿勢：相鄰兩格依比例疊起來
     const sh = wkSheet(look, p.s); if (!sh.ok || w <= 0) return false;
-    const n = sh.im.naturalWidth / WK_W, i = Math.floor(p.f), t = p.f - i, wrap = p.s !== 'bow_back';
+    const n = sh.im.naturalWidth / WK_W, i = Math.floor(p.f), t = p.f - i, wrap = p.s.startsWith('walk');
     g.setTransform(p.flip ? -1 : 1, 0, 0, 1, p.flip ? WK_W : 0, 0);
     for (const [k, a] of [[i, 1 - t], [i + 1, t]]) {
       if (a < .01) continue;
@@ -7581,8 +7800,8 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
     const [dark, warm] = room.light ? room.light(pos.x, pos.y) : [0, 0];
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
     for (const [c, a] of [['#ffb870', warm], ['#0c0504', dark]]) if (a > 0) { g.globalAlpha = a; g.fillStyle = c; g.fillRect(0, 0, WK_W, WK_H); }
-    const low = pose.s === 'bow_back' ? Math.max(0, Math.min(1, (pose.f - 9) / 6, (35 - pose.f) / 6)) : 0;   // 跪拜時影子變寬
-    shade.style.transform = `scale(${(1 + low * .55).toFixed(3)}, ${(1 + low * .3).toFixed(3)})`;
+    const wide = pose.s === 'sit' ? 1 : pose.s === 'bow_back' ? Math.max(0, Math.min(1, (pose.f - 9) / 6, (35 - pose.f) / 6)) : 0;   // 跪拜時影子變寬
+    shade.style.transform = `scale(${(1 + wide * .55).toFixed(3)}, ${(1 + wide * .3).toFixed(3)})`;
     if (ok && !shown) { shown = true; layer.classList.add('on'); }
   }
   function show(next, ms = WK_TURN) {   // 換姿勢：換圖或翻面才淡入，同一張圖直接接下去
@@ -7596,8 +7815,9 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
     if (old) { fade = Math.min(1, fade + dt * 1000 / fadeMs); if (fade === 1) old = null; }
     if (trip) stride(dt);
     if (rite) bowing(now);
+    if (low) lowering(now);
     place(); draw();
-    raf = trip || rite || old ? requestAnimationFrame(tick) : 0; if (!raf) fig.classList.remove('go');
+    raf = trip || rite || low || old ? requestAnimationFrame(tick) : 0; if (!raf) fig.classList.remove('go');
   }
   function stride(dt) {
     const t = trip, left = t.end - t.u;
@@ -7605,13 +7825,13 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
     t.u = Math.min(t.end, t.u + t.v * dt);
     let s = (t.u - t.from) / (t.end - t.from) * t.len, i = 0;
     while (i < t.legs.length - 1 && s > t.legs[i].len) s -= t.legs[i++].len;
-    const l = t.legs[i], k = Math.min(1, s / l.len), X = l.a.X + (l.b.X - l.a.X) * k, z = l.a.z + (l.b.z - l.a.z) * k, h = WK_DEPTH / z, G = WK_GAIT[l.way];
+    const l = t.legs[i], k = Math.min(1, s / l.len), X = l.a.X + (l.b.X - l.a.X) * k, z = l.a.z + (l.b.z - l.a.z) * k, h = WK_DEPTH / z, G = WK_LOOK[look].gait[l.way];
     pos.x = room.cx + X * h; pos.y = room.horizon + h / room.per;
     show({ s: `walk_${l.way}`, f: G.p0 + t.u * G.n / G.steps, flip: l.flip });
     if (t.end - t.u < .004) { trip = null; pos.x = t.goal[0]; pos.y = t.goal[1]; stand(t.face || l.way, l.flip); t.then && t.then(); }
   }
   function stand(way, flip = false) {
-    show(way === 'back' ? { s: 'bow_back', f: WK_STAND, flip: false } : { s: `walk_${way}`, f: WK_GAIT[way].p0, flip }, WK_SETTLE);
+    show(way === 'back' ? { s: 'bow_back', f: WK_STAND, flip: false } : { s: `walk_${way}`, f: WK_LOOK[look].gait[way].p0, flip }, WK_SETTLE);
     wake();
   }
   function bowing(now) {
@@ -7623,8 +7843,33 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
     const [f1, t1] = WK_BOW[i], [f0, t0] = i ? WK_BOW[i - 1] : [k ? 3 : WK_STAND, 0];
     pose = { ...pose, f: f0 + (f1 - f0) * (p - t0) / (t1 - t0) };
   }
+  // 坐下：合掌、跪下，再淡入盤坐；起身倒過來。位置同時從站的地方移到蒲團上
+  function lowering(now) {
+    if (!low.t0) low.t0 = now;
+    const L = low, q = Math.min(1, (now - L.t0) / (still.matches ? 1 : WK_DOWN)), e = q * q * (3 - 2 * q);
+    pos.x = L.a.x + (L.b.x - L.a.x) * e; pos.y = L.a.y + (L.b.y - L.a.y) * e;
+    if (L.down) {
+      if (q < .62) show({ s: 'bow_back', f: WK_STAND + (WK_KNEEL - WK_STAND) * q / .62, flip: false });
+      else if (pose.s !== 'sit') show(wkSheet(look, 'sit').ok ? { s: 'sit', f: 0, flip: false } : { s: 'bow_back', f: WK_KNEEL, flip: false }, 560);
+    } else show({ s: 'bow_back', f: q < .3 ? WK_UP : WK_UP + (38 - WK_UP) * (q - .3) / .7, flip: false }, 420);
+    if (q < 1) return;
+    low = null; fig.classList.toggle('sit', L.down);
+    if (!L.down) { seat = null; pose = { ...pose, f: WK_STAND }; }
+    L.then && L.then();
+  }
+  async function sit(x, y, then) {
+    if (seat || rite) return;
+    turn++; trip = null; seat = { x: pos.x, y: pos.y };
+    await Promise.all([wkSheet(look, 'bow_back').ready, wkSheet(look, 'sit').ready]); if (gone) return;
+    low = { down: true, t0: 0, a: { ...seat }, b: { x, y }, then }; wake();
+  }
+  function rise(then) {
+    if (!seat || low) return;
+    fig.classList.remove('sit'); low = { down: false, t0: 0, a: { x: pos.x, y: pos.y }, b: seat, then }; wake();
+  }
   async function walk(x, y, { face, then } = {}) {
-    if (rite) return;
+    if (rite || low) return;
+    if (seat) return rise(() => walk(x, y, { face, then }));
     const id = ++turn, h0 = Math.min(Math.max(y, room.top), room.bot);
     const goal = [Math.min(Math.max(x, room.left(h0)), room.right(h0)), h0], r = tall(h0);
     const on = (room.blocks || []).find(b => Math.abs(goal[0] - b.x) < b.rx && Math.abs(goal[1] - b.y) < b.ry);
@@ -7637,18 +7882,29 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
     const path = wkRoute([pos.x, pos.y], goal, room.blocks || []);
     if (Math.hypot(goal[0] - pos.x, goal[1] - pos.y) < r * .03) { trip = null; if (face) stand(face); then && then(); return; }
     const legs = path.slice(1).map((q, i) => {
-      const a = world(path[i]), b = world(q), dx = b.X - a.X, dz = b.z - a.z, way = Math.abs(dx) > Math.abs(dz) ? 'side' : dz > 0 ? 'back' : 'front', G = WK_GAIT[way];
-      return { a, b, way, flip: way === 'side' && dx < 0, len: Math.max(1e-4, Math.hypot(dx, dz) / G.far * G.steps) };
+      const a = world(path[i]), b = world(q), dx = b.X - a.X, dz = b.z - a.z, way = Math.abs(dx) > Math.abs(dz) ? 'side' : dz > 0 ? 'back' : 'front', G = WK_LOOK[look].gait[way];
+      return { a, b, way, flip: way === 'side' && dx < 0, len: Math.max(1e-4, Math.hypot(dx, dz) / (G.far * size()) * G.steps) };
     });
-    const len = legs.reduce((s, l) => s + l.len, 0), G = WK_GAIT[legs[0].way], u0 = trip ? trip.u % 1 : 0;
+    const len = legs.reduce((s, l) => s + l.len, 0), G = WK_LOOK[look].gait[legs[0].way], u0 = trip ? trip.u % 1 : 0;
     trip = { legs, len, goal, face, then, from: u0, u: u0, end: Math.max(Math.ceil(u0 + .3), Math.round(u0 + len)), v: trip ? trip.v : 0, top: G.steps / G.sec * (1.12 + Math.min(1, len / 16) * .55) };
     wake();
   }
-  const ready = wkSheet(look, 'bow_back').ready.then(() => { if (!gone) { fit(); place(); draw(); for (const w of ['back', 'front', 'side']) wkSheet(look, `walk_${w}`); } });
+  // 換人物：新的圖全部好了才換；走路或禮佛做到一半就等做完。回傳有沒有換成
+  async function dress(next) {
+    const id = ++swap;
+    if (next === look) return true;
+    const all = await Promise.all(['bow_back', 'walk_front', 'walk_back', 'walk_side', 'sit'].map(n => wkSheet(next, n).ready));
+    while (!gone && layer.isConnected && id === swap && (trip || rite || low || old)) await new Promise(r => setTimeout(r, 80));
+    if (gone || id !== swap) return true;
+    if (!all.every(Boolean)) return false;
+    look = next; if (pose.s.startsWith('walk')) pose = { ...pose, f: WK_LOOK[look].gait[pose.s.slice(5)].p0 };
+    place(); draw(); return true;
+  }
+  const ready = wkSheet(look, 'bow_back').ready.then(() => { if (!gone) { fit(); place(); draw(); for (const w of ['walk_back', 'walk_front', 'walk_side', ...(wkArt(`walk/${look}_sit`) ? ['sit'] : [])]) wkSheet(look, w); } });
   const watch = new ResizeObserver(fit); watch.observe(host); fit(); place();
   return {
-    pos, ready, walk, tall, el: layer,
-    face: way => { if (!trip && !rite) stand(way); },
+    pos, ready, walk, sit, rise, dress, tall, el: layer, seated: () => !!seat, light: () => { place(); draw(); },
+    face: way => { if (!trip && !rite && !seat) stand(way); },
     stop: () => { turn++; trip = null; },
     bow(n, ms) { turn++; trip = null; show({ s: 'bow_back', f: WK_STAND, flip: false }); rite = { n, ms, t0: 0 }; wake(); },
     gone() { gone = true; cancelAnimationFrame(raf); watch.disconnect(); layer.remove(); },
@@ -7660,8 +7916,16 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
 .wk{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}.wk.go{will-change:transform}
 .wk canvas{position:absolute;left:${-WK_W / 2}px;top:${-WK_FOOT}px;width:${WK_W}px;height:${WK_H}px}
 .wk i{position:absolute;left:-78px;top:-24px;width:156px;height:46px;border-radius:50%;background:radial-gradient(closest-side,rgba(4,1,0,.72),rgba(4,1,0,.42) 45%,rgba(4,1,0,0))}
+.wk.sit canvas{transform-origin:50% 97%;animation:wkbreath 10s ease-in-out infinite}@keyframes wkbreath{40%{transform:scale(1.008,1.016)}}
 .ovopen .wkl{visibility:hidden}
-@media (prefers-reduced-motion:reduce){.wkl{transition:none}}`;
+.wkpick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 4px}
+.wkpick button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 11px;border:2px solid transparent;border-radius:16px;background:var(--surface-2);color:var(--ink);font-size:15px}
+.wkpick button[aria-checked=true]{border-color:var(--accent);font-weight:600}.wkpick button[aria-checked=true]::after{content:'✓';position:absolute;top:6px;right:7px;width:22px;height:22px;border-radius:50%;background:#a8432c;color:#fff;font:700 14px/22px sans-serif}
+.wkpick button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wkpick button{overflow:hidden;padding-top:0}.wkface{display:block;align-self:stretch;margin:0 -4px 3px;height:138px;position:relative;background:linear-gradient(#f3e8d2,#d9c6a2)}.wkface i{position:absolute;left:50%;bottom:0;width:92px;height:138px;margin-left:-46px;background-size:600% 100%;background-repeat:no-repeat}
+.wkmsg{min-height:1.5em;margin:8px 0 0;text-align:center;font-size:14px;color:var(--ink-2)}
+.wkbtn{flex:none}.wkbtn svg{width:22px;height:22px}
+@media (prefers-reduced-motion:reduce){.wkl{transition:none}.wk.sit canvas{animation:none}}`;
   document.head.append(css);
 }
 
@@ -7681,6 +7945,7 @@ const HALL_CUSH = HALL_ROWS.flatMap((y, r) => { const l = hallLeft(y), w = 400 -
 const HALL3 = { box: [400, 860], cx: 200, horizon: 297.5, per: .2857, top: 556, rows: [590, 640, 697], walkMax: 736, bow: 5000 };
 const hallIs3 = () => !!wkArt('rooms/hall');
 const hall3Tall = y => HALL3.per * (y - HALL3.horizon), hall3Left = y => 24 - (y - 543) * .1;
+const hall3Cush = c => `<g data-cu="${c.id}" class="hcu">${tpCushionR(c.x, c.y, hall3Tall(c.y) * .5, tpId('dusk'))}</g>`;
 const HALL3_CUSH = HALL3.rows.flatMap((y, r) => [0, 1, 2, 3].map(k => ({ id: r * 4 + k, x: 200 + (k - 1.5) * hall3Tall(y) * .72, y })));
 const hallCush = () => (hallIs3() ? HALL3_CUSH : HALL_CUSH);
 const hall3Stand = y => y + hall3Tall(y) * .19;   // 站在拜墊前的地上，跪下去膝蓋才會在墊子上
@@ -7701,7 +7966,7 @@ async function hallFetchOffers() {
 
 // 畫面在 temple.js；供品、供燈可以點，打開特寫（offer_view.js）
 function hallScene() {
-  if (hallIs3()) return tpHall3Scene(HALL3_CUSH.map(c => `<g data-cu="${c.id}" class="hcu" filter="url(#${tpId('dusk')})">${tpCushion(c.x, c.y, hall3Tall(c.y) / 84)}</g>`).join(''), hallOfferSvg(), T('萬佛殿', 'Hall of Ten Thousand Buddhas'));
+  if (hallIs3()) return tpHall3Scene(HALL3_CUSH.map(hall3Cush).join(''), hallOfferSvg(), T('萬佛殿', 'Hall of Ten Thousand Buddhas'));
   const cush = HALL_CUSH.map(c => `<g data-cu="${c.id}" class="hcu">${tpCushion(c.x, c.y, hallScale(c.y))}</g>`).join('');
   return tpHallScene(cush, hallOfferSvg(), T('萬佛殿', 'Hall of Ten Thousand Buddhas'));
 }
@@ -7709,8 +7974,8 @@ const HALL_DOOR = '<svg class="i" viewBox="0 0 24 24"><path d="M5 21V10a7 7 0 0 
 const hallOfferSvg = () => (hallIs3() ? tpOfferings(ovCount, TP_HALL3_SPOT, false, true) : tpOfferings(ovCount, TP_HALL_SPOT));
 const hallLampsSvg = n => (hallIs3() ? hallLamps3Svg(n) : hallLamps2Svg(n));
 // 立體版的燈擺在供桌前的石階上，燈愈多，地上愈亮
-const hallLamps3Svg = n => `${n ? `<ellipse cx="200" cy="548" rx="${tpF(40 + Math.min(n, 24) * 4)}" ry="${tpF(12 + Math.min(n, 24))}" fill="url(#${tpId('pool')})" pointer-events="none"/>` : ''}<g transform="translate(0 14)">${hallLamps2Svg(n)}</g>`;
-const hallLamps2Svg = n => `<rect x="92" y="500" width="216" height="32" fill="transparent"/>${tpLampRow(n, HALL_LAMP_SLOTS)}${n > HALL_LAMP_SLOTS ? `<text x="312" y="523" font-size="10" fill="#f2cf6a">+${n - HALL_LAMP_SLOTS}</text>` : ''}`;
+const hallLamps3Svg = (n, art = 'oil_lamp') => `${n ? `<ellipse cx="200" cy="548" rx="${tpF(40 + Math.min(n, 24) * 4)}" ry="${tpF(12 + Math.min(n, 24))}" fill="url(#${tpId('pool')})" pointer-events="none"/>` : ''}<g transform="translate(0 14)">${hallLamps2Svg(n, art)}</g>`;
+const hallLamps2Svg = (n, art) => `<rect x="92" y="500" width="216" height="32" fill="transparent"/>${tpLampRow(n, HALL_LAMP_SLOTS, art)}${n > HALL_LAMP_SLOTS ? `<text x="312" y="523" font-size="10" fill="#f2cf6a">+${n - HALL_LAMP_SLOTS}</text>` : ''}`;
 // 自己的角色：頭像當頭，身穿海青。.up 是面向佛（背對我們）；禮佛時依站、跪、五體投地三個姿勢換，頭跟著低下去
 function hallMeSvg() {
   const head = PROFILE.avatarSvg ? PROFILE.avatarSvg(24) : LOTUS.replaceAll('SZ', 24);
@@ -7748,6 +8013,7 @@ function hallStatus() {
   if (!btn) return;
   btn.disabled = hallAt == null || hallBusy;
   msg.textContent = hallBusy ? T('禮佛中…', 'Bowing…') : hallAt != null ? T('在拜墊前了，可以禮佛。', 'You are at a cushion. You may bow.') : T('點地上的黃色拜墊，走過去禮佛。', 'Tap a yellow cushion to walk to it and bow.');
+  if (!app.querySelector('#hpr')) return;   // 往生延生堂只有禮佛
   app.querySelector('#hpr b').textContent = T(`${h.praise} 次`, `${h.praise}×`);
   app.querySelector('#hcf b').textContent = T(`${h.cf} 天`, `${h.cf} d`);
   app.querySelector('#hcount').textContent = T(`今天 ${h.day === today() ? h.bows : 0} 拜`, `${h.day === today() ? h.bows : 0} bows today`);
@@ -7792,28 +8058,30 @@ function hallRecite(kind) {
   document.body.append(box); box.showModal();
   recTimer = setTimeout(() => step(0), cf ? REC_QUIET : 700);
 }
+// 點拜墊：走過去；點供品：看特寫；點地板：走到那裡
+function hallTap(e, svg, cush) {
+  if (hallBusy) return;
+  const ded = app.querySelector('#hded'); if (hallMan && ded) ded.hidden = true;   // 要走動了，迴向偈收起來，才看得到路
+  const cu = e.target.closest('[data-cu]');
+  if (cu) { const c = cush[+cu.dataset.cu]; hallAt = null; hallStatus(); return hallWalk(c.x, hallMan ? hall3Stand(c.y) : c.y + 1, () => { hallAt = c.id; hallStatus(); }); }
+  const of = e.target.closest('[data-of]'); if (of) return offerView(of.dataset.of);
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  if (p.y < (hallMan ? HALL3.top - 12 : HALL_FLOOR.top)) return;
+  hallAt = null; hallWalk(p.x, p.y); hallStatus();
+}
 function hall() {
   hallAt = null; hallBusy = false; hallOffers = null; hallPos = { x: 200, y: 720 };
   app.innerHTML = `<section class="hall" aria-label="${T('萬佛殿', 'Hall of Ten Thousand Buddhas')}">${hallScene()}
     <header class="hall-top"><button class="hall-back" id="hback" aria-label="${T('回首頁', 'Home')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span></header>
+      <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span>${hallIs3() ? wkBtn() : ''}</header>
     <button class="hdoor l" id="hdoorl">${HALL_DOOR}<span>${T('往生<br>延生堂', 'Rebirth & Long-Life Hall')}</span></button>
     <button class="hdoor r" id="hdoorr">${HALL_DOOR}<span>${T('禪園', 'Zen Garden')}</span></button>
     <div class="hall-bot"><p class="hall-ded" id="hded" hidden>${T('願以此功德，普及於一切，我等與眾生，皆共成佛道。', 'May this merit reach every being, and may we and all beings together realize the Buddha way.')}<cite>${T('《法華經・化城喻品》', 'Lotus Sūtra, ch. 7')}</cite></p>
       <p class="hall-msg" id="hmsg" role="status"></p><div class="hall-acts four"><button class="glass" id="hlampbtn"><span>${T('供養', 'Offer')}</span><b id="hlampn">…</b></button><button class="glass" id="hbow" disabled><span>${T('禮佛', 'Bow')}</span><b>${T('三拜', '×3')}</b></button><button class="glass" id="hpr"><span>${T('讚佛', 'Praise')}</span><b></b></button><button class="glass" id="hcf"><span>${T('懺悔', 'Repent')}</span><b></b></button></div></div></section>`;
   const svg = app.querySelector('.hall svg'), me = app.querySelector('#hme');
   if (hallMan) { hallMan.gone(); hallMan = null; }
-  if (hallIs3()) hallEnter(svg); else { me.innerHTML = hallMeSvg(); hallPlace(); }
-  svg.addEventListener('click', e => {
-    if (hallBusy) return;
-    if (hallMan) app.querySelector('#hded').hidden = true;   // 要走動了，迴向偈收起來，才看得到路
-    const cu = e.target.closest('[data-cu]');
-    if (cu) { const c = hallCush()[+cu.dataset.cu]; hallAt = null; hallStatus(); return hallWalk(c.x, hallMan ? hall3Stand(c.y) : c.y + 1, () => { hallAt = c.id; hallStatus(); }); }
-    const of = e.target.closest('[data-of]'); if (of) return offerView(of.dataset.of);
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    if (p.y < (hallMan ? HALL3.top - 12 : HALL_FLOOR.top)) return;
-    hallAt = null; hallWalk(p.x, p.y); hallStatus();
-  });
+  if (hallIs3()) hallEnter(svg, HALL3_CUSH, '.hall-acts'); else { me.innerHTML = hallMeSvg(); hallPlace(); }
+  svg.addEventListener('click', e => hallTap(e, svg, hallCush()));
   app.querySelector('#hback').onclick = () => go('home');
   app.querySelector('#hdoorl').onclick = () => go('rebirth');
   app.querySelector('#hdoorr').onclick = () => go('garden');
@@ -7824,11 +8092,11 @@ function hall() {
   hallStatus(); hallLoadLamps();
 }
 // 人物進殿：先量下面的按鈕多高，走不到按鈕後面；被按鈕擋住的那一排拜墊收起來
-function hallEnter(svg) {
-  const hall = app.querySelector('.hall'), m = svg.getScreenCTM(), top = app.querySelector('.hall-acts').getBoundingClientRect().top - 26;
-  const bot = Math.min(HALL3.walkMax, (top - m.f) / m.d), open = HALL3_CUSH.filter(c => hall3Stand(c.y) <= bot);
+function hallEnter(svg, cush, panel, side = 0) {   // panel：最上面一塊按鈕；side：兩旁的牌位架佔掉多寬（y 656 以上）
+  const hall = app.querySelector('.hall'), m = svg.getScreenCTM(), top = app.querySelector(panel).getBoundingClientRect().top - (side ? 14 : 26);
+  const bot = Math.min(HALL3.walkMax, (top - m.f) / m.d), open = cush.filter(c => hall3Stand(c.y) <= bot);
   svg.querySelectorAll('[data-cu]').forEach(g => { if (!open.some(c => c.id === +g.dataset.cu)) g.remove(); });
-  const edge = y => hall3Left(y) + hall3Tall(y) * .2;
+  const edge = y => (side && y < 656 ? side : hall3Left(y)) + hall3Tall(y) * .2;
   hallMan = walker({ host: hall, svg, at: [200, bot], room: { ...HALL3, bot, left: edge, right: y => 400 - edge(y), light: hall3Light,
     blocks: open.map(c => ({ x: c.x, y: c.y, rx: hall3Tall(c.y) * .34, ry: hall3Tall(c.y) * .135 })) } });
 }
@@ -7902,15 +8170,23 @@ SUBVIEWS.push('hall');
   document.head.append(css);
 }
 
-/* ---------- 往生延生堂：中阿彌陀佛、左地藏菩薩、右藥師佛（自繪 SVG）。左架往生蓮位（黃），右架延生祿位（紅）；堂內念佛 ----------
+/* ---------- 往生延生堂：中阿彌陀佛、左地藏菩薩、右藥師佛。左架往生蓮位（黃），右架延生祿位（紅）；堂內念佛 ----------
+   公開版是立體繪本的殿堂，可以走路、到拜墊前禮佛（和萬佛殿共用 hall.js 的走路、禮佛，拜數和福報也算在一起）；內嵌版沒有圖，用自繪 SVG。
    從萬佛殿左邊的門進來。牌位、供品來自福報商店（offerings.js）；念佛聲在 ambient.js。build 插在 hall.js 之後。 */
 const RB_RACK = { w: 3, y: 315 }; // 兩個牌位架（供桌兩側）
 const rbPref = () => (S.rebirth = Object.assign({ chant: true, vol: .8 }, S.rebirth));
 
+const rbIs3 = () => !!wkArt('rooms/rebirth');
+const RB3_CUSH = [608, 664].flatMap((y, r) => [0, 1, 2].map(k => ({ id: r * 3 + k, x: 200 + (k - 1) * hall3Tall(y) * .74, y })));   // 兩旁是牌位架，一排三個
+const RB3_SIDE = 104;
 // 畫面在 temple.js
+const rbNames = () => [T('地藏菩薩', 'Kṣitigarbha'), T('阿彌陀佛', 'Amitābha'), T('藥師佛', 'Medicine Buddha')];
+const rbLampsSvg = () => hallLamps3Svg(ovCount('lamp'), 'rb_oil_lamp');
+const rbScene3 = (dim, cush) => tpRebirth3Scene({ racks: ['w', 'y'].map(k => tpRack3(k, tabsOn().filter(t => t.k === k), T(TABLET[k][0], k === 'w' ? 'Rebirth' : 'Long life'))).join(''), offers: rbOfferSvg(), lamps: rbLampsSvg(), names: rbNames(), dim,
+  cush: cush ? RB3_CUSH.map(hall3Cush).join('') : '', label: T('往生延生堂：中間阿彌陀佛，左邊地藏菩薩，右邊藥師佛', 'Rebirth & Long-Life Hall: Amitābha in the centre, Kṣitigarbha on the left, the Medicine Buddha on the right') });
 const rbRack = k => tpRack(k, RB_RACK[k], tabsOn().filter(t => t.k === k), TAB_MAX, T(TABLET[k][0], k === 'w' ? 'Rebirth' : 'Long life'));
-const rbOfferSvg = () => tpOfferings(ovCount, TP_RB_SPOT, false);
-const rbScene = (dim = '') => tpRebirthScene(rbRack('w') + rbRack('y'), rbOfferSvg(), [T('地藏菩薩', 'Kṣitigarbha'), T('阿彌陀佛', 'Amitābha'), T('藥師佛', 'Medicine')],
+const rbOfferSvg = () => (rbIs3() ? tpOfferings(ovCount, TP_RB3_SPOT, false, 'rb') : tpOfferings(ovCount, TP_RB_SPOT, false));
+const rbScene = (dim = '', cush = false) => rbIs3() ? rbScene3(dim, cush) : tpRebirthScene(rbRack('w') + rbRack('y'), rbOfferSvg(), [T('地藏菩薩', 'Kṣitigarbha'), T('阿彌陀佛', 'Amitābha'), T('藥師佛', 'Medicine')],
   T('往生延生堂：中間阿彌陀佛，左邊地藏菩薩，右邊藥師佛', 'Rebirth & Long-Life Hall: Amitābha in the centre, Kṣitigarbha on the left, the Medicine Buddha on the right'), dim);
 function rbSheet(k) {
   const list = tabsOn().filter(t => t.k === k), tb = TABLET[k];
@@ -7934,25 +8210,37 @@ function rbChantUi() {
   b.setAttribute('aria-pressed', on);
   b.innerHTML = `<span>${on ? T('念佛中', 'Reciting') : T('念佛', 'Recite')}</span><b>${on ? gl('stop') + T(' 停', ' Stop') : gl('play') + T(' 南無阿彌陀佛', ' Namo Amitābha')}</b>`;
 }
+// 供品、燈有變動，只換那兩塊
+function rbRefresh() {
+  const g = app.querySelector('#rboff'), l = app.querySelector('#rblamps');
+  if (g) g.innerHTML = rbOfferSvg(); if (l) l.innerHTML = rbLampsSvg();
+}
 function rebirth() {
+  const is3 = rbIs3();
+  if (hallMan) { hallMan.gone(); hallMan = null; }
+  hallAt = null; hallBusy = false;
   const p = rbPref(), w = tabsOn().filter(t => t.k === 'w').length, y = tabsOn().filter(t => t.k === 'y').length;
-  app.innerHTML = `<section class="hall rbhall" aria-label="${T('往生延生堂', 'Rebirth & Long-Life Hall')}">${rbScene()}
+  app.innerHTML = `<section class="hall rbhall" aria-label="${T('往生延生堂', 'Rebirth & Long-Life Hall')}">${rbScene('', true)}
     <header class="hall-top"><button class="hall-back" id="rbback" aria-label="${T('回萬佛殿', 'Back to the Buddha Hall')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div><h1>${T('往生延生堂', 'Rebirth & Long-Life Hall')}</h1><small>${T(`往生蓮位 ${w}・延生祿位 ${y}・點牌位架看名字`, `${w} rebirth · ${y} long-life tablets · tap a rack to see names`)}</small></div></header>
-    <div class="hall-bot"><details class="rbded"><summary>${T('迴向偈', 'Dedication verse')}</summary><p>${T('願消三障諸煩惱，願得智慧真明了，普願災障悉消除，世世常行菩薩道。', 'May the three obstacles and all afflictions be dispelled; may true wisdom shine clear; may all calamities and obstacles be cleared away, and life after life may we walk the bodhisattva path.')}</p></details>
-      <label class="rbvol"><span>${T('音量', 'Volume')}</span><input type="range" id="rbvol" min="0" max="1" step=".05" value="${p.vol}" aria-label="${T('念佛音量', 'Chant volume')}"></label>
-      <div class="hall-acts"><button class="glass" id="rbtab"><span>${T('立牌位', 'Tablets')}</span><b>${T('福報商店', 'Merit Shop')}</b></button><button class="glass" id="rbchant" aria-pressed="false"></button></div></div></section>`;
+      <div><h1>${T('往生延生堂', 'Rebirth & Long-Life Hall')}</h1><small>${T(`往生蓮位 ${w}・延生祿位 ${y}・點牌位架看名字`, `${w} rebirth · ${y} long-life tablets · tap a rack to see names`)}</small></div>${is3 ? wkBtn() : ''}</header>
+    <div class="hall-bot">${is3 ? '<p class="hall-msg" id="hmsg" role="status"></p>' : ''}<div class="rbrow"><details class="rbded"><summary>${T('迴向偈', 'Dedication verse')}</summary><p>${T('願消三障諸煩惱，願得智慧真明了，普願災障悉消除，世世常行菩薩道。', 'May the three obstacles and all afflictions be dispelled; may true wisdom shine clear; may all calamities and obstacles be cleared away, and life after life may we walk the bodhisattva path.')}</p></details>
+      <label class="rbvol"><span>${T('音量', 'Volume')}</span><input type="range" id="rbvol" min="0" max="1" step=".05" value="${p.vol}" aria-label="${T('念佛音量', 'Chant volume')}"></label></div>
+      <div class="hall-acts${is3 ? ' rb3' : ''}"><button class="glass" id="rbtab"><span>${T('立牌位', 'Tablets')}</span><b>${T('福報商店', 'Merit Shop')}</b></button>${is3 ? `<button class="glass" id="hbow" disabled><span>${T('禮佛', 'Bow')}</span><b>${T('三拜', '×3')}</b></button>` : ''}<button class="glass" id="rbchant" aria-pressed="false"></button></div></div></section>`;
   app.querySelector('#rbback').onclick = () => go('hall');
   app.querySelector('#rbtab').onclick = () => { shopTab = 'offer'; go('shop'); setTimeout(() => app.querySelector('#stab')?.scrollIntoView({ block: 'start' }), 50); };
   app.querySelectorAll('[data-rack]').forEach(g => g.addEventListener('click', () => rbSheet(g.dataset.rack)));
-  app.querySelector('.rbhall svg').addEventListener('click', e => { const of = e.target.closest('[data-of]'); if (of) offerView(of.dataset.of); });
+  const svg = app.querySelector('.rbhall svg.scene');
+  if (is3) {
+    hallEnter(svg, RB3_CUSH, '.hall-bot', RB3_SIDE); hallStatus(); app.querySelector('#hbow').onclick = hallBow;
+    svg.addEventListener('click', e => { if (!e.target.closest('[data-rack]')) hallTap(e, svg, RB3_CUSH); });
+  } else svg.addEventListener('click', e => { const of = e.target.closest('[data-of]'); if (of) offerView(of.dataset.of); });
   app.querySelector('#rbvol').oninput = e => { p.vol = +e.target.value; ambSetVol(p.vol); save(); };
   app.querySelector('#rbchant').onclick = () => { if (ambKind === 'chant') { ambStop(); p.chant = false; } else { ambVol = p.vol; ambStart('chant'); p.chant = true; } save(); rbChantUi(); };
   // 從門走進來（使用者剛點過）就直接開始念佛；網址直接打開的話瀏覽器不准自動出聲，等使用者點
   if (p.chant && ambKind !== 'chant') { ambVol = p.vol; ambStart('chant'); setTimeout(() => { if (ambCtx && ambCtx.state !== 'running') ambStop(); rbChantUi(); }, 400); }
   rbChantUi();
   // 排行榜上別人的供品也擺上來
-  if (!hallOffers) hallFetchOffers().then(() => { const g = app.querySelector('#rboff'); if (view === 'rebirth' && g) g.innerHTML = rbOfferSvg(); });
+  if (!hallOffers) hallFetchOffers().then(() => { if (view === 'rebirth') rbRefresh(); });
 }
 VIEWS.rebirth = rebirth;
 SUBVIEWS.push('rebirth');
@@ -7960,6 +8248,8 @@ SUBVIEWS.push('rebirth');
   const css = document.createElement('style');
   css.textContent = `.rbhall,body.onhall .rbhall{background:#1c0e07}.rbrack{cursor:pointer}.rbrack:hover .rbbox{fill:#5a2a18}
 .rbded{margin:0 0 8px;padding:8px 14px;border-radius:14px;background:rgba(26,10,6,.72);color:#f6e2b0;font-size:12.5px}.rbded summary{cursor:pointer;text-align:center}.rbded p{margin:6px 0 2px;font:14px/1.6 var(--serif);text-align:center}
+.rbrow{display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:start}.rbded[open]{grid-column:1/-1}.rbded:not([open]) summary{list-style-position:inside}
+.hall-acts.rb3{grid-template-columns:1fr 1fr 1.35fr;gap:8px}.rb3 .glass{padding-left:6px;padding-right:6px;align-items:center;text-align:center}.rb3 .glass b{font-size:15px;white-space:nowrap}
 .rbvol{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:6px 14px;border-radius:99px;background:rgba(26,10,6,.6);font-size:12.5px;color:#f6e2b0}
 .rbvol input{flex:1;accent-color:#e0b84a}
 .rbhall .glass{background:rgba(44,14,52,.66);border-color:rgba(255,224,138,.5)}
@@ -7967,8 +8257,9 @@ SUBVIEWS.push('rebirth');
   document.head.append(css);
 }
 
-/* ---------- 禪園：休息用。廊下看出去的園子，三種聲音三個時辰（自繪 SVG） ----------
-   從萬佛殿右邊的門進來。聲音三選一：自然／輕音樂／靜默（ambient.js）；可設休息計時，時間到敲三聲磬；可開呼吸引導。
+/* ---------- 禪園：休息用。廊下看出去的園子，三種聲音三個時辰 ----------
+   公開版是立體繪本的園子（清晨、黃昏、月夜三張圖），可以走到蒲團坐下來打坐；內嵌版沒有圖，用下面的自繪 SVG。
+   從萬佛殿右邊的門進來。聲音三選一：自然／輕音樂／靜默（ambient.js）；可設計時，時間到敲三聲磬；可開呼吸引導。
    不給福報（休息不該變成刷點數）。build 插在 rebirth.js 之後。 */
 const GD_SOUNDS = [['nature', '自然', 'Nature'], ['music', '輕音樂', 'Light music'], ['silence', '靜默', 'Silence']];
 const GD_MINS = [0, 5, 10, 20];
@@ -8068,16 +8359,64 @@ function gdScene(mode = 'nature') {
   ${deck}${eave}
 </svg>`;
 }
+/* 立體繪本版：身高 = per ×（y − horizon）；白沙從 y 500 開始，左邊的踏石斜斜接過來 */
+const GD3 = { box: [400, 860], cx: 200, horizon: 320, per: .42, top: 504, walkMax: 700, seat: [212, 606], start: [66, 588] };
+const GD_ROOM = { nature: 'garden_dawn', music: 'garden_dusk', silence: 'garden_night' };
+const GD_LIGHT = { nature: [.05, .03], music: [.14, .06], silence: [.42, 0] };   // 人物的 [暗, 暖]
+const GD_TONE = { nature: [.92, 1], music: [.7, 1.12], silence: [.46, .9] };   // 蒲團的 [亮, 暖]
+const gdIs3 = () => !!wkArt('rooms/garden_dawn');
+const gdTall = y => GD3.per * (y - GD3.horizon);
+function gdScene3(mode) {
+  const id = tpId, [x, y] = GD3.seat;
+  return `<svg class="scene g3d" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${T('禪園：白沙上一個蒲團，後面是踏石、石燈籠、松樹、池水和涼亭', 'Zen garden: a cushion on raked sand, with stepping stones, stone lanterns, pines, a pond and a pavilion behind')}">
+  <defs>${GD_SOUNDS.map(([k]) => tpTone(id, `gd-${k}`, ...GD_TONE[k])).join('')}</defs>
+  <rect x="-900" y="-400" width="2200" height="1700" fill="#14121c"/><g id="gdimg"></g>
+  <rect class="hfloor" x="-900" y="490" width="2200" height="380" fill="transparent"/><g id="gdseat" class="hcu" data-seat="1">${tpCushionR(x, y, gdTall(y) * .66, id(`gd-${mode}`))}</g>
+</svg>`;
+}
+// 園子裡會動的：黃昏落葉、月夜螢火、清晨微光。放在人物後面
+function gdLife(mode) {
+  const r = sceneRng(23), leaf = 'M0-7Q5-3 4 3Q1 7 0 9Q-1 7-4 3Q-5-3 0-7Z';
+  if (mode === 'silence') return gdN(3, k => `<path class="gdfly" style="animation-delay:-${k * 2.6}s" d="${anDots(gdN(6, () => [+tpF(-40 + r() * 480), +tpF(380 + r() * 150), 1.3]))}" fill="#e8ffa8"/>`).join('');
+  return gdN(mode === 'music' ? 7 : 3, i => `<g transform="translate(${tpF(20 + r() * 360)} -40) scale(.7)"><path class="gdleaf" style="animation-delay:-${tpF(i * 3.7)}s;animation-duration:${22 + (i % 4) * 4}s" d="${leaf}" fill="${mode === 'music' ? ['#d8482a', '#f08a34', '#b8302a'][i % 3] : '#c8d88a'}"/></g>`).join('');
+}
+function gdPaint3(k) {
+  const host = app.querySelector('#gdsc'), box = host.querySelector('#gdimg'), old = [...box.children], g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  if (host.dataset.m === k) return;
+  host.dataset.m = k; if (old.length) g.setAttribute('class', 'gdfade');
+  g.innerHTML = `<g class="h3room" data-room="${GD_ROOM[k]}">${tpRoom(GD_ROOM[k])}</g><g pointer-events="none">${gdLife(k)}</g>`; box.append(g);
+  if (old.length) setTimeout(() => old.forEach(x => x.remove()), 1700);
+  host.querySelector('#gdseat [filter]').setAttribute('filter', `url(#${tpId(`gd-${k}`)})`); if (hallMan) hallMan.light();
+}
+// 走到蒲團前面，轉身面向園子，坐下
+function gdSit() {
+  if (!hallMan || hallMan.seated()) return;
+  const [x, y] = GD3.seat;
+  hallMan.walk(x, y + gdTall(y) * .17, { face: 'back', then: () => hallMan.sit(x, y + 5, gdStatus) });
+}
+function gdEnter(svg) {
+  const m = svg.getScreenCTM(), bot = Math.min(GD3.walkMax, (app.querySelector('.gdbot').getBoundingClientRect().top - 12 - m.f) / m.d), [x, y] = GD3.seat, t = gdTall(y);
+  hallMan = walker({ host: app.querySelector('.gdgarden'), svg, at: GD3.start, room: { ...GD3, bot, left: v => Math.max(26, 170 - (v - 500) * 1.55), right: v => Math.min(376, 300 + (v - 500) * .8), light: () => GD_LIGHT[app.querySelector('#gdsc')?.dataset.m || 'nature'],
+    blocks: [{ x, y, rx: t * .4, ry: t * .14 }] } });
+  svg.addEventListener('click', e => {
+    if (e.target.closest('[data-seat]')) return gdSit();
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    if (p.y < 490) return;
+    if (hallMan.seated() && Math.abs(p.x - x) < t * .5 && p.y > y - t * .8 && p.y < y + 24) return;   // 點到坐著的自己，不起身
+    hallMan.walk(p.x, p.y); setTimeout(gdStatus, 60);
+  });
+}
 // 換聲音就換時辰：新的一幅淡入，蓋上之後拿掉舊的
 function gdPaint(k) {
   const host = app.querySelector('#gdsc'); if (!host || host.dataset.m === k) return;
+  if (gdIs3()) return gdPaint3(k);
   const old = [...host.children], d = document.createElement('div');
   d.className = 'gdlay'; d.innerHTML = gdScene(k); host.append(d); host.dataset.m = k;
   if (old.length) setTimeout(() => old.forEach(x => x.remove()), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1700); else d.style.animation = 'none';
 }
 function gdStatus() {
   const el = app.querySelector('#gdtime'); if (!el || view !== 'garden') { if (view !== 'garden') clearInterval(gdTick); return; }
-  if (!gdEnd) { el.textContent = T('坐下來，休息一下。', 'Sit down and rest a while.'); return; }
+  if (!gdEnd) { el.textContent = !gdIs3() ? T('坐下來，休息一下。', 'Sit down and rest a while.') : hallMan && hallMan.seated() ? T('坐好了。點旁邊的沙地就起身。', 'Seated. Tap the sand to get up.') : T('點蒲團，走過去打坐。', 'Tap the cushion to walk over and sit.'); return; }
   const left = Math.max(0, Math.round((gdEnd - Date.now()) / 1000));
   el.textContent = T(`還有 ${Math.floor(left / 60)} 分 ${String(left % 60).padStart(2, '0')} 秒`, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
   if (left === 0) {
@@ -8085,30 +8424,32 @@ function gdStatus() {
     ambAC(); if (!ambOut) { ambKind = 'bell'; ambOut = ambCtx.createGain(); ambOut.gain.value = ambVol; ambOut.connect(ambCtx.destination); }
     [0, 3.2, 6.4].forEach(d => ambHit(ambCtx.currentTime + .1 + d, 'bowl', 1.4));
     if (ambKind === 'bell') setTimeout(() => { if (ambKind === 'bell') ambStop(); }, 12000);
-    el.textContent = T('休息好了。慢慢起身。', 'Rest is over. Get up slowly.');
-    app.querySelectorAll('[data-gm]').forEach(b => b.setAttribute('aria-checked', b.dataset.gm === '0'));
+    el.textContent = gdIs3() ? T('時間到了。點沙地，慢慢起身。', 'Time is up. Tap the sand and get up slowly.') : T('休息好了。慢慢起身。', 'Rest is over. Get up slowly.');
+    app.querySelectorAll('[data-gm]').forEach(b => { b.setAttribute('aria-checked', b.dataset.gm === '0'); b.classList.toggle('on', b.dataset.gm === '0'); });
   }
 }
 function garden() {
   const p = gdPref();
   clearInterval(gdTick); clearInterval(gdBr); gdEnd = 0;
-  app.innerHTML = `<section class="hall gdgarden" aria-label="${T('禪園', 'Zen Garden')}"><div id="gdsc"></div>
+  if (hallMan) { hallMan.gone(); hallMan = null; }
+  app.innerHTML = `<section class="hall gdgarden" aria-label="${T('禪園', 'Zen Garden')}"><div id="gdsc">${gdIs3() ? gdScene3(p.snd) : ''}</div>
     <header class="hall-top gdtop"><button class="hall-back" id="gdback" aria-label="${T('回萬佛殿', 'Back to the Buddha Hall')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div><h1>${T('禪園', 'Zen Garden')}</h1><small id="gdtime"></small></div></header>
+      <div><h1>${T('禪園', 'Zen Garden')}</h1><small id="gdtime"></small></div>${gdIs3() ? wkBtn() : ''}</header>
     <div class="gdbreath" id="gdbreath" ${p.breath ? '' : 'hidden'} aria-hidden="true"><span></span><b></b></div>
     <div class="hall-bot gdbot">
       <div class="gdrow"><span>${T('聲音', 'Sound')}</span><div class="seg" role="radiogroup" aria-label="${T('聲音', 'Sound')}">${GD_SOUNDS.map(([k, zh, en]) => `<button role="radio" data-gs="${k}" aria-checked="${p.snd === k}" class="${p.snd === k ? 'on' : ''}">${T(zh, en)}</button>`).join('')}</div></div>
-      <div class="gdrow"><span>${T('休息', 'Rest')}</span><div class="seg" role="radiogroup" aria-label="${T('休息計時', 'Rest timer')}">${GD_MINS.map(m => `<button role="radio" data-gm="${m}" aria-checked="${m === 0}" class="${m === 0 ? 'on' : ''}">${m ? T(`${m} 分`, `${m} min`) : T('不計時', 'Off')}</button>`).join('')}</div></div>
+      <div class="gdrow"><span>${gdIs3() ? T('打坐', 'Sit') : T('休息', 'Rest')}</span><div class="seg" role="radiogroup" aria-label="${T('計時', 'Timer')}">${GD_MINS.map(m => `<button role="radio" data-gm="${m}" aria-checked="${m === 0}" class="${m === 0 ? 'on' : ''}">${m ? T(`${m} 分`, `${m} min`) : T('不計時', 'Off')}</button>`).join('')}</div></div>
       <div class="gdrow gdlast"><label class="gdvol"><span>${T('音量', 'Volume')}</span><input type="range" id="gdvol" min="0" max="1" step=".05" value="${p.vol}" aria-label="${T('音量', 'Volume')}"></label>
         <button class="gdbtn" id="gdbr" aria-pressed="${p.breath}">${T('呼吸引導', 'Breathing guide')}</button></div></div></section>`;
   gdPaint(p.snd);
+  if (gdIs3()) gdEnter(app.querySelector('#gdsc svg'));
   const setSnd = k => { p.snd = k; save(); gdPaint(k); ambVol = p.vol; ambStart(k); app.querySelectorAll('[data-gs]').forEach(b => { const on = b.dataset.gs === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
   app.querySelector('#gdback').onclick = () => go('hall');
   app.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => setSnd(b.dataset.gs));
   app.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => {
     const m = +b.dataset.gm; clearInterval(gdTick);
     gdEnd = m ? Date.now() + m * 60000 : 0;
-    if (m) { ambAC(); gdTick = setInterval(gdStatus, 1000); }
+    if (m) { ambAC(); gdTick = setInterval(gdStatus, 1000); gdSit(); }   // 設了時間，就走過去坐下
     app.querySelectorAll('[data-gm]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
     gdStatus();
   });
@@ -8127,6 +8468,7 @@ SUBVIEWS.push('garden');
   const css = document.createElement('style');
   css.textContent = `.gdgarden,body.onhall .gdgarden{background:#1c1430;color:#fff}
 .gdlay{position:absolute;inset:0;overflow:hidden;animation:gdin 1.5s ease-in-out}@keyframes gdin{from{opacity:0}}
+.gdfade{animation:gdin 1.5s ease-in-out}#gdsc{position:absolute;inset:0}.g3d .gdfly{animation-duration:9s}
 .gdtop{background:linear-gradient(rgba(16,12,40,.66),rgba(16,12,40,0))}.gdtop h1,.gdtop small{text-shadow:0 1px 5px rgba(10,8,30,.7)}.gdtop small{opacity:.95}
 .gdgarden .hall-back{border-color:rgba(255,255,255,.5);background:rgba(20,16,48,.42)}
 .gdbot{display:flex;flex-direction:column;gap:8px}
@@ -8137,7 +8479,7 @@ SUBVIEWS.push('garden');
 .gdbtn[aria-pressed=true]{background:#ffd98a;border-color:#ffd98a;color:#2a1a30}
 .gdbtn:focus-visible,.gdgarden .seg button:focus-visible{outline:2px solid #ffd98a;outline-offset:2px}
 .gdbreath{position:absolute;left:50%;top:34%;width:150px;height:150px;margin:-75px 0 0 -75px;display:grid;place-items:center;pointer-events:none}
-.gdbreath span{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#fffaf0f2,#fffaf0b8 42%,#fffaf02e 72%);border:2px solid #fffaf0aa;animation:gdbr 10s ease-in-out infinite}
+.gdbreath[hidden]{display:none}.gdbreath span{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#fffaf0f2,#fffaf0b8 42%,#fffaf02e 72%);border:2px solid #fffaf0aa;animation:gdbr 10s ease-in-out infinite}
 .gdbreath b{position:relative;font:600 17px/1 var(--serif);color:#3a3428;letter-spacing:.2em;text-align:center}
 @keyframes gdbr{0%{transform:scale(.55)}40%{transform:scale(1)}100%{transform:scale(.55)}}
 .gdleaf{animation:gdfall 21s linear infinite}
@@ -8159,7 +8501,7 @@ SUBVIEWS.push('garden');
 /* ---------- 法師糾錯：對面說話的人（12-23 使用者提議；12-23 改成動漫角色）----------
    同一張卡永遠是同一個人；角色依題目所屬書架，膚色、衣色再依卡號換。
    他們常常會說錯，所以都是沒有名字的角色，不用祖師、菩薩或任何真實人物。
-   臉用 anime.js 的 anFace。座標：原點＝臉中央，臉寬 20；整個人放大 JF_Z 倍再放進圓框，52px 也看得清楚。 */
+   論場用 JF_ART 的全身圖，這裡的 SVG 頭像是圖下載不到時的備用。臉用 anime.js 的 anFace。座標：原點＝臉中央，臉寬 20；整個人放大 JF_Z 倍再放進圓框，52px 也看得清楚。 */
 const JF_Z = 1.42;
 const JF_SKIN = [['#ffe2c4', '#f2b392', '#8c4a38'], ['#f8cfa2', '#dc9a6c', '#7e4430'], ['#e8b284', '#c07f54', '#6e3826']], JF_BROWN = [['#dca070', '#b06a44', '#5e2c20'], ['#c98a5a', '#985a38', '#54281c'], ['#eab888', '#c48456', '#6e3826']];
 // 髮色：底、陰影、高光
@@ -8183,6 +8525,8 @@ const jfKasaya = c => `${jfCollar(['#ffb84a', '#b8641c'])}<path d="M7 11.4C12 14
 
 // 每個角色：稱呼、膚色組、可換的衣色（底、陰影）、身體、back 畫在臉後面、top 畫在臉上面、眼珠色、old 皺紋、z 大小、mb 鬍子上再畫一次嘴
 const JF = {
+  // 玩家自己：論場沒有圖時才用；不在 JF_CAST 裡，不會抽到當對手
+  you: { n: ['你', 'You'], sk: [['#f8cfa2', '#dc9a6c', '#7e4430']], robe: [['#2f3036', '#121318']], body: c => `${jfCollar(c, 0, '#4a4b54')}<path d="M7 11.4C12 14.6 17 15 20 18Q24 22 24.5 34H-20Q-9 27 7 11.4Z" fill="#5c4238" stroke="#33221c" stroke-width="1" stroke-linejoin="round"/><path d="M7.6 13Q-6 27-17 33M15 17Q6 27-3 34" stroke="#33221c" stroke-width=".9" fill="none"/>`, iris: '#3a2a20', brow: '#2a2030', top: () => jfShaven() },
   novice: { n: ['小沙彌', 'Young novice'], sk: JF_SKIN, robe: [['#c8bca8', '#86786a'], ['#e8b45e', '#a86a24'], ['#a4b4cc', '#64748e']], body: jfCollar, iris: '#7a4a2a', z: 1.12, kid: 1,
     top: () => `${jfShaven('#7a88b0')}<path d="M-.4-12.6Q1.4-15.6 3-13.4" stroke="#5a6488" stroke-width=".8" fill="none" stroke-linecap="round"/>` },
   child: { n: ['求法童子', 'Seeking child'], sk: JF_SKIN, robe: [['#ff6a52', '#b02a34'], ['#3fbf96', '#1a7666'], ['#ffb636', '#c8701c']], body: jfCollar, iris: '#3a6a4a', z: 1.12, kid: 1,
@@ -8199,7 +8543,7 @@ const JF = {
   debater: { n: ['外道論師', 'Rival debater'], z: 0.92, dy: 2.4, sk: JF_BROWN, robe: [['#fff0d4', '#c09a72'], ['#ffd06a', '#b87828'], ['#e4e0f0', '#9a90b4']], body: jfBare, iris: '#8a3a1a', old: 1, brow: '#f4f0ee', thick: 1, mb: 1,
     back: () => `${jfHairPath('M-6-12Q-8.6-21 0-21.5Q8.6-21 6-12Z', JF_WHITE, 'M-4.4-18Q-2.6-20 0-20')}${jfHairPath('M-11-8Q-17 4-13.4 16Q-9 18-7 13H7Q9 18 13.4 16Q17 4 11-8Z', JF_WHITE)}`,
     top: () => `${jfHairPath('M-10.4-1C-12-12-7-15 0-15S12-12 10.4-1Q9.6-8 4.4-10Q0-11.4-4.4-10Q-9.6-8-10.4-1Z', JF_WHITE)}<path d="M-5.6-13.4Q0-11 5.6-13.4" stroke="#d8382e" stroke-width="2" fill="none" stroke-linecap="round"/>${jfBeard(JF_WHITE, 1)}${jfTilak}` },
-  brahman: { n: ['婆羅門青年', 'Young brahmin'], z: 0.93, dy: 2.4, sk: JF_BROWN, robe: [['#fff4e0', '#c8a078'], ['#ffa63a', '#b85c1a'], ['#8ad0e8', '#3a82a4']], body: jfBare, iris: '#3a2418', brow: '#2a1c24',
+  brahman: { n: ['婆羅門', 'Brahmin'], z: 0.93, dy: 2.4, sk: JF_BROWN, robe: [['#fff4e0', '#c8a078'], ['#ffa63a', '#b85c1a'], ['#8ad0e8', '#3a82a4']], body: jfBare, iris: '#3a2418', brow: '#2a1c24',
     back: () => jfHairPath('M-5-12Q-8-21.6 1-21.8Q9-21 6-12Z', JF_BRN, 'M-3.4-18Q-2-20 .6-20.2') + jfHairPath('M-10.4-6Q-14.4 4-12 11Q-9 12-8.6 6L8.6 6Q9 12 12 11Q14.4 4 10.4-6Z', JF_BRN),
     top: () => `${jfHairPath('M-10.4 0C-12.4-12-7-15 0-15S12.4-12 10.4 0Q9.4-7 5-9.6Q2-11 0-10.6Q-2-11-5-9.6Q-9.4-7-10.4 0Z', JF_BRN, 'M-7.6-10.6Q-5-13-1.4-13.2')}<path d="M-5-13.6Q0-11.4 5-13.6" stroke="${JF_GOLD}" stroke-width="1.8" fill="none"/>${jfTilak}${jfBoth(`<circle cx="-11.6" cy="7" r="1.7" fill="${JF_GOLD}" stroke="${JF_GOLDL}" stroke-width=".5"/>`)}` },
   layman: { n: ['居士', 'Layman'], sk: JF_SKIN, robe: [['#3f74c8', '#1c3a7e'], ['#3f9a7a', '#1c5a50'], ['#7a5ab8', '#42307a']], body: jfCollar, iris: '#4a3424', brow: '#2e2a4a',
@@ -8224,8 +8568,18 @@ const JF_CAST = {
   tt: ['chan', 'walker', 'novice'], abhi: ['scholar', 'bhikkhu', 'debater'], pure: ['elder', 'granny', 'laywoman', 'layman'], chan: ['chan', 'walker', 'novice'], adv: ['student', 'scholar', 'debater'],
 };
 const jfHash = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+// 論場的全身圖（arena.js）；沒有圖的人不出場
+const JF_ART = { novice: 'foe_novice', chan: 'foe_chan', walker: 'foe_walker', child: 'look_child', elder: 'look_elder_man', granny: 'look_elder_woman', laywoman: 'look_laywoman', layman: 'look_youth',
+  merchant: 'foe_merchant', student: 'foe_youth', scholar: 'foe_scholar', debater: 'foe_ascetic', brahman: 'foe_brahmin', bhikkhu: 'foe_bhikkhu' };
+const JF_SPARE = ['scholar', 'elder', 'laywoman', 'layman'], JF_LEAST = 3;   // 書架上能出場的不到三位時，依序補人
+// 這個書架現在能出場的人：有全身圖的，而且不是玩家選的那一位。沒有圖的私人版全部用 SVG，都能出場
+function jfCast(shelf) {
+  const can = k => (arnHas('hero_stand') ? arnHas(JF_ART[k]) && JF_ART[k] !== `look_${arnWho()}` : true);
+  const cast = (JF_CAST[shelf] || JF_CAST.intro).filter(can), more = JF_SPARE.filter(k => can(k) && !cast.includes(k));
+  return [...cast, ...more.slice(0, Math.max(0, JF_LEAST - cast.length))];
+}
 function jfWho(c) {
-  const cast = JF_CAST[(bookById[bkOf(c)] || {}).shelf] || JF_CAST.intro, h = jfHash(c.id);
+  const cast = jfCast((bookById[bkOf(c)] || {}).shelf), h = jfHash(c.id);
   return { k: cast[h % cast.length], v: Math.floor(h / 97) };
 }
 const jfName = w => T(...JF[w.k].n);
@@ -8254,6 +8608,176 @@ function jfFig(w, mood) {
   return `<svg class="jff ${mood}" viewBox="-33 -27 66 66" role="img" aria-label="${esc(jfName(w))}"><defs>${anRad(k => id + k, 'g', [[0, '#fff6d8', .95], [.55, '#ffdf9a', .5], [1, '#ffc870', 0]])}</defs><circle cx="-6" cy="-4" r="32" fill="url(#${id}g)"/><g transform="translate(0 ${dy}) scale(${JF_Z})">${J.body(robe, sk)}</g><g class="jfh"><g transform="translate(0 ${dy}) scale(${(JF_Z * k).toFixed(3)} ${(JF_Z * (J.kid ? 1 : k)).toFixed(3)})${tilt}">${J.back ? J.back(w.v) : ''}<path d="M-4.6 7V13Q0 17 4.6 13V7Z" fill="${sk[1]}" stroke="${ln}" stroke-width=".5"/>${face}${extra}${J.top(w.v)}${brow}${J.mb ? JF_MOUTH[mood] : ''}${sign}</g></g></svg>`;
 }
 
+/* ---------- 論場（三回合攻防、法師糾錯共用；之後的闖關也用這一套）----------
+   只管畫面，不碰題目、成績、福報。用法：
+     arnDraw({ fit, key, scene, hero, foe, steps, bar, tally, bubble, title, panel, leave, lang })
+       fit    true＝整頁塞進一個畫面（出題時）；false＝可以往下捲（說明、結算）
+       key    這一步的代號；換了才播進場動作，切換語言重畫不會重播
+       scene  ARN_SCENE 的鍵
+       hero   主角的姿勢：claim 開場、think 想、speak 說出回應、refute 答到、miss 沒答到、joy 辯完；可以給一串，例如 ['claim', 'think']，停一下再換下一個
+       foe    { art, name, yield, svg }；art 見 ARN_BUSTS（寫 'ascetic' 就是 foe_ascetic），有 _yield 圖的 yield 時會換；svg 是圖下載不到時的備用頭像
+       steps  進度點 [{ s: 'done'|'miss'|'now'|'' }]，幾個都可以
+       bar    推進條 0–1，1＝全在你這邊
+       tally  進度點旁邊的字；bubble 對話框；title 大字（電腦右欄）；panel 選項或說明
+       leave、lang  按 ✕、按語言鈕
+   主角站左邊，畫面上只稱「你」。圖在 A3，進論場才下載；沒有圖（單檔版、離線沒存過）就用 SVG 頭像，照樣能玩。 */
+const ARN_FOES = {   // 五位無名對手
+  ascetic: ['苦行者', 'Ascetic'], youth: ['年輕學子', 'Young student'], scholar: ['論師', 'Scholar-monk'], merchant: ['商人', 'Merchant'], brahmin: ['婆羅門', 'Brahmin'],
+};
+// 清單小圖 busts 的順序，和 make_debate_art.py 的 BUSTS 一樣；look_ 是可選的五位人物，主角和對手共用一張
+const ARN_BUSTS = ['foe_ascetic', 'foe_brahmin', 'foe_merchant', 'foe_scholar', 'foe_youth', 'foe_bhikkhu', 'look_child', 'look_elder_man', 'look_elder_woman', 'look_laywoman', 'look_youth', 'foe_novice', 'foe_chan', 'foe_walker'];
+/* 背景：直版、寬版各一張。數字是圖被推到畫面下緣以外多少（佔圖高的百分比）：
+   tall 人物高的時候，看得到整個論場，台上的人剛好站在兩人中間；low 人物矮的時候，只留台子以上的拱廊，台上的人整個不入鏡，不會被切一半。 */
+const ARN_SCENE = { debate: { lo: 'scenes/debate', hi: 'wide/debate', tall: 19, low: 44.5, wide: 14, mid: 49.2 } };
+const ARN_FIT = 4, ARN_GUARD = 300, ARN_HOLD = { claim: 1700, speak: 850 };   // 最多縮幾級；畫面剛換的幾毫秒內不收點按；這個姿勢停多久才換下一個
+const ARN_POSES = ['speak', 'claim', 'refute', 'think', 'miss', 'joy'];
+let arnWas = { key: null, bar: null, hero: null, yield: false }, arnAt = 0, arnTimer = 0;
+const arnBad = new Set();   // 這一場沒下載到的圖
+
+const arnKey = art => (ARN_BUSTS.includes(art) || art === 'hero_stand' ? art : `foe_${art}`);
+const arnHas = art => !!wkArt(`debate/${arnKey(art)}`);   // 這個人有沒有全身圖
+const arnArt = k => { const u = wkArt(k); return u && !arnBad.has(u) ? u : null; };
+// 換一場：推進條從頭來，之前沒下載到的圖再試一次
+function arnReset() { clearTimeout(arnTimer); arnWas = { key: null, bar: null, hero: null, yield: false }; arnBad.clear(); }
+// 論場的主角：選過人物就用那一位，沒選過是剃髮的男居士（三個殿的預設不變）
+const arnWho = () => (Object.hasOwn(WK_LOOK, S.look) ? S.look : 'layman');
+// 畫面剛換的一瞬間，手指的連點不算；鍵盤（detail 0）照收
+const arnReady = e => !e.detail || performance.now() - arnAt > ARN_GUARD;
+
+const arnSvg = html => `<span class="arnv">${html}</span>`;
+const arnYou = mood => arnSvg(jfFig({ k: 'you', v: 0 }, { joy: 'joy', miss: 'sad' }[mood] || 'say'));
+// 剃髮男居士一律用六張姿勢圖（這張沒載到就用別張）；hero_stand 的衣服顏色不同，六張都沒有才用。其他五位只有一張站姿
+function arnHeroArt(mood) {
+  const who = arnWho(), pose = p => arnArt(`debate/hero_${p}`);
+  const u = who === 'layman' ? pose(mood) || ARN_POSES.map(pose).find(Boolean) || pose('stand') : arnArt(`debate/look_${who}`);
+  return u && { u, html: `<img src="${u}" alt="" draggable="false">` };
+}
+function arnHero(mood, moved) {
+  const now = arnHeroArt(mood), was = arnWas.hero, swap = moved && now && was && was.u !== now.u && !arnBad.has(was.u);
+  arnWas = { ...arnWas, hero: now };
+  return `<div class="arnh${moved ? ' go' : ''}" data-pose="${mood}" role="img" aria-label="${T('你', 'You')}"><b class="arnsh"></b>${now ? `${swap ? `<span class="arnout">${was.html}</span>` : ''}<span class="${swap ? 'arnin' : ''}">${now.html}</span>` : arnYou(mood)}</div>`;
+}
+// 一個一個換姿勢：hero 寫成 ['speak', 'refute'] 就是先說話、再破斥
+function arnPlay(box, o, poses) {
+  if (!poses.length || !arnArt(`debate/hero_${poses[0]}`) || arnWho() !== 'layman') return;
+  arnTimer = setTimeout(() => {
+    const h = box.isConnected && box.querySelector('.arnh'); if (!h) return;
+    h.outerHTML = arnHero(poses[0], true); arnWatch(box, o); arnPlay(box, o, poses.slice(1));
+  }, ARN_HOLD[box.querySelector('.arnh').dataset.pose] || ARN_HOLD.speak);
+}
+function arnFoe(foe) {
+  const a = foe.art && arnArt(`debate/${arnKey(foe.art)}`), y = foe.art && arnArt(`debate/${arnKey(foe.art)}_yield`), turn = foe.yield && !arnWas.yield;
+  arnWas = { ...arnWas, yield: !!foe.yield };
+  if (!a) return `<div class="arnf face">${arnSvg(foe.svg)}</div>`;
+  const img = (u, c) => `<span class="${c}"><img src="${u}" alt="" draggable="false"></span>`;
+  // 被說服的那張先放好但看不見，到時候才不會閃
+  return `<div class="arnf" role="img" aria-label="${esc(foe.name)}"><b class="arnsh"></b>${y ? img(a, foe.yield ? (turn ? 'arnout' : 'arnoff') : '') + img(y, foe.yield ? (turn ? 'arnin' : '') : 'arnoff') : img(a, '')}</div>`;
+}
+function arnBack(scene) {
+  const s = ARN_SCENE[scene], lo = arnArt(s.lo), hi = arnArt(s.hi) || lo;
+  return lo ? `<picture class="arnbg" style="--tall:${s.tall}%;--low:${s.low}%;--wide:${s.wide}%;--mid:${-s.mid}%"><source media="(min-width:900px)" srcset="${hi}"><img src="${lo}" alt=""></picture>` : '';
+}
+const arnLast = o => (arnWas.bar === null ? o.bar : arnWas.bar);
+
+function arnDraw(o) {
+  clearTimeout(arnTimer);
+  const poses = [].concat(o.hero), moved = arnWas.key !== o.key, from = arnLast(o), n = o.steps.length, at = o.steps.filter(x => x.s === 'done' || x.s === 'miss').length;
+  app.innerHTML = `<div class="arn${o.fit ? ' fit' : ''}" data-fit="0"><header class="arnt"><button class="x" data-arn="x" aria-label="${T('離開', 'Leave')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="arnbar"><b>${T('你', 'You')}</b><span class="arnpush" role="img" aria-label="${T(`推進 ${Math.round(o.bar * 100)}%`, `Your side: ${Math.round(o.bar * 100)}%`)}"><i style="transform:scaleX(${from})"></i></span><b>${esc(o.foe.name)}</b></div>
+      <button class="langbtn" data-arn="l" aria-label="切換語言 Switch language">${T('EN', '中')}</button>
+      <div class="arnst"><ol class="arnsteps${n > 6 ? ' many' : ''}" aria-label="${T(`${n} 步完成 ${at} 步`, `${at} of ${n} done`)}">${o.steps.map(x => `<li data-s="${x.s}"></li>`).join('')}</ol><span class="arntally">${o.tally}</span></div></header>
+    <div class="arng"><section class="arns">${o.bubble}<div class="arnr">${arnBack(o.scene)}<div class="arnfl"></div>${arnHero(moved ? poses[0] : poses[poses.length - 1], moved)}${arnFoe(o.foe)}</div></section>
+      <section class="arnp">${o.title ? `<p class="arnh2">${o.title}</p>` : ''}${o.panel}</section></div></div>`;
+  const box = app.querySelector('.arn'), fill = box.querySelector('.arnpush i');
+  void fill.offsetWidth; fill.style.transform = `scaleX(${o.bar})`;
+  arnWas = { ...arnWas, key: o.key, bar: o.bar };
+  if (moved) arnAt = performance.now();
+  box.querySelector('[data-arn="x"]').onclick = o.leave; box.querySelector('[data-arn="l"]').onclick = o.lang;
+  arnWatch(box, o); arnFit();
+  if (moved) arnPlay(box, o, poses.slice(1));
+}
+// 圖沒下載到：那一位換成 SVG 頭像，背景留著夜色
+function arnWatch(box, o) {
+  const lost = (el, u) => {
+    arnBad.add(u); if (!box.isConnected) return;
+    if (el.closest('.arnbg')) { el.closest('.arnbg').remove(); return; }
+    const h = el.closest('.arnh'), f = el.closest('.arnf');
+    if (h) { h.outerHTML = arnHero(h.dataset.pose, false); arnWatch(box, o); }
+    if (f) { f.className = 'arnf face'; f.innerHTML = arnSvg(o.foe.svg); }
+  };
+  box.querySelectorAll('.arnr img').forEach(im => { const bad = () => lost(im, im.currentSrc && im.closest('.arnbg') ? im.currentSrc : im.getAttribute('src')); if (im.complete && im.src && !im.naturalWidth) bad(); else im.onerror = bad; });
+}
+// 出題時整頁要塞進一個畫面：太長就一級一級縮小字和間距，人物拿剩下的高度
+function arnFit() {
+  const box = document.querySelector('.arn.fit'); if (!box) return;
+  for (let k = 0; k <= ARN_FIT; k++) { box.dataset.fit = k; if (box.getBoundingClientRect().height <= innerHeight + 1) return; }
+}
+addEventListener('resize', arnFit);
+// 開始辯了才在背景把其他對手也存好，之後離線也看得到；省流量模式不存
+let arnWarmed = false;
+function arnWarm() {
+  if (arnWho() === 'layman') ARN_POSES.forEach(p => { const u = wkArt(`debate/hero_${p}`); if (u) new Image().src = u; });   // 姿勢馬上會用到，先載好才不會閃
+  if (arnWarmed || !wkArt('debate/hero_stand') || (navigator.connection && navigator.connection.saveData)) return;
+  arnWarmed = true;
+  setTimeout(() => ARN_BUSTS.forEach(k => ['', '_yield'].forEach(y => { const u = wkArt(`debate/${k}${y}`); if (u) new Image().src = u; })), 4000);
+}
+// 清單用的半身小圖；圖下載不到就露出 SVG 頭像
+function arnBust(art, svg) {
+  const u = arnHas(art) && wkArt('debate/busts');
+  return `<span class="arnbu${u ? '' : ' no'}">${svg}${u ? `<img src="${u}" alt="" draggable="false" style="transform:translateX(${-ARN_BUSTS.indexOf(arnKey(art)) / ARN_BUSTS.length * 100}%)" onerror="this.parentNode.classList.add('no')">` : ''}</span>`;
+}
+const arnBubble = (inner, more = '') => `<div class="arnb" role="status"${more}>${inner}</div>`;
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.arnbu{flex:0 0 60px;width:60px;height:76px;overflow:hidden;border-radius:12px;background:#34565c;border:1px solid #c79a45}.arnbu img{display:block;height:100%;width:auto;max-width:none}.arnbu:not(.no) svg,.arnbu.no img{display:none}.arnbu.no{height:60px;border:0;border-radius:50%}
+body:has(.arn){background:#132229}body:has(.arn.fit){padding-bottom:0}
+.arn{--bg:#132229;--surface:#1d3239;--surface-2:#34565c;--ink:#f5efe2;--ink-2:#d6ddd7;--muted:#adbfbe;--line:#34565c;--accent:#e0b55c;--accent-ink:#132229;--accent-soft:#2b3c3a;--ok:#92d8ae;--ok-soft:#1c3f39;--bad:#f2ab98;--bad-soft:#43322f;--gold:#e0b55c;
+ --bf:18px;--of:16px;--op:12px 14px;--gap:10px;--row:150px;color-scheme:dark;margin-inline:calc(50% - 50vw);padding:0 16px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+.arn.fit{min-height:calc(100vh - env(safe-area-inset-top));min-height:calc(100dvh - env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.arn[data-fit="1"]{--bf:16.5px;--of:15px;--op:9px 12px;--gap:8px;--row:128px}.arn[data-fit="2"]{--bf:15.5px;--of:14.5px;--op:7px 12px;--gap:7px;--row:112px}
+.arn[data-fit="3"]{--bf:14.5px;--of:14px;--op:5px 11px;--gap:6px;--row:96px}.arn[data-fit="4"]{--bf:14px;--of:13.5px;--op:5px 10px;--gap:5px;--row:88px}.arn[data-fit="4"] .arnp:has(.opts) .recall-hint{display:none}.arn[data-fit="4"] .arnv .jff{height:min(96%,168px,40cqw)}
+.arnt{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 8px;padding:6px 0 8px;margin-inline:-8px}.arnt .x{color:var(--ink)}
+.arnbar{display:flex;align-items:center;gap:8px;font:600 13px/1.2 var(--sans)}.arnbar b{flex:none;font-weight:600}.arnbar b:first-child{color:#f2d58a}
+.arnpush{flex:1;height:10px;border-radius:5px;overflow:hidden;background:var(--surface-2)}.arnpush i{display:block;height:100%;background:linear-gradient(90deg,#e0b55c,#f2d58a);transform-origin:0 50%;transition:transform .6s cubic-bezier(.16,1,.3,1)}
+.arnst{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;font:600 13px/1.3 var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.arnsteps{display:flex;gap:6px;margin:0;padding:0;list-style:none}.arnsteps li{width:10px;height:10px;border-radius:50%;border:1.5px solid #7f9a9b}.arnsteps.many{gap:4px}.arnsteps.many li{width:8px;height:8px}.arntally{white-space:nowrap}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
+.arng{flex:1;display:flex;flex-direction:column}.arns{position:relative;flex:1 0 auto;display:flex;flex-direction:column;margin-inline:-16px;padding:10px 14px 0;overflow:hidden;background:linear-gradient(#132229,#1d3239 60%,#34565c)}
+.arn:not(.fit) .arns{flex:none}.arn:not(.fit) .arnr{flex:none;height:clamp(170px,30vh,270px)}
+.arnr{position:relative;flex:1 1 var(--row);min-height:var(--row);margin-inline:-14px;container-type:size}
+.arnbg img{-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%);position:absolute;left:0;bottom:0;width:100%;height:auto;transform:translateY(var(--low));user-select:none}
+@container (min-height:215px){.arnbg img{transform:translateY(var(--tall))}}
+.arnfl{position:absolute;inset:auto 0 0;height:46px;background:linear-gradient(transparent,rgba(19,34,41,.82))}
+.arnh,.arnf{position:absolute;bottom:6px;height:min(calc(100% - 12px),300px);width:0}.arnh{left:23%}.arnf{left:77%}
+.arnh>span,.arnf>span{position:absolute;inset:0 auto 0 0}.arnh img,.arnf img{position:absolute;left:0;bottom:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);user-select:none;-webkit-user-drag:none}
+.arnsh{position:absolute;left:0;bottom:-5px;width:min(150px,32vw);height:18px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(6,12,15,.62),transparent)}
+.arn .arnv{inset:auto auto 0 0;height:100%}.arnv .jff{position:absolute;left:0;bottom:4px;width:auto;height:min(88%,168px,40cqw);aspect-ratio:1;transform:translateX(-50%);border:3px solid #e0b55c}
+.arnf.face .arnv .jff{bottom:auto;top:max(2%,calc(50% - 100px))}
+.arnoff{opacity:0}.arnin{animation:arnin .4s ease-out both}.arnout{animation:arnout .4s ease-in both}@keyframes arnin{from{opacity:0}60%{opacity:1}}@keyframes arnout{30%{opacity:1}to{opacity:0}}
+.arnh.go[data-pose=refute]{animation:arnrefute .7s cubic-bezier(.16,1,.3,1)}.arnh.go[data-pose=miss]{animation:arnmiss .6s ease-out}
+@keyframes arnrefute{35%{transform:translateX(6px)}}@keyframes arnmiss{40%{transform:translateX(-4px)}}
+.arnb{position:relative;z-index:2;flex:none;padding:10px 14px;margin-bottom:12px;border:1px solid rgba(224,181,92,.55);border-radius:16px;background:rgba(19,34,41,.82);color:#f5efe2;text-align:start;font:600 var(--bf)/1.5 var(--serif)}
+.arnb::after{content:'';position:absolute;left:77%;bottom:-7px;width:12px;height:12px;margin-left:-6px;transform:rotate(45deg);background:#16272e;border:solid rgba(224,181,92,.55);border-width:0 1px 1px 0;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.arnb p{margin:0}.arnb .arnq{margin-bottom:5px;font:500 calc(var(--bf) - 2px)/1.45 var(--sans);color:#d6ddd7}.arnq b{margin-inline-end:6px;color:#e0b55c;font-weight:700}.arnb .arnterm{margin-bottom:5px;font:700 calc(var(--bf) + 5px)/1.3 var(--serif);color:#f5efe2}
+.arnb s{color:var(--muted);font-weight:400}.arnb .school{margin-bottom:4px}
+.arnp{flex:none;padding-top:10px}.arnh2{display:none}.arn .recall-hint{margin:0 0 7px;color:var(--ink-2)}.arn .opts{gap:var(--gap)}
+.arn.fit .opt{min-height:44px;padding:var(--op);font-size:var(--of);line-height:1.42}.arn .opt{color:var(--ink)}.arn .big{color:var(--accent-ink)}
+.arn .more{min-height:44px}.arnt .langbtn{min-height:44px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink-2);font-size:12px;font-weight:700}.arn :focus-visible{outline-color:#f2d58a}
+.arn[data-fit="2"] .arnb .school,.arn[data-fit="3"] .arnb .school,.arn[data-fit="4"] .arnb .school{display:none}
+.arn[data-fit="3"] .arnt,.arn[data-fit="4"] .arnt{padding:2px 0 5px}.arn[data-fit="3"] .arnb,.arn[data-fit="4"] .arnb{padding:6px 12px;line-height:1.38;margin-bottom:9px}.arn[data-fit="3"] .recall-hint,.arn[data-fit="4"] .recall-hint{margin-bottom:4px}.arn[data-fit="3"] .arnp,.arn[data-fit="4"] .arnp{padding-top:6px}
+.arn[data-fit="4"] .arnb{max-height:30vh;overflow-y:auto}.arn[data-fit="4"] .arnb::after{display:none}
+.arn .done{padding:14px 0 4px}.arn .done .seal{width:72px;height:72px;font-size:30px;margin-bottom:8px}
+@media(min-width:900px){
+.arn,.arn[data-fit]{--bf:21px;--of:18px;--op:18px 20px;--gap:14px;--row:200px}.arn{padding:0 max(24px,calc(50vw - 640px)) 20px}.arn.fit{padding-bottom:20px}.arnt{margin-inline:0;padding:10px 0 12px}.arnst{padding:0 52px;font-size:15px}.arnbar{font-size:16px;gap:14px}
+.arng{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:24px;align-items:start}.arn.fit .arng{align-items:stretch}
+.arns{margin:0;padding:18px 22px 0;border-radius:22px}.arnr{margin-inline:-22px}.arn:not(.fit) .arns{position:sticky;top:20px;height:calc(100vh - 130px);min-height:480px}.arn:not(.fit) .arnr{flex:1 1 var(--row);height:auto}
+.arnbg img{left:50%;width:auto;height:118vh;max-width:none;transform:translate(var(--mid),var(--wide))}
+@container (min-height:215px){.arnbg img{transform:translate(var(--mid),var(--wide))}}
+.arnh,.arnf{height:min(calc(100% - 16px),470px);bottom:12px}.arnb{padding:16px 20px}.arnsh{width:200px;height:24px}.arnv .jff{height:min(80%,230px,42cqw)}.arn .jzb button{min-height:96px}.arn .jzb b{font-size:25px}.arn .jzb small{font-size:15px}.arnf.face .arnv .jff{top:max(2%,calc(50% - 190px))}
+.arnp{padding:0}.arn.fit .arnp{display:flex;flex-direction:column;justify-content:center;padding:28px;border-radius:22px;background:var(--surface)}.arn.fit .opt{background:#132229}
+.arnh2{display:block;margin:0 0 14px;font:700 28px/1.4 var(--serif)}.arn .recall-hint{margin-bottom:18px;font-size:16px;text-align:start}}
+@media(prefers-reduced-motion:reduce){.arnpush i{transition:none}.arnin,.arnh.go[data-pose]{animation:none}.arnout{animation:none;opacity:0}}
+</style>`);
+
 /* ---------- 法師糾錯（12-23，出自 Gemini《改善建議》第一項）----------
    一題配一個說法，判斷它答得對不對：印可（對）或破斥（不對）。
    1. 說法一定連題目一起出現：很多錯答單獨看沒有錯，只是答非所問
@@ -8261,7 +8785,8 @@ function jfFig(w, mood) {
       題目預設出自學過的卡；也可以自己挑一本書來辯，整本都會出（含還沒學的）
    3. 錯答和理由都用卡片上手寫的 xm／x 和 xw；偈頌卡的錯答單獨看會有歧義，不收
    4. 破斥對了，再從三個選項裡選出正解，兩步都對才算對（12-23 使用者提議）
-   5. 對面說話的人在 judge_fig.js，一題一個人；福報：答錯 1 點、答對 2 點、全對再加 5 點（鼓勵辯論）
+   5. 對面說話的人在 judge_fig.js，一題一個人，畫面用 arena.js；福報：答錯 1 點、答對 2 點、全對再加 5 點（鼓勵辯論）
+   6. 開遮、持犯這類戒律題先不出，等法師看過（judge_hold.py 標 jh）
    build 插在 __MERIT__ 那一組（VIEWS、onFinish 之後）。 */
 const JZ_ROUND = 10, JZ_MIN = 5, JZ_MISSED = 4, JZ_SWIPE = 70, JZ_PT = 1, JZ_PT_OK = 2, JZ_PT_ALL = 5;
 const jzSeen = new Set(); // 這次打開 app 已經出過的，先排別張
@@ -8269,7 +8794,7 @@ let jz = null;
 
 const jzWrongs = (c, en) => (en ? c.xm_en || c.x_en : c.xm || c.x) || [];
 const jzWhys = (c, en) => (en ? c.xw_en : c.xw) || [];
-const jzUsable = c => c.type !== 'song' && [false, true].every(en => jzWrongs(c, en).length > 1 && jzWrongs(c, en).length === jzWhys(c, en).length);
+const jzUsable = c => !c.jh && c.type !== 'song' && [false, true].every(en => jzWrongs(c, en).length > 1 && jzWrongs(c, en).length === jzWhys(c, en).length);
 const jzPool = book => DATA.cards.filter(c => (book ? bkOf(c) === book : S.cards[c.id]) && jzUsable(c)); // 沒指定書＝學過的全部
 const jzRight = c => (c.type === 'qa' ? T(c.ans, c.ans_en) : T(c.m, c.m_en));
 const jzText = (c, i) => (i < 0 ? jzRight(c) : jzWrongs(c, isEn())[i]); // i：-1＝正解，其他＝第幾個錯答
@@ -8292,7 +8817,7 @@ function jzDeal(book) {
     return { c, i, said: null, pick: null, opts: i < 0 ? [] : shuffle([-1, ...rest]) };
   });
 }
-const jzStart = (book = '') => { jz = { book, list: jzDeal(book), at: 0 }; jzPage(); scrollTo(0, 0); };
+const jzStart = (book = '') => { arnReset(); arnWarm(); jz = { book, list: jzDeal(book), at: 0 }; jzPage(); scrollTo(0, 0); };
 const jzOk = r => (r.i < 0 ? r.said === true : r.said === false && r.pick === -1);
 const jzStage = r => (r.said === null ? 'ask' : r.i >= 0 && r.said === false && r.pick === null ? 'pick' : 'end');
 
@@ -8321,11 +8846,17 @@ function judgePage() {
   app.querySelector('#jzlib').onclick = () => go('library');
   app.querySelectorAll('[data-jb]').forEach(b => b.onclick = () => jzStart(b.dataset.jb));
 }
-// 對面的人和他的對話框
-function jzTalk(r, mood, inner) {
-  const w = jfWho(r.c);
-  return `<div class="jzd"><div class="jzw">${jfFig(w, mood)}<small>${esc(jfName(w))}</small></div><div class="jzs">${inner}</div></div>`;
+// 論場：右邊是這一題的人，上面一直看得到第幾題、連勝、本輪福報
+const jzFoe = (r, mood) => { const w = jfWho(r.c); return { art: JF_ART[w.k], name: jfName(w), yield: mood === 'joy' || mood === 'sad', svg: jfFig(w, mood) }; };
+const jzEnded = () => jz.list.filter(r => jzStage(r) === 'end');
+const jzStreak = done => done.length - 1 - done.map(jzOk).lastIndexOf(false);
+const jzPts = done => done.reduce((n, r) => n + (jzOk(r) ? JZ_PT_OK : JZ_PT), 0);
+function jzArena(r, o) {
+  const done = jzEnded(), n = jz.list.length, ok = done.filter(jzOk).length, at = Math.min(jz.at, n - 1);
+  arnDraw({ scene: 'debate', bar: .5 + (2 * ok - done.length) / (2 * n), steps: jz.list.map((x, k) => ({ s: jzStage(x) === 'end' ? (jzOk(x) ? 'done' : 'miss') : k === at ? 'now' : '' })),
+    tally: `${T(`第 ${at + 1}／${n} 題`, `${at + 1}/${n}`)}・${T(`連勝 ${jzStreak(done)}`, `Streak ${jzStreak(done)}`)}・${T(`本輪福報 ${jzPts(done)}`, `Merit ${jzPts(done)}`)}`, leave: () => { jz = null; judgePage(); scrollTo(0, 0); }, ...o });
 }
+const jzTopic = c => (c.type === 'qa' ? `<p class="arnq"><b>${T('問題', 'Question')}</b>${esc(T(c.ask, c.ask_en))}</p>` : `<p class="arnq"><b>${T('這個名相的意思', 'Meaning of the term')}</b></p><p class="arnterm">${esc(T(c.t, c.e || c.t))}</p>`);
 function jzPut(patch) {
   jz = { ...jz, list: jz.list.map((x, k) => (k === jz.at ? { ...x, ...patch } : x)) };
   if (jzOk(jz.list[jz.at])) meritChime();
@@ -8337,21 +8868,18 @@ function jzPick(pick) { if (jzNow('pick')) jzPut({ pick }); }
 function jzNext() { jz = { ...jz, at: jz.at + 1 }; if (jz.at >= jz.list.length) jzDone(); else jzPage(); scrollTo(0, 0); }
 
 function jzAsk(r) {
-  const c = r.c, qa = c.type === 'qa', term = T(c.t, c.e || c.t);
-  return `<section class="qcard jzc" id="jzc"><div>${schoolTag(c)}${topicTags(c)}</div>
-      <div class="qkind">${qa ? T('問題', 'Question') : T('這個名相的意思', 'Meaning of the term')}</div>
-      <div class="qterm ${qa ? 'long' : isEn() ? 'mid en' : 'mid'}">${esc(qa ? T(c.ask, c.ask_en) : term)}</div>
-      ${jzTalk(r, 'say', `<p>${esc(jzClaim(r))}</p>`)}</section>
-    <p class="recall-hint">${T('他說得對嗎？按按鈕，或左右滑卡片。', 'Are they right? Tap a button, or swipe the card.')}</p>
-    <div class="jzb"><button data-j="0"><b>${T('破斥', 'Refute')}</b><small>${T('不對', 'Wrong')}${KEYCAP(1)}</small></button><button data-j="1"><b>${T('印可', 'Approve')}</b><small>${T('說得對', 'Right')}${KEYCAP(2)}</small></button></div>`;
+  const c = r.c;
+  return { fit: true, hero: 'think', foe: jzFoe(r, 'say'), title: T('他說得對嗎？', 'Is this answer right?'),
+    bubble: `<div class="jzc" id="jzc">${arnBubble(`<div>${schoolTag(c)}${topicTags(c)}</div>${jzTopic(c)}<p>${esc(jzClaim(r))}</p>`)}</div>`,
+    panel: `<p class="recall-hint" id="jzhint" role="status">${JZ_HINT()}</p>
+    <div class="jzb"><button data-j="0"><b><i aria-hidden="true">‹ </i>${T('破斥', 'Refute')}</b><small>${T('不對', 'Wrong')}${KEYCAP(1)}</small></button><button data-j="1"><b>${T('印可', 'Approve')}<i aria-hidden="true"> ›</i></b><small>${T('說得對', 'Right')}${KEYCAP(2)}</small></button></div>` };
 }
 // 破斥對了：選出正解。先不講錯在哪裡，理由常常會洩漏答案
 function jzChoose(r) {
-  const c = r.c, qa = c.type === 'qa';
-  return `<section class="qcard jzc2"><div class="qkind" role="status">${T('破得好！那正確的是哪一個？', 'Well refuted! Then which one is right?')}</div>
-      <div class="qterm ${qa ? 'long' : isEn() ? 'mid en' : 'mid'}">${esc(qa ? T(c.ask, c.ask_en) : T(c.t, c.e || c.t))}</div>
-      ${jzTalk(r, 'oops', `<p class="jzo"><s>${esc(jzClaim(r))}</s></p><p>${T('咦？那應該怎麼說？', 'Oh? Then what should I say?')}</p>`)}</section>
-    <div class="opts">${r.opts.map((i, k) => `<button class="opt" data-p="${i}">${KEYCAP(k + 1)}${esc(jzText(c, i))}</button>`).join('')}</div>`;
+  return { fit: true, hero: 'refute', foe: jzFoe(r, 'oops'), title: T('幫他選出正解', 'Find the right answer for them'),
+    bubble: arnBubble(`${jzTopic(r.c)}<p><s>${esc(jzClaim(r))}</s></p><p>${T('咦？那應該怎麼說？', 'Oh? Then what should I say?')}</p>`),
+    panel: `<p class="recall-hint">${T('破得好！那正確的是哪一個？', 'Well refuted! Then which one is right?')}</p>
+    <div class="opts">${r.opts.map((i, k) => `<button class="opt" data-p="${i}">${KEYCAP(k + 1)}${esc(jzText(r.c, i))}</button>`).join('')}</div>` };
 }
 function jzResult(r) {
   const ok = jzOk(r), wrong = r.i >= 0, half = wrong && r.said === false && !ok;
@@ -8359,47 +8887,63 @@ function jzResult(r) {
     : (wrong ? T('漏看了，這個說法不對', 'Missed it: the answer was wrong') : T('錯怪了，這個說法其實正確', 'Too harsh: the answer was correct'));
   const [mood, line] = !wrong ? (ok ? ['joy', T('謝謝印可！', 'Thank you for confirming it!')] : ['say', T('可是，我這樣說沒有錯呀。', 'But what I said was right.')])
     : ok ? ['joy', T('原來如此，受教了！', 'I see now. Thank you!')] : half ? ['sad', T('嗯……我們再一起想想。', 'Hmm… let us think it over again.')] : ['sad', T('不好意思，其實我說錯了。', 'Sorry, I was actually wrong.')];
-  return `${jzTalk(r, mood, `<p>${line}</p>`)}<section class="jzr ${ok ? 'ok' : 'bad'}" role="status"><b>${head}</b><p class="jzq">${wrong ? `<s>${esc(jzClaim(r))}</s>` : esc(jzClaim(r))}</p>${wrong ? `<p>${esc(jzWhys(r.c, isEn())[r.i])}</p>` : ''}${half ? `<p class="jzq"><small>${T('你選的', 'You chose')}</small><s>${esc(jzText(r.c, r.pick))}</s></p><p>${esc(jzWhys(r.c, isEn())[r.pick])}</p>` : ''}</section>
+  return { fit: false, hero: ['speak', ok ? (wrong ? 'refute' : 'joy') : 'miss'], foe: jzFoe(r, mood), bubble: arnBubble(`<p>${line}</p>`), panel: `<section class="jzr ${ok ? 'ok' : 'bad'}" role="status"><b>${head}</b><p class="jzq">${wrong ? `<s>${esc(jzClaim(r))}</s>` : esc(jzClaim(r))}</p>${wrong ? `<p>${esc(jzWhys(r.c, isEn())[r.i])}</p>` : ''}${half ? `<p class="jzq"><small>${T('你選的', 'You chose')}</small><s>${esc(jzText(r.c, r.pick))}</s></p><p>${esc(jzWhys(r.c, isEn())[r.pick])}</p>` : ''}</section>
     ${detail(r.c, 'recall')}
-    <div class="next"><button class="big" id="jzn">${jz.at + 1 < jz.list.length ? T('下一個', 'Next') : T('看結果', 'See results')}${KEYCAP('Enter')}</button></div>`;
+    <div class="next"><button class="big" id="jzn">${jz.at + 1 < jz.list.length ? T('下一個', 'Next') : T('看結果', 'See results')}${KEYCAP('Enter')}</button></div>` };
 }
 function jzPage() {
-  const r = jz.list[jz.at], n = jz.list.length, stage = jzStage(r), done = jz.at + (stage === 'end' ? 1 : 0);
+  const r = jz.list[jz.at], stage = jzStage(r);
   syncTabs();
-  app.innerHTML = `<div class="top"><button class="x" id="jzx" aria-label="${T('離開', 'Leave')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="prog"><i style="width:${done / n * 100}%"></i></div><span class="cnt">${done}/${n}</span><button class="langbtn" id="jzl" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${{ ask: jzAsk, pick: jzChoose, end: jzResult }[stage](r)}`;
-  app.querySelector('#jzx').onclick = () => { jz = null; judgePage(); scrollTo(0, 0); };
-  app.querySelector('#jzl').onclick = () => { toggleLang(); jzPage(); };
-  app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => jzSay(b.dataset.j === '1'));
-  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => jzPick(+b.dataset.p));
-  const nx = app.querySelector('#jzn'); if (nx) { nx.onclick = jzNext; nx.focus({ preventScroll: true }); }
+  jzArena(r, { ...{ ask: jzAsk, pick: jzChoose, end: jzResult }[stage](r), key: `jz:${jz.at}:${stage}`, lang: () => { toggleLang(); jzPage(); } });
+  const tap = f => e => { if (arnReady(e)) f(); };
+  app.querySelectorAll('[data-j]').forEach(b => b.onclick = tap(() => jzSay(b.dataset.j === '1')));
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = tap(() => jzPick(+b.dataset.p)));
+  const nx = app.querySelector('#jzn'); if (nx) { nx.onclick = tap(jzNext); nx.focus({ preventScroll: true }); }
   const card = app.querySelector('#jzc'); if (card) jzSwipe(card);
 }
-// 右滑印可、左滑破斥；上下捲動照常
+/* 右滑印可、左滑破斥；上下捲動照常。
+   防誤觸：畫面剛換不收、第二根手指一碰就取消、一開始是上下動就不算滑、滑過頭再拉回來也取消。 */
+const JZ_LOCK = 10, JZ_SLOPE = 1.3, JZ_WIDE = .24; // 動多少才判斷方向、橫的要比直的多幾倍、至少滑過卡片寬的多少
+const JZ_HINT = () => T('左滑破斥，右滑印可，按按鈕也可以。', 'Swipe left to refute, right to approve.');
 function jzSwipe(card) {
-  let x0 = null, dx = 0;
-  const reset = () => { x0 = null; dx = 0; card.style.transform = ''; delete card.dataset.to; };
-  card.addEventListener('pointerdown', e => { if (e.isPrimary && !e.button) { x0 = e.clientX; dx = 0; } });
+  let from = null, dx = 0, side = false;
+  const hint = app.querySelector('#jzhint'), btn = [0, 1].map(j => app.querySelector(`[data-j="${j}"]`)), need = () => Math.max(JZ_SWIPE, card.offsetWidth * JZ_WIDE);
+  const reset = () => { from = null; dx = 0; side = false; card.style.transform = ''; delete card.dataset.to; delete card.dataset.on; btn.forEach(b => b.classList.remove('aim')); };
+  const cancel = () => { const was = side; reset(); if (was) hint.textContent = T('取消了，還沒作答。', 'Cancelled. Nothing was answered.'); };
+  card.addEventListener('pointerdown', e => { if (!e.isPrimary) { cancel(); return; } if (!e.button && arnReady(e)) { from = [e.clientX, e.clientY]; dx = 0; side = false; } });
   card.addEventListener('pointermove', e => {
-    if (x0 === null) return; dx = e.clientX - x0;
-    if (Math.abs(dx) < 8) return;
-    if (!card.hasPointerCapture(e.pointerId)) card.setPointerCapture(e.pointerId);
+    if (!from || !e.isPrimary) return; dx = e.clientX - from[0];
+    if (!side) {
+      const dy = Math.abs(e.clientY - from[1]);
+      if (Math.max(Math.abs(dx), dy) < JZ_LOCK) return;
+      if (Math.abs(dx) < dy * JZ_SLOPE) { reset(); return; }
+      side = true; card.setPointerCapture(e.pointerId);
+    }
+    const yes = dx > 0, name = yes ? T('印可', 'Approve') : T('破斥', 'Refute'), on = Math.abs(dx) >= need();
     card.style.transform = `translateX(${dx * .6}px) rotate(${dx * .02}deg)`;
-    if (Math.abs(dx) >= JZ_SWIPE) card.dataset.to = dx > 0 ? T('印可', 'Approve') : T('破斥', 'Refute'); else delete card.dataset.to;
+    card.dataset.to = name; card.toggleAttribute('data-on', on); card.dataset.side = yes ? 'r' : 'l';
+    btn.forEach((b, j) => b.classList.toggle('aim', on && j === +yes));
+    const say = on ? T(`放開就${name}`, `Release to ${name.toLowerCase()}`) : T(`再滑一點就是${name}，現在放開會取消`, `Keep going to ${name.toLowerCase()}; release now to cancel`);
+    if (hint.textContent !== say) hint.textContent = say;
   });
-  card.addEventListener('pointerup', () => { const d = dx, on = x0 !== null; reset(); if (on && Math.abs(d) >= JZ_SWIPE) jzSay(d > 0); });
-  card.addEventListener('pointercancel', reset);
+  card.addEventListener('pointerup', e => { if (!e.isPrimary) return; const d = dx, go = side && Math.abs(d) >= need(); if (go) { reset(); jzSay(d > 0); } else cancel(); });
+  card.addEventListener('pointercancel', cancel);
 }
 function jzDone() {
   const n = jz.list.length, book = jz.book, miss = jz.list.filter(r => !jzOk(r)), s = shopS();
   const gain = miss.length * JZ_PT + (n - miss.length) * JZ_PT_OK + (miss.length ? 0 : JZ_PT_ALL);
   s.study = (s.study || 0) + gain; s.seenE = (s.seenE || 0) + gain; save();
-  syncTabs();
-  app.innerHTML = `<section class="done"><div class="seal">辨</div><h1>${T('這一輪糾錯完成', 'Round complete')}</h1>
+  syncTabs(); jzEnd({ n, book, miss, gain });
+}
+function jzEnd(e) {
+  const { n, book, miss, gain } = e, r = jz.list[n - 1];
+  jzArena(r, { fit: false, hero: 'joy', foe: jzFoe(r, 'joy'), key: 'jz:end', lang: () => { toggleLang(); syncTabs(); jzEnd(e); }, tally: T(`${n} 題答對 ${n - miss.length} 題・福報 +${gain}`, `${n - miss.length}/${n} right・Merit +${gain}`),
+    bubble: arnBubble(`<p>${T('今天受益良多，下次再請教。', 'I learned a lot today. Let us talk again.')}</p>`),
+    panel: `<section class="done"><div class="seal">辨</div><h1>${T('這一輪糾錯完成', 'Round complete')}</h1>
       <p class="lead">${miss.length ? T(`${n} 題答對 ${n - miss.length} 題。`, `You got ${n - miss.length} of ${n} right.`) : T(`${n} 題全部答對。`, `You got all ${n} right.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
     ${miss.length ? `<p class="h2">${T('答錯的', 'Missed')}</p>${miss.map(r => `<div class="weak"><b>${esc(label(r.c))}</b><span>${esc(jzRight(r.c))}</span></div>`).join('')}<button class="more" id="jzm">${T('把答錯的讀一遍', 'Read these cards again')}</button>` : ''}
     <p class="note">${T('這是額外練習，不會改動複習時間。', 'This is extra practice. Your review dates stay as they are.')}</p>
-    <button class="big" id="jza">${T('再來一輪', 'Another round')}</button><button class="more" id="jzo">${T('換一本來辯', 'Debate another book')}</button><button class="more" id="jzh">${T('回', 'Back to ')}${jzBack()}</button>`;
+    <button class="big" id="jza">${T('再來一輪', 'Another round')}</button><button class="more" id="jzo">${T('換一本來辯', 'Debate another book')}</button><button class="more" id="jzh">${T('回', 'Back to ')}${jzBack()}</button>` });
   app.querySelector('#jzm')?.addEventListener('click', () => readCards(miss.map(r => r.c.id), { title: T('答錯的卡', 'Missed cards') }));
   app.querySelector('#jza').onclick = () => jzStart(book);
   app.querySelector('#jzo').onclick = () => { jz = null; judgePage(); scrollTo(0, 0); };
@@ -8419,24 +8963,21 @@ onFinish.push(() => {
 });
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-.jzc{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
-.jzc[data-to]::after{content:attr(data-to);position:absolute;top:14px;right:14px;padding:4px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--accent);font:700 18px var(--serif)}
-.jzd{display:flex;align-items:center;gap:16px;margin-top:18px;text-align:center}.jzw{flex:0 0 96px}.jff{display:block;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#d9c6a0,#a98f68)}.jzw small{display:block;margin-top:5px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
-.jzs{position:relative;flex:1;min-width:0;padding:12px 14px;border-radius:16px;background:var(--surface-2);text-align:start;animation:jzpop .28s ease-out;transform-origin:left center}.jzs::before{content:'';position:absolute;left:-9px;top:50%;margin-top:-9px;border:solid transparent;border-width:9px 10px 9px 0;border-right-color:var(--surface-2)}
+.jzc{position:relative;z-index:2;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;transition:transform .22s ease-out}.jzc[data-to]{cursor:grabbing;transition:none}
+.jzc[data-to]::after{content:attr(data-to);position:absolute;z-index:3;top:-6px;right:8px;padding:3px 12px;border:2px solid #e0b55c;border-radius:8px;background:#132229;color:#e0b55c;font:700 18px var(--serif);opacity:.75}.jzc[data-side=r]::after{right:auto;left:8px}.jzc[data-on]::after{background:#e0b55c;color:#132229;opacity:1}
+.jff{display:block;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#d9c6a0,#a98f68)}
 .jfh{animation:jznod 3.4s ease-in-out infinite;transform-origin:0 14px}.jff.oops .jfh{animation:jzshake .5s ease-out}
-@keyframes jzpop{from{opacity:0;transform:scale(.86)}}@keyframes jznod{50%{transform:rotate(2.4deg)}}@keyframes jzshake{25%{transform:rotate(-7deg)}60%{transform:rotate(6deg)}}
-@media(prefers-reduced-motion:reduce){.jzs,.jfh,.jff.oops .jfh{animation:none}}@media(max-width:359px){.jzd{gap:12px}.jzw{flex-basis:76px}.jff{width:76px;height:76px}}
+@keyframes jznod{50%{transform:rotate(2.4deg)}}@keyframes jzshake{25%{transform:rotate(-7deg)}60%{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){.jfh,.jff.oops .jfh{animation:none}.jzc{transition:none}}
 .jzg{margin:6px 0 0;font:700 20px var(--serif);color:var(--accent)}
-.jzs p{margin:0;font:600 19px/1.6 var(--serif);color:var(--ink)}
-.jzb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jzb button{min-height:72px;border-radius:16px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);cursor:pointer}.jzb button[data-j="1"]{background:var(--accent);color:var(--accent-ink)}
+.jzb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jzb i{font-style:normal}.jzb .aim{box-shadow:0 0 0 4px rgba(242,213,138,.55)}.jzb button{min-height:72px;border-radius:16px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);cursor:pointer}.jzb button[data-j="1"]{background:var(--accent);color:var(--accent-ink)}
 .jzb b{display:block;font:700 21px/1.3 var(--serif)}.jzb small{font-size:13px}.jzb button:active{transform:scale(.98)}.jzb button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .jzr{margin:8px 0 14px;padding:14px 16px;border-radius:16px;border-left:4px solid var(--ok);background:var(--ok-soft)}.jzr.bad{border-color:var(--bad);background:var(--bad-soft)}.jzr>b{color:var(--ok);font-size:15px}.jzr.bad>b{color:var(--bad)}.jzr p{margin:6px 0 0;line-height:1.65}.jzr .jzq{font:600 17px/1.6 var(--serif)}.jzq small{display:block;margin-top:6px;font:700 12.5px var(--sans);color:var(--bad)}
-.jzc2{margin-bottom:16px}.jzs .jzo{margin-bottom:6px;font-size:15px;font-weight:400;color:var(--muted)}
 </style>`);
 
 /* ---------- 三回合攻防（12-23）----------
    對方立論 → 你選回應 → 選錯他會追問、再選；答到了就看論裡的原文，他再反擊。三回合後看論主的頌。
-   題目在 debates.py（逐字核對）；人物沿用 judge_fig.js。入口在「辯論」頁最上面。
+   題目在 debates.py（逐字核對）；畫面用 arena.js（全身人物、背景、推進條），清單上是同一套人物的半身小圖。入口在「辯論」頁最上面。
    不寫 S.cards、S.log。S.dbt[場次]＝最好的一次（第一次就答到的回合數＋1，所以 1–4；沒有＝還沒辯過）。
    福報：每回合 1 點，第一次就答到再加 1 點；第一次三回合全中另加 5 點。 */
 const DEBATES = [{"id": "esl-a", "who": "debater", "t": ["沒有外境，世界怎麼會這麼穩定？", "Without outer objects, why is the world so stable?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["如果沒有外境，為什麼一座山只在這裡看得到，不是到處都看得到？", "If there are no outer objects, why do I see a mountain only here and not everywhere?"], "oq": "何因此識有處得生，非一切處？", "o": [{"t": ["夢裡也沒有外境，村園照樣只在某處才看見。", "Dreams have no outer objects, yet a village still appears only in one place."]}, {"t": ["契經裡佛親口說過，三界都只是心。", "The Buddha himself says in the sūtras that the three realms are only mind."], "re": ["你引經，我尊重。可是我問的是道理：為什麼只在這裡看得到？", "I respect the sūtra. But I asked for a reason: why only here?"]}, {"t": ["眼睛有病的人，會看見空中沒有的毛髮。", "Someone with diseased eyes sees hairs in the air that are not there."], "re": ["這說明人會看見沒有的東西。我問的是：為什麼固定在一個地方？", "That shows people can see what is not there. I asked why it is fixed to one place."]}], "q": "謂如夢中雖無實境，而或有處見有村園男女等物，非一切處。", "why": ["夢裡沒有外境，看見的東西仍然有固定的地方。所以「有固定的地方」不能證明有外境。", "A dream has no outer objects, yet what appears still has its place. So having a fixed place does not prove an outer object."]}, {"s": ["夢是一個人做的。可是同一條河，站在那裡的人都看得到，不是只有我看到。", "A dream belongs to one person. But everyone standing by a river sees the river, not just me."], "oq": "同一處時有多相續，何不決定隨一識生？", "o": [{"t": ["餓鬼的業報相同，聚在一起都看見膿河。", "Hungry ghosts with the same karmic result gather and all see a river of pus."]}, {"t": ["夢裡的村園，也是有時看見、有時看不見。", "A village in a dream is also seen at some times and not at others."], "re": ["這答的是時間。我問的是：為什麼很多人會一起看到？", "That answers the question of time. I asked why many people see it together."]}, {"t": ["夢醒的時候，才知道夢裡的東西不是真的。", "Only on waking do we know that the things in a dream were not real."], "re": ["這說的是夢是假的。我問的是：為什麼大家看到的一樣？", "That says dreams are false. I asked why everyone sees the same thing."]}], "q": "謂如餓鬼同業異熟，多身共集皆見膿河，非於此中定唯一見。", "why": ["業報相同，就會一起看見同樣的東西。很多人都看見，不必靠外面真有一條河。", "Beings whose karma has ripened alike see alike. Many can see the same thing without a real river outside."]}, {"s": ["假的東西沒有作用。夢裡的飯吃不飽，真的飯才吃得飽，可見外境是真的。", "Unreal things do nothing. Dream food never fills you and real food does, so outer objects are real."], "oq": "夢中所得飲食、刀杖、毒藥、衣等無飲等用", "o": [{"t": ["夢裡的境不是真的，仍會有損失精血等作用。", "What a dream shows is unreal, yet it can have effects such as loss of semen or blood."]}, {"t": ["夢裡看見的村園，也只在某個地方才出現。", "A village seen in a dream also appears only in one particular place."], "re": ["地方的問題剛才談過了。我現在問的是：假的東西怎麼會有作用？", "We have settled the question of place. Now I ask how something unreal can have an effect."]}, {"t": ["心、意、識、了，只是同一個心的不同名稱。", "Mind, intent, consciousness and cognizing are just different names for one mind."], "re": ["名稱怎麼叫，跟有沒有作用是兩回事。", "What we call it has nothing to do with whether it has an effect."]}], "q": "又如夢中境雖無實，而有損失精血等用。", "why": ["夢境不實，身體卻真的起了變化。所以「有作用」也不能證明有外境。", "The dream is unreal but the body really changes. So having an effect does not prove an outer object either."]}], "verse": "處時定如夢，身不定如鬼，同見膿河等，如夢損有用。", "close": ["對方拿四件事證明有外境：固定的地方、固定的時間、很多人共見、有作用。世親用夢和餓鬼說明，沒有外境，這四件事照樣成立（時間和地方同理，也是用夢來答）。", "The opponent offered four proofs of outer objects: fixed place, fixed time, shared seeing, and effects. With dreams and hungry ghosts, Vasubandhu shows that all four hold without them (time, like place, is answered by the dream)."]}, {"id": "esl-b", "who": "student", "t": ["地獄的獄卒，是真的眾生嗎？", "Are hell’s guardians real beings?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["地獄裡有獄卒在逼害罪人。會走會打，獄卒當然是真的眾生。", "Hell has guardians who torment those there. They walk and strike, so of course they are real beings."], "oq": "何緣不許獄卒等類是實有情？", "o": [{"t": ["獄卒如果真的生在地獄，也該受同樣的苦。", "If guardians were truly born in hell, they too would suffer its pain."]}, {"t": ["地獄雖然很苦，等到業報受完就會離開。", "Hell is full of pain, yet beings leave it once their karma is spent."], "re": ["那是罪人以後的事。獄卒為什麼不是眾生，你還沒有說。", "That is about the sufferers’ future. You have not said why guardians are not beings."]}, {"t": ["在地獄受苦的眾生，各自都造過很重的業。", "Each being who suffers in hell has done very heavy deeds."], "re": ["這點我同意。可是你說的是罪人，我問的是獄卒。", "I agree. But you are speaking of those who suffer; I asked about the guardians."]}], "q": "且此不應那落迦攝，不受如彼所受苦故。", "why": ["那落迦就是地獄眾生。獄卒不受地獄的苦，就不能算是生在地獄的眾生。這裡說的是在地獄裡逼害罪人的獄卒。", "Hell-beings are those who suffer hell. Guardians do not suffer it, so they cannot be counted as born there. This concerns the guardians who torment beings inside hell."]}, {"s": ["天上也有畜生呀。所以獄卒可以是投生到地獄的畜生和鬼。", "There are animals even in the heavens. So guardians could be animals and ghosts born in hell."], "oq": "如何天上現有傍生，地獄亦然，有傍生鬼為獄卒等。", "o": [{"t": ["天上的畜生享天上的樂，獄卒卻不受地獄的苦。", "Animals in heaven enjoy its pleasures; guardians do not suffer hell’s pain."]}, {"t": ["畜生、餓鬼和地獄，都是眾生受苦的惡道。", "Animals, hungry ghosts and hell are all unhappy destinies where beings suffer."], "re": ["都是惡道，那畜生和鬼到地獄去，不是很合理嗎？", "All unhappy destinies? Then animals and ghosts turning up in hell makes good sense."]}, {"t": ["天上的眾生，等到福報用完了也會離開。", "Beings in the heavens also leave once their merit has been used up."], "re": ["那是天人以後的事。我問的是：獄卒為什麼不能是畜生和鬼？", "That is about their future. I asked why guardians cannot be animals or ghosts."]}], "q": "生彼定受器所生樂，非獄卒等受地獄中器所生苦", "why": ["生到哪裡，就受那裡的苦樂。天上的畜生符合，獄卒不符合，這個比喻就不成立。", "Whoever is born in a place shares its pleasure or pain. Heaven’s animals do and guardians do not, so the comparison fails."]}, {"s": ["好，獄卒不是眾生。是罪人的業力，讓外面的地水火風變成獄卒的樣子。", "Very well, they are not beings. The sufferers’ karma makes outer earth, water, fire and wind take the shape of guardians."], "oq": "應許彼那落迦業增上力生異大種，起勝形顯量力差別", "o": [{"t": ["業的熏習留在識裡，果報也該在識裡。", "Karma’s habituation stays in consciousness, so its fruit should be there too."]}, {"t": ["地水火風是無常的，時時刻刻都在變。", "Earth, water, fire and wind are impermanent and change at every moment."], "re": ["對，正因為會變，才能變成獄卒的樣子呀。", "Yes, and because they change, they can take the shape of guardians."]}, {"t": ["地獄的種種苦，都是自己的業感來的。", "All the sufferings of hell are brought on by one’s own karma."], "re": ["我也是這樣說的呀：業力感來的，只是變在外面。", "That is what I am saying: karma brings it about, only it appears outside."]}], "q": "彼業熏習理應許在識相續中，不在餘處", "why": ["造業的影響留在識裡，結果卻跑到外面的地水火風，因和果就分家了。說是識自己變現，才說得通。", "If karma leaves its trace in consciousness but its fruit turns up in outer elements, cause and effect come apart. It makes sense only if consciousness itself transforms."]}], "verse": "業熏習餘處，執餘處有果，所熏識有果，不許有何因？", "close": ["對方退了兩次：先說獄卒是地獄眾生，再說是畜生和鬼，最後說是業力變的外物。世親抓住「業在識裡，果也該在識裡」，就不必在識外另立獄卒了。", "The opponent fell back twice: first hell-beings, then animals and ghosts, then outer matter shaped by karma. Vasubandhu holds to one point: karma is in consciousness, so its fruit should be too, and no guardians need be posited outside it."]}, {"id": "esl-c", "who": "scholar", "t": ["外面的世界，是極微組成的嗎？", "Is the outer world made of atoms?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["東西一直切，切到最小就是極微。極微一顆顆相合，就成了外面的世界。", "Keep dividing things and you reach atoms. Atoms join one to another and make up the outer world."], "oq": "如執實有眾多極微皆共和合和集為境。", "o": [{"t": ["六面各合一顆，極微就有六份，怎麼算最小？", "Joined on six sides, an atom has six parts. How is it the smallest?"]}, {"t": ["極微太小了，一顆一顆分開都看不見。", "Atoms are far too small to be seen one by one."], "re": ["一顆看不見沒關係，合起來就看得見了。", "One alone need not be visible. Joined together, they are."]}, {"t": ["凡是組合成的東西，都是無常、會散壞的。", "Whatever is put together is impermanent and falls apart."], "re": ["無常我同意。可是會散壞的東西，散壞以前還是有呀。", "Impermanent, yes. But what falls apart was still there before it did."]}], "q": "若一極微六方各與一極微合，應成六分", "why": ["東西要相合，就要有接觸的面。有六個面就有六份，還可以再分，就不是最小的了。", "To join, a thing needs sides that touch. Six sides make six parts, and what has parts can be divided further."]}, {"s": ["那我改一下：極微沒有方分，彼此不相合。相合的是極微聚成的東西。", "Then I will revise it: atoms have no sides and do not join. What joins is the masses they form."], "oq": "非諸極微有相合義，無方分故，離如前失；但諸聚色有相合理，有方分故。", "o": [{"t": ["離開極微沒有別的聚色，那是誰在相合？", "Apart from atoms there is no separate mass. So what is joining?"]}, {"t": ["聚色散開以後，就看不見原來的東西了。", "Once a mass has scattered, the thing we saw can no longer be seen."], "re": ["散開以後的事我不爭。我說的是，聚在一起時聚色能相合。", "I do not dispute what happens after it scatters. I say masses can join while together."]}, {"t": ["我們看成一個的東西，其實有很多部分。", "What we take to be one thing actually has many parts."], "re": ["對，有很多部分，所以聚色才能相合呀。", "Yes, it has many parts, and that is why masses can join."]}], "q": "既異極微無別聚色，極微無合聚合者誰？", "why": ["聚色就是一堆極微。極微都不相合，「聚色相合」就只是一句空話。", "A mass is just a heap of atoms. If no atom joins, “masses join” says nothing."]}, {"s": ["不管相不相合，極微就是沒有方分。沒有方分，才是真正的「一」。", "Whether or not atoms join, they simply have no sides. Having no sides is what makes them truly one."], "oq": "極微無合，無方分故。", "o": [{"t": ["沒有方分，日光一照怎麼會有一邊是影子？", "With no sides, how could sunlight leave a shadow on one side?"]}, {"t": ["極微如果有六面，就還可以再分成六份。", "If an atom had six sides, it could still be divided into six."], "re": ["所以我才說它沒有方分呀，你這是在幫我說話。", "That is exactly why I say it has no sides. You are making my case."]}, {"t": ["極微一顆顆分開時，誰也沒有看見過。", "Nobody has ever seen atoms separately, one by one."], "re": ["看不看得見是一回事。我說的是它沒有方分。", "Whether it can be seen is one matter. My point is that it has no sides."]}], "q": "若一極微無異方分，日輪纔舉光照觸時，云何餘邊得有影現？", "why": ["有影子，表示有照到的一邊和沒照到的一邊。沒有方分，就不會有影子，也擋不住別的東西。", "A shadow means one side is lit and another is not. With no sides there could be no shadow, and nothing could block anything else."]}], "verse": "極微有方分，理不應成一；無應影障無，聚不異無二。", "close": ["極微有方分，就不是最小的「一」；沒有方分，就沒有影子，也不能互相阻擋。兩邊都說不通，由極微組成的外境也就不能成立。", "With sides, an atom is not a smallest “one.” Without sides, it casts no shadow and blocks nothing. Neither works, so an outer world made of atoms cannot be established."]}, {"id": "esl-d", "who": "merchant", "t": ["我親眼看見的，怎麼會沒有？", "I saw it with my own eyes. How can it not be there?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["這個杯子，我現在清清楚楚看見。親眼看見，就是最好的證明。", "I see this cup quite clearly right now. Seeing it myself is the best proof there is."], "oq": "若無外境寧有此覺：我今現證如是境耶。", "o": [{"t": ["夢裡也覺得是親眼看見，那時並沒有外境。", "In a dream you also feel you see it yourself, yet no outer object is there."]}, {"t": ["佛在經裡說過，有眼處，也有相對的色處。", "In the sūtras the Buddha speaks of the eye and also of visible form."], "re": ["佛也說有色處，這不是在幫我說話嗎？", "So the Buddha speaks of form too. Doesn’t that support me?"]}, {"t": ["杯子也是很多因緣湊在一起，才會有的。", "A cup, too, comes to be only when many conditions come together."], "re": ["因緣湊成的，我同意。湊成了，我不就看見它了嗎？", "Made by conditions, I agree. And once it is made, don’t I see it?"]}], "q": "如夢等時雖無外境，而亦得有如是現覺", "why": ["「我親眼看見」這種感覺，夢裡一樣有。所以有這種感覺，不能證明外面真有東西。", "The feeling “I am seeing it myself” occurs in dreams too. So having it does not prove that something is out there."]}, {"s": ["以前沒有真的看見過，現在怎麼會記得？我記得，就證明真的有過。", "If I had never really seen it, how could I remember it? That I remember proves it was there."], "oq": "要曾現受意識能憶，是故決定有曾受境", "o": [{"t": ["先有像外境的識生起，後來記得的就是它。", "First a consciousness resembling an object arose; that is what is later recalled."]}, {"t": ["夢裡見過的事情，醒來以後也常常會忘記。", "Things seen in a dream are often forgotten once we wake up."], "re": ["忘記的先不談。我說的是記得的那些：沒有真的看見過，怎麼記得？", "Leave aside what is forgotten. I mean what I do remember: how could I, if I had never really seen it?"]}, {"t": ["過去的事已經過去，現在怎麼找也找不到。", "What is past is gone, and however we search we cannot find it now."], "re": ["對，現在找不到，所以我才說以前一定真的有過。", "Right, it cannot be found now. That is why I say it must have been there before."]}], "q": "雖無外境，而眼識等似外境現，從此後位與念相應，分別意識似前境現", "why": ["記憶需要的是「以前有過那個識」，不是「以前有過外境」。", "Memory requires that there was such a consciousness before, not that there was an outer object."]}, {"s": ["夢醒了，自己就知道夢是假的。我現在醒著，怎麼沒發現眼前是假的？", "When I wake, I know the dream was unreal. I am awake now, so why don’t I find what I see unreal?"], "oq": "如世自知夢境非有，覺時既爾，何不自知？", "o": [{"t": ["還在夢裡時不知道是夢，沒有真覺也是這樣。", "Inside a dream we do not know it is one; without true awakening it is the same."]}, {"t": ["夢裡的心被睡眠壓住，比醒著的時候弱。", "In a dream the mind is weighed down by sleep and weaker than when awake."], "re": ["那你是說夢和醒不一樣囉？我就是這個意思呀。", "So dreaming and waking are different? That is just what I mean."]}, {"t": ["夢裡的東西，也只在某個地方才看得到。", "Things in a dream are also seen only in one particular place."], "re": ["我問的不是在哪裡看到，是我為什麼不知道它是假的。", "I did not ask where it is seen. I asked why I don’t know it is unreal."]}], "q": "諸有所見皆非實有，未得真覺不能自知。", "why": ["不知道自己在做夢，不能證明那不是夢。得到無分別智才是真覺，之後生起的清淨智，會如實知道境不是真的。", "Not knowing that you are dreaming does not prove you are awake. True awakening is non-discriminating wisdom; the pure wisdom that follows it truly knows that objects are unreal."]}], "verse": "未覺不能知，夢所見非有。", "close": ["對方用親眼看見、記得、沒發現是假的，來證明有外境。世親說：夢裡也覺得親眼看見，也不知道是假的；記得的，是以前那個像外境的識。三件事都不能當作證明。", "The opponent argued from seeing, from memory, and from not noticing anything unreal. In dreams too we feel we see, and do not know it is unreal; what memory recalls is an earlier consciousness resembling an object. None of the three is proof."]}, {"id": "esl-e", "who": "brahman", "t": ["只有識，還有善惡果報嗎？", "If there is only consciousness, are there still good and evil results?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["沒有外境，就沒有善友惡友，也沒有正法邪法。那別人怎麼影響我？", "With no outer objects there are no good or bad friends and no true or false teachings. How could others affect me?"], "oq": "既無友教，此云何成？", "o": [{"t": ["別人的識和你的識，互相都是增上的助緣。", "Another’s consciousness and yours act on each other as supporting conditions."]}, {"t": ["善業和惡業，都是自己造的，也自己承受。", "Good and bad deeds are done by oneself, and one bears the result oneself."], "re": ["自己造、自己受，那別人就更影響不了我了，不是嗎？", "If I do it and I bear it, then others can affect me even less, can’t they?"]}, {"t": ["夢裡雖然沒有外境，也一樣會看見很多人。", "A dream has no outer objects, yet we still see many people in it."], "re": ["看見人，跟真的被人教好、教壞，是兩回事。", "Seeing people is one thing. Truly being led to good or bad by them is another."]}], "q": "以諸有情自他相續諸識展轉為增上緣，隨其所應二識決定", "why": ["說唯識，不是說只有我一個人。別人也有識，識和識之間可以互相影響。", "Consciousness-only does not mean that only I exist. Others have consciousness too, and one can influence another."]}, {"s": ["照你說，夢裡和醒著一樣沒有外境。那夢裡造惡，果報也該一樣重。", "You say dreaming and waking alike have no outer objects. Then evil done in a dream should bear equal fruit."], "oq": "何緣夢覺造善惡行，愛非愛果當受不同？", "o": [{"t": ["夢裡的心被睡眠損壞，力量弱，果報就不同。", "The dreaming mind is impaired by sleep and weak, so the result differs."]}, {"t": ["別人的識，也能成為我們造善造惡的助緣。", "Another’s consciousness can also be a condition for our good and evil deeds."], "re": ["這是上一個問題的答案。我現在問的是夢和醒的差別。", "That answered my last question. Now I am asking how dreaming and waking differ."]}, {"t": ["造過的業不會消失，等到因緣會合就受報。", "Deeds do not vanish; when conditions come together their result is felt."], "re": ["對，所以我才問：夢裡造的，為什麼受報不一樣？", "Yes, and so I ask why what is done in a dream bears a different result."]}], "q": "在夢位心，由睡眠壞，勢力羸劣。", "why": ["果報不同，是因為造業的心力強弱不同，跟有沒有外境無關。", "The results differ because the mind acting is stronger or weaker, not because of any outer object."]}, {"s": ["如果只有識，就沒有身體。羊是被誰殺的？屠夫又怎麼會有罪？", "If there is only consciousness, there is no body. Then who kills the sheep, and how is the butcher guilty?"], "oq": "若唯有識無身語等，羊等云何為他所殺？", "o": [{"t": ["屠夫的識起變化，使羊的命根斷了。", "A change in the butcher’s consciousness cuts off the sheep’s life."]}, {"t": ["羊也有自己的業，壽命長短不同。", "The sheep has its own karma too, and lifespans differ in length."], "re": ["那羊是因為自己的業死的，屠夫就沒有罪了？", "So the sheep died of its own karma, and the butcher is not guilty?"]}, {"t": ["夢裡的心力弱，夢中殺羊果報不同。", "The dreaming mind is weak, so killing a sheep in a dream bears a different result."], "re": ["這個屠夫可是醒著的。", "This butcher is wide awake."]}], "q": "如是由他識轉變故，令他違害命根事起。", "why": ["一方的識起變化，會讓另一方的生命相續斷掉，這就是殺。沒有外在的身體，殺業照樣成立。", "A change in one being’s consciousness can break the continuity of another’s life, and that is killing. Even without an outer body, the act of killing stands."]}], "verse": "由他識轉變，有殺害事業，如鬼等意力，令他失念等。", "close": ["對方擔心：說唯識，善惡因果就垮了。世親說明，識和識會互相影響，心力有強有弱，殺害也由識的變化而成立，因果一點也沒有少。", "The opponent fears that consciousness-only destroys good, evil and their results. Vasubandhu answers that minds affect one another, that their strength differs, and that killing comes about through a change in consciousness. Cause and effect remain intact."]}];
@@ -8444,11 +8985,13 @@ const DB_PT = 1, DB_PT_FIRST = 1, DB_PT_ALL = 5, DB_N = 3;
 let dbS = null; // { d, at, order: [[選項順序]×3], miss: [[選錯過的]×3], last, won }
 const dbBest = id => ((S.dbt || {})[id] || 0) - 1; // -1＝還沒辯過
 const dbWho = d => ({ k: d.who, v: jfHash(d.id) });
+const DB_FOE = { debater: 'ascetic', student: 'youth', scholar: 'scholar', merchant: 'merchant', brahman: 'brahmin' }; // 場次裡的 who → 論場的對手圖
+const DB_BAR0 = .4, DB_BAR_FIRST = .2, DB_BAR_LATE = .12; // 推進條：開場、一次答到、追問後才答到；三回合都一次答到剛好推滿
 const dbOn = () => view === 'judge' && !!dbS;
 
 function dbStart(id) {
   const d = DEBATES.find(x => x.id === id); if (!d) return;
-  jz = null;
+  jz = null; arnReset(); arnWarm();
   dbS = { d, at: 0, order: d.r.map(r => shuffle(r.o.map((_, i) => i))), miss: d.r.map(() => []), last: null, won: false };
   dbPage(); scrollTo(0, 0);
 }
@@ -8469,51 +9012,56 @@ const dbLeave = () => { dbS = null; judgePage(); scrollTo(0, 0); };
 const dbStatus = id => { const b = dbBest(id); return b < 0 ? T('還沒辯過', 'Not yet tried') : b === DB_N ? T('三回合都一次答到', 'All three on the first try') : !b ? T('辯過了，還沒一次答到', 'Done; none on the first try yet') : T(`最好：一次答到 ${b} 回合`, `Best: ${b} of ${DB_N} on the first try`); };
 const dbListHtml = () => `<p class="h2">${T('三回合攻防', 'Three-round debates')}</p>
     <p class="note">${T('對方提出理由，你選一個回應。三個選項說的都對，但只有一個答到他的問題。', 'Your opponent gives a reason and you choose a reply. All three replies are true, but only one answers the point.')}</p>
-    <ul class="agl dbl">${DEBATES.map(d => `<li><button data-db="${d.id}">${jfFig(dbWho(d), 'say')}<span class="agt"><b>${esc(T(...d.t))}</b><small>${esc(T(...d.src))}・${dbStatus(d.id)}</small></span><span class="go" aria-hidden="true">›</span></button></li>`).join('')}</ul>`;
+    <ul class="agl dbl">${DEBATES.map(d => `<li><button data-db="${d.id}">${arnBust(DB_FOE[d.who], jfFig(dbWho(d), 'say'))}<span class="agt"><b>${esc(T(...d.t))}</b><small>${esc(T(...d.src))}・${dbStatus(d.id)}</small></span><span class="go" aria-hidden="true">›</span></button></li>`).join('')}</ul>`;
 
-function dbTalk(mood, inner) {
-  const w = dbWho(dbS.d);
-  return `<div class="jzd"><div class="jzw">${jfFig(w, mood)}<small>${esc(jfName(w))}</small></div><div class="jzs" role="status">${inner}</div></div>`;
+// 論場：人物、進度點、推進條。done＝答到幾回合；won＝這回合剛答到
+const dbFoe = (d, mood, end) => ({ art: DB_FOE[d.who], name: T(...ARN_FOES[DB_FOE[d.who]]), yield: end, svg: jfFig(dbWho(d), mood) });
+const dbBar = (miss, done) => miss.slice(0, done).reduce((v, m) => v + (m.length ? DB_BAR_LATE : DB_BAR_FIRST), DB_BAR0);
+const dbSteps = (miss, done, won) => miss.map((m, k) => ({ s: k < done ? (m.length ? 'miss' : 'done') : k === done && !won ? 'now' : '' }));
+function dbArena(o) {
+  arnDraw({ scene: 'debate', bar: dbBar(o.miss, o.done), steps: dbSteps(o.miss, o.done, !o.fit), leave: dbLeave, ...o });
 }
 function dbAsk(r) {
   const miss = dbS.miss[dbS.at], again = dbS.last !== null;
-  return `<section class="qcard dbc"><div class="qkind">${T(`第 ${dbS.at + 1} 回合`, `Round ${dbS.at + 1}`)}</div>
-      ${again ? `<p class="dbq"><b>${T('他的問題', 'The question')}</b>${esc(T(...r.s))}</p>${dbTalk('sad', `<p>${esc(T(...r.o[dbS.last].re))}</p>`)}` : dbTalk('say', `<p>${esc(T(...r.s))}</p>`)}</section>
-    <p class="recall-hint">${again ? T('這句話沒有錯，只是沒答到他。換一個。', 'That is true, but it misses the point. Try another.') : T('哪一句真的回答了他？', 'Which reply really answers the point?')}</p>
-    <div class="opts">${dbS.order[dbS.at].map((i, k) => `<button class="opt" data-o="${i}"${miss.includes(i) ? ' disabled' : ''}>${KEYCAP(k + 1)}${esc(T(...r.o[i].t))}</button>`).join('')}</div>`;
+  return { fit: true, hero: again ? ['speak', 'miss'] : ['claim', 'think'], title: esc(T(...dbS.d.t)), foe: dbFoe(dbS.d, again ? 'sad' : 'say', false),
+    bubble: arnBubble(again ? `<p class="arnq"><b>${T('他的問題', 'The question')}</b>${esc(T(...r.s))}</p><p>${esc(T(...r.o[dbS.last].re))}</p>` : `<p>${esc(T(...r.s))}</p>`),
+    panel: `<p class="recall-hint">${again ? T('這句話沒有錯，只是沒答到他。換一個。', 'That is true, but it misses the point. Try another.') : T('哪一句真的回答了他？', 'Which reply really answers the point?')}</p>
+    <div class="opts">${dbS.order[dbS.at].map((i, k) => `<button class="opt" data-o="${i}"${miss.includes(i) ? ' disabled' : ''}>${KEYCAP(k + 1)}${esc(T(...r.o[i].t))}</button>`).join('')}</div>` };
 }
 function dbWon(r) {
   const end = dbS.at + 1 >= DB_N;
-  return `${dbTalk(end ? 'joy' : 'oops', `<p>${end ? T('我沒有話說了，受教了。', 'I have nothing more to say. Thank you for teaching me.') : T('嗯，這一點你說得通。可是……', 'Hm, I grant you that. But…')}</p>`)}
-    <section class="jzr ok"><b>${T('你答到了', 'You answered the point')}</b><p class="jzq">${esc(T(...r.o[0].t))}</p><p>${esc(T(...r.why))}</p></section>
+  return { fit: false, hero: ['speak', 'refute'], foe: dbFoe(dbS.d, end ? 'joy' : 'oops', end),
+    bubble: arnBubble(`<p>${end ? T('我沒有話說了，受教了。', 'I have nothing more to say. Thank you for teaching me.') : T('嗯，這一點你說得通。可是……', 'Hm, I grant you that. But…')}</p>`),
+    panel: `<section class="jzr ok"><b>${T('你答到了', 'You answered the point')}</b><p class="jzq">${esc(T(...r.o[0].t))}</p><p>${esc(T(...r.why))}</p></section>
     <section class="dbs"><p class="h2">${T('論裡是這樣問答的', 'How the treatise puts it')}</p>
       <dl lang="zh-Hant"><dt>${T('問', 'Q')}</dt><dd>${esc(r.oq)}</dd><dt>${T('答', 'A')}</dt><dd>${esc(r.q)}</dd></dl><cite>${esc(T(...dbS.d.src))}</cite></section>
-    <div class="next"><button class="big" id="dbn">${end ? T('看論主的頌', 'See the verse') : T('聽他反擊', 'Hear the reply')}${KEYCAP('Enter')}</button></div>`;
+    <div class="next"><button class="big" id="dbn">${end ? T('看論主的頌', 'See the verse') : T('聽他反擊', 'Hear the reply')}${KEYCAP('Enter')}</button></div>` };
 }
 function dbPage() {
   const r = dbS.d.r[dbS.at], done = dbS.at + (dbS.won ? 1 : 0);
   syncTabs();
-  app.innerHTML = `<div class="top"><button class="x" id="dbx" aria-label="${T('離開', 'Leave')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="prog"><i style="width:${done / DB_N * 100}%"></i></div><span class="cnt">${done}/${DB_N}</span><button class="langbtn" id="dbl" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>
-    ${dbS.won ? dbWon(r) : dbAsk(r)}`;
-  app.querySelector('#dbx').onclick = dbLeave;
-  app.querySelector('#dbl').onclick = () => { toggleLang(); dbPage(); };
-  app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => dbPick(+b.dataset.o));
-  const nx = app.querySelector('#dbn'); if (nx) { nx.onclick = dbNext; nx.focus({ preventScroll: true }); }
+  dbArena({ ...(dbS.won ? dbWon(r) : dbAsk(r)), miss: dbS.miss, done, key: `${dbS.d.id}:${dbS.at}:${dbS.miss[dbS.at].length}:${dbS.won}`,
+    tally: T(`第 ${dbS.at + 1}／${DB_N} 回合`, `Round ${dbS.at + 1} of ${DB_N}`), lang: () => { toggleLang(); dbPage(); } });
+  app.querySelectorAll('[data-o]').forEach(b => b.onclick = e => { if (arnReady(e)) dbPick(+b.dataset.o); });
+  const nx = app.querySelector('#dbn'); if (nx) { nx.onclick = e => { if (arnReady(e)) dbNext(); }; nx.focus({ preventScroll: true }); }
 }
 function dbDone() {
-  const { d } = dbS, first = dbS.miss.filter(m => !m.length).length, all = first === DB_N && dbBest(d.id) < DB_N, s = shopS();
+  const { d, miss } = dbS, first = dbS.miss.filter(m => !m.length).length, all = first === DB_N && dbBest(d.id) < DB_N, s = shopS();
   const gain = DB_N * DB_PT + first * DB_PT_FIRST + (all ? DB_PT_ALL : 0);
   s.study = (s.study || 0) + gain; s.seenE = (s.seenE || 0) + gain;
   S.dbt = { ...(S.dbt || {}), [d.id]: Math.max((S.dbt || {})[d.id] || 0, first + 1) }; save();
+  dbS = null; syncTabs(); dbEnd({ d, miss, first, gain }); scrollTo(0, 0);
+}
+function dbEnd({ d, miss, first, gain }) {
   const rest = DEBATES.filter(x => x.id !== d.id), next = rest.find(x => dbBest(x.id) < 0);
   const verse = d.verse.split(/(?<=[，。？])/).reduce((a, p, i) => (i % 2 ? [...a.slice(0, -1), a[a.length - 1] + p] : [...a, p]), []);
-  dbS = null; syncTabs();
-  app.innerHTML = `<section class="done"><div class="seal">辯</div><h1>${T('三回合辯完了', 'Debate complete')}</h1>
+  dbArena({ fit: false, hero: 'joy', foe: dbFoe(d, 'joy', true), miss, done: DB_N, key: `${d.id}:end`, lang: () => { toggleLang(); syncTabs(); dbEnd({ d, miss, first, gain }); }, tally: T(`福報 +${gain}`, `Merit +${gain}`),
+    bubble: arnBubble(`<p>${T('多謝指教，改天再來請益。', 'Thank you. I will come again to learn from you.')}</p>`),
+    panel: `<section class="done"><div class="seal">辯</div><h1>${T('三回合辯完了', 'Debate complete')}</h1>
       <p class="lead">${first === DB_N ? T('三回合都一次就答到。', 'You answered every round on the first try.') : T(`${DB_N} 回合裡，有 ${first} 回合一次就答到。`, `You answered ${first} of ${DB_N} rounds on the first try.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
     <figure class="dbv"><blockquote lang="zh-Hant">${verse.map(p => `<span>${esc(p)}</span>`).join('')}</blockquote><cite>${esc(T(...d.src))}</cite></figure>
     <p class="h2">${T('這一場在辯什麼', 'What this debate was about')}</p><p class="dbz">${esc(T(...d.close))}</p>
-    ${next ? `<button class="big" id="dbm">${T('下一場：', 'Next: ')}${esc(T(...next.t))}</button>` : ''}<button class="more" id="dba">${T('這場再辯一次', 'Debate this again')}</button><button class="more" id="dbb">${T('回辯論', 'Back to debates')}</button>`;
+    ${next ? `<button class="big" id="dbm">${T('下一場：', 'Next: ')}${esc(T(...next.t))}</button>` : ''}<button class="more" id="dba">${T('這場再辯一次', 'Debate this again')}</button><button class="more" id="dbb">${T('回辯論', 'Back to debates')}</button>` });
   if (next) app.querySelector('#dbm').onclick = () => dbStart(next.id);
   app.querySelector('#dba').onclick = () => dbStart(d.id);
   app.querySelector('#dbb').onclick = dbLeave;
@@ -8524,8 +9072,7 @@ document.addEventListener('keydown', e => {
   if (b && !b.disabled) { e.preventDefault(); b.click(); }
 });
 document.head.insertAdjacentHTML('beforeend', `<style>
-.dbl{margin-top:10px}.dbl li{padding:0}.dbl button{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border:0;background:none;color:inherit;text-align:start;cursor:pointer}.dbl .jff{flex:0 0 52px;width:52px;height:52px}.dbl .jfh{animation:none}.dbl .agt b{font-size:17px}.dbl .go{color:var(--muted);font-size:22px}.dbl button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.dbc .jzd{margin-top:12px}.dbc{margin-bottom:14px}.dbq{margin:10px 0 0;text-align:start;font:15px/1.6 var(--serif);color:var(--ink-2)}.dbq b{display:block;font:700 12.5px var(--sans);color:var(--muted)}
+.dbl{margin-top:10px}.dbl li{padding:0}.dbl button{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border:0;background:none;color:inherit;text-align:start;cursor:pointer}.dbl .jff{width:60px;height:60px}.dbl .jfh{animation:none}.dbl .agt b{font-size:17px}.dbl .go{color:var(--muted);font-size:22px}.dbl button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .dbs dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:0;font:17px/1.7 var(--serif)}.dbs dt{font-weight:700;color:var(--accent)}.dbs dd{margin:0}.dbs cite,.dbv cite{display:block;margin-top:8px;font-style:normal;font-size:13px;color:var(--muted);text-align:right}
 .dbv{margin:18px 0;padding:18px;border-radius:16px;background:var(--surface);text-align:center}.dbv blockquote{margin:0;font:600 20px/1.9 var(--serif)}.dbv span{display:block}.dbz{margin:0 0 18px;font-size:16px;line-height:1.75}
 .opt[data-o]:disabled{opacity:.45;text-decoration:line-through}
