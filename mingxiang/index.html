@@ -119,7 +119,7 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .sw[aria-checked=true]{background:var(--accent)}
 .sw[aria-checked=true]::after{transform:translateX(20px)}
 .seg{display:flex;background:var(--surface-2);border-radius:12px;padding:3px}
-.seg button{flex:1;border:0;background:none;border-radius:9px;min-height:40px;font-size:14px;color:var(--muted)}
+.seg button{flex:1;border:0;background:none;border-radius:9px;min-height:44px;font-size:14px;color:var(--muted)}
 .seg button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
 /* study */
 .top{display:flex;align-items:center;gap:10px;padding:10px 0 4px}
@@ -390,7 +390,7 @@ button.stat.lvbtn:hover,button.stat.lvbtn:focus-visible{border-color:var(--accen
 .entry>button.qa .em{color:var(--ink);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.45}
 .qtr{font:italic 14px/1.55 Georgia,serif;color:var(--muted);margin-top:10px}
 .lang{font-weight:700;font-size:12px;letter-spacing:.04em}
-.top .langbtn{border:1px solid var(--line);background:var(--surface);border-radius:99px;min-height:34px;padding:0 10px;font-size:12px;font-weight:700;color:var(--ink-2)}
+.top .langbtn{border:1px solid var(--line);background:var(--surface);border-radius:99px;min-height:44px;min-width:44px;padding:0 10px;font-size:12px;font-weight:700;color:var(--ink-2)}
 /* 首頁場景（極簡）：全螢幕畫面，配色固定為夜色，不隨深淺色模式變 */
 body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hero{position:fixed;inset:0;z-index:5;color:#fff;overflow:hidden}
@@ -500,7 +500,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .bk::before{content:'';position:absolute;top:0;bottom:0;right:0;width:9px;border-left:1px solid rgba(255,255,255,.38);
  background:repeating-linear-gradient(180deg,transparent 0 17%,rgba(255,255,255,.5) 17% 18.5%)}
 .bk.sp::before{width:11px;border-left:1px solid rgba(255,255,255,.6);background:repeating-linear-gradient(180deg,transparent 0 17%,rgba(255,255,255,.75) 17% 18.5%),linear-gradient(90deg,var(--sp2),var(--sp) 45%,var(--sp2))}
-.bk .lbl{position:absolute;top:9px;left:9px;writing-mode:vertical-rl;max-height:72%;overflow:hidden;padding:7px 3px;background:#f3ead8;color:#2a2018;
+.bk .lbl{text-wrap:balance;position:absolute;top:9px;left:9px;writing-mode:vertical-rl;max-height:72%;overflow:hidden;padding:7px 3px;background:#f3ead8;color:#2a2018;
  font:600 12.5px/1.2 var(--serif);letter-spacing:.12em;box-shadow:inset 0 0 0 2px #f3ead8,inset 0 0 0 3px rgba(125,43,31,.55)}
 .bk.h .lbl{writing-mode:horizontal-tb;right:18px;letter-spacing:0;font-size:11px;line-height:1.25;padding:5px 6px;max-height:64%}
 .bk .ser{position:absolute;left:9px;right:14px;bottom:11px;font-size:10px;line-height:1.3;color:rgba(255,255,255,.75)}
@@ -567,7 +567,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .mestats div{text-align:center}.mestats dd{margin:0;font:700 20px/1.2 var(--serif)}.mestats dt{font-size:11.5px;color:var(--muted)}
 .menu+.menu{margin-top:12px}.menu .mdot{width:8px;height:8px;border-radius:50%;background:#ff6b4a;margin-right:4px}
 .hmerit{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(242,201,107,.7);background:rgba(242,201,107,.18);color:#fbe7b0;border-radius:99px;min-height:34px;padding:0 12px 0 9px;font:inherit;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 14px rgba(242,201,107,.25);transition:transform .15s}
-.hmerit .i{width:17px;height:17px}.hmerit b{font-weight:700}.hmerit:active{transform:scale(.95)}.hmerit:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
+.hmerit{position:relative}.hmerit::after{content:'';position:absolute;inset:-6px 0}.hmerit .i{width:17px;height:17px}.hmerit b{font-weight:700}.hmerit:active{transform:scale(.95)}.hmerit:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
 .menu{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 14px;border:0;background:none;text-align:left;font-size:15px}
 .menu button+button{border-top:1px solid var(--line)}.menu button span{flex:1}
@@ -617,8 +617,8 @@ function mxFail(){if(window.mxFailed)return;window.mxFailed=1;var n=0;try{n=+ses
  if(n<1&&navigator.onLine!==false)mxReset();else mxSay('載入失敗，請確認網路後再試。學習進度還在。 Could not load. Check your connection; your progress is safe.',true)}
 setTimeout(function(){if(!window.mxFailed&&!window.MX_DATA)mxSay('載入中…第一次打開要下載約 1 MB，請稍候。 Loading… the first visit downloads about 1 MB.')},5000);
 </script>
-<script src="data-9aadc91763.js" onerror="mxFail()"></script>
-<script src="app-e8e6d26fa8.js" onerror="mxFail()"></script>
+<script src="data-236352d0f4.js" onerror="mxFail()"></script>
+<script src="app-789029ceb2.js" onerror="mxFail()"></script>
 <script>try{if(!window.mxFailed)sessionStorage.removeItem("mx-retry")}catch(e){}</script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>
