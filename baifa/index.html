@@ -3201,7 +3201,7 @@ oxBtn.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();
 oxBtn.addEventListener("click",e=>{if(e.detail===0)oxCall();});/* 鍵盤或輔助工具按的 */
 addEventListener("keydown",e=>{if(e.code==="KeyR"&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)oxCall();});
 let oxTold=false;const _hudOx=syncHud;syncHud=function(){_hudOx();if(oxTold||S.mode!=="play")return;oxTold=true;
-  addChat("試玩：按牛鈴（R）叫白牛來騎","#FFE9A8");setTimeout(()=>{if(S.mode==="play")toast("試玩：按牛鈴，白牛會過來",3200);},4200);};
+  addChat("白牛：與牠結緣後，按牛鈴（R）呼喚","#FFE9A8");setTimeout(()=>{if(S.mode==="play")toast("試玩：按牛鈴，白牛會過來",3200);},4200);};
 
 /* init */
 /* ===== 存檔：baifa-save-v1 ===== */
@@ -3209,7 +3209,7 @@ const SAVE_KEY="baifa-save-v1";let saveOk=true,saveOff=false;
 const SAVE_FLAGS=["questDone","lit","chiefDone","libDone","bossUnlocked","bossDone","quizDone","muted"];
 function saveGame(){if(saveOff||S.mode==="title")return false;
   const flags={};for(const k of SAVE_FLAGS)flags[k]=!!S[k];
-  const data={v:1,hero:S.hero,flags,map:S.map,x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,lv:PLEVEL,exp:PEXP,
+  const data={v:1,hero:S.hero,oxq:S.oxq,flags,map:S.map,x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,lv:PLEVEL,exp:PEXP,
     points:S.points,focus:S.focus,frags:S.frags,kills:S.kills,codex:[...S.codex],letters:S.collection,books:S.booksDone,
     bossFirst:S.bossFirst,side:S.side,track:S.track,story:S.story,dog:S.dog,daily:S.daily,skillLv:S.skillLv,bag:BAG,eq:{bag:EQ.bag,worn:EQ.worn,seq:EQ.seq}};
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));saveOk=true;return true;}
@@ -3244,7 +3244,7 @@ function loadGame(d){
   S.side={};if(isObj(d.side))for(const q of SIDE){const v=d.side[q.id];if(v==="done")S.side[q.id]="done";
     else if(isObj(v)){const i=Math.floor(num(v.i,0,q.steps.length-1,0)),keys=stepSpots(q.steps[i]).map(s=>s.key),got=(Array.isArray(v.got)?v.got:[]).filter((k,n,a)=>keys.includes(k)&&a.indexOf(k)===n);
       S.side[q.id]={i,got:got.length<keys.length?got:[]};}}
-  loadDog(d.dog);S.hero=cleanHero(d.hero);
+  loadDog(d.dog);S.hero=cleanHero(d.hero);loadOxq(d.oxq,d);
   S.track=sideOf(d.track)&&!sideOf(d.track).main&&sideOn(d.track)?d.track:null;
   for(const k in BAG)delete BAG[k];
   if(isObj(d.bag))for(const k in d.bag)if(ITEMS[k])BAG[k]=Math.floor(num(d.bag[k],0,9999,0));
@@ -3673,6 +3673,171 @@ update=function(dt){_updV4(dt);
 const _egV4=enterGame;
 enterGame=function(r){_egV4(r);applyHero();updateSkillUI();};
 applyHero();
+/* ===== 支線・護生：不肯走的白牛（《法苑珠林》卷76 引《四分律》T2122）=====
+   均提做完以後開。均提講一句惡言的果，這裡講一句好話能做什麼。
+   停一停 → 照顧牠（水、草、刷毛）→ 找原因 → 教阿順開口（三選一）→ 一起上坡 → 當眾說好話 → 跟你走 */
+const OXQ_CART={x:1880,y:1150},OXQ_TOP={x:2130,y:900};
+const OXQ_WATER={x:1795,y:1215},OXQ_GRASS={x:1975,y:1225};
+const ASHUN="車夫阿順",FLZ="《法苑珠林》卷七十六・引《四分律》";
+const OXQ_STEPS=["","care","teach","walk","speak","done"];
+const NEW_OXQ={step:"",got:[],track:false,done:false,bond:false};
+S.oxq={...NEW_OXQ};
+let oxqPos={...OXQ_CART},oxqPh=0,oxqWaitT=0;
+const oxqOn=()=>!!S.oxq.step&&S.oxq.step!=="done";
+const oxqOpen=()=>S.dog&&S.dog.done&&S.map==="jetavana"&&!dogLed();
+const oxqLed=()=>oxqOn()&&S.oxq.track&&!(S.track&&sideOn(S.track))&&!dogLed();
+const setOxq=p=>{S.oxq={...S.oxq,...p};objective();saveGame();};
+const oxqNeeds=k=>S.oxq.step==="care"&&!S.oxq.got.includes(k);
+/* ----- 牛鈴要先結緣 ----- */
+const _callOxq=oxCall;
+oxCall=function(){if(!S.oxq.bond){toast(S.dog&&S.dog.done?
+    (S.oxq.step?"白牛還在坡上——先把阿順的事幫完":"城郊的坡上，車夫阿順的白牛不肯走了。去看看牠"):
+    "聽說城郊有頭白牛。先去看看路邊那隻狗（因果副本），再說牛的事",3000);return;}
+  _callOxq();};
+/* ----- 對話 ----- */
+function oxqMeet(){startDialog([
+  say(ASHUN,"走啊！走啊！平常最肯拉的，今天怎麼叫都不動！"),
+  say("白牛","（牠低著頭，四條腿釘在地上。車上的貨把輪子壓得很深。）"),
+  {name:ASHUN,text:"再不上坡，天就黑了……你說怎麼辦？",choice:[
+   {label:"請他先停一停，讓牠歇口氣",lines:[say(ME,"先別趕了。讓牠歇口氣，我們看看牠怎麼了。"),
+     say(ASHUN,"……好吧。水桶在車邊，草在路旁。你要看就看吧。")],
+    act:()=>{S.track=null;S.oxq={...NEW_OXQ,step:"care",track:true,bond:S.oxq.bond};}},
+   {label:"我先去忙別的",alt:true}]}],
+  ()=>{if(S.oxq.step==="care"){setOxq({});banner("不 肯 走 的 白 牛","先照顧牠：提水、拿草、刷毛",2600);addChat("支線「不肯走的白牛」","#FFE9A8");}});}
+function oxqCare(k){if(!oxqNeeds(k))return;const got=S.oxq.got.concat(k);setOxq({got});sChime();
+  if(k==="刷")startDialog([say("白牛","（刷到左邊的時候，牠把頭別開——左邊的角缺了一塊，牠不讓人看那一側。）")],
+    ()=>oxqCareLeft(got));
+  else oxqCareLeft(got);}
+function oxqCareLeft(got){if(got.length<3){toast("再來："+["提一桶水","抱一捆草","幫牠刷毛"].filter((t,i)=>!got.includes(["水","草","刷"][i])).join("、"),2600);return;}
+  setOxq({step:"teach",got:[]});toast("三樣都做了。牠為什麼護著缺角那一側？去問阿順",3000);}
+function oxqBrush(){if(oxqNeeds("刷"))oxqCare("刷");
+  else if(S.oxq.step==="care")startDialog([say("白牛","（牠安靜地站著。水和草都還沒齊。）")]);
+  else if(S.oxq.step==="walk")startDialog([say("白牛","（牠看看你，等你走在牠旁邊。）")]);}
+function oxqTeach(){startDialog([
+  say(ME,"牠左邊的角缺了一塊。刷到那邊，牠就把頭別開。"),
+  say(ASHUN,"缺角……啊。上個月在市集，車陷住了，一群人圍著看。我急了，當眾罵牠「缺角的廢牛」。"),
+  say(ASHUN,"從那天起，牠就不太肯走人多的路了……"),
+  say(FLZ,"「畜生得人毀呰猶自慚愧不堪進力。況復於人。」"),
+  say("白話","牲畜被人罵了，尚且慚愧得使不出力氣，何況是人。"),
+  askLine(ASHUN,"那……我現在該跟牠說什麼？",[
+   {label:"「跟牠說，你不是故意的，請牠原諒你。」",
+    why:"阿順照著說了。白牛看了他一眼，沒有動——他急著要牠原諒，還沒說自己錯在哪裡。再想想。"},
+   {label:"「跟牠說，都是那些笑牠的人不好。」",
+    why:"阿順喊：「都是那些人不好！」白牛往後退了半步——罵的人換了，聲音還是一樣兇。再想想。"},
+   {label:"「跟牠說，那天是你說錯了。」",ok:true,lines:[
+    say(ASHUN,"（他摸著牠的脖子，很小聲）那天……是我說錯了。這幾年，都是你陪我走的。"),
+    say("白牛","（牠慢慢把頭靠過來，鼻子碰碰他的手，往前踏了一步。）")]}])],
+  ()=>{setOxq({step:"walk"});oxqPos={...OXQ_CART};oxqPh=0;
+    banner("一 起 上 坡","走在牠旁邊：牠走你就走，牠停你就停",3000);});}
+function oxqSpeak(){startDialog([
+  say("路人","（坡頂有幾個歇腳的路人，看著牛車上來。）"),
+  say(ASHUN,"（他把手放在牛背上，聲音不小）各位——這是我的牛。這是我最好的牛。"),
+  say("白牛","（牠把頭靠在阿順身上。缺角的那一側，就這樣給大家看著。）"),
+  say(FLZ,"「凡人欲有所說。當說善語。不應說惡語。善語者善。惡語者自生熱惱。」"),
+  askLine("想一想","牠先前為什麼不肯出力？",[
+   {label:"牠太老了，拉不動",why:"三樣照顧做下來，牠有力氣得很。再想想。"},
+   {label:"在眾人面前，被人用難聽的話說了",ok:true,lines:[
+    say("白話","經裡那頭牛也是這樣：主人當眾叫牠「禿角」，牠慚愧，不肯出力；主人改口稱讚，再拉就贏了。"),
+    say("說明","經文照《法苑珠林》原文；搬貨上坡與人物對話是遊戲改編。")]},
+   {label:"牠想多吃一點草",why:"草牠吃了，謝謝你抱來的那一捆。可是牠低頭，不是為了草。再想想。"}])],
+  oxqFinish);}
+function oxqFinish(){const again=S.oxq.done;
+  S.oxq={...NEW_OXQ,step:"done",done:true,bond:true};sFanfare();
+  if(!again){gainPoints(1,player.x,player.y);gainExp(expNeed(PLEVEL)*SIDE_EXP);
+    banner("結 緣・白 牛","武學點 +1・按牛鈴（R）呼喚白牛",3600);
+    addChat("白牛與你結緣了——按牛鈴（R）呼喚","#FFE9A8");}
+  hud();objective();saveGame();}
+function oxqAfter(){startDialog([{name:ASHUN,text:"牠跟你走吧。牠喜歡你。",choice:[
+  {label:"牠不是貨，我不買",lines:[say(ASHUN,"不是賣！……是託付。你對牠說話好聲好氣，牠記得的。"),
+   say(ASHUN,"路上要是有人笑牠缺角，替我跟牠說一句：那是牠拉車拉出來的。")]},
+  {label:"下次再聊",alt:true}]}]);}
+/* ----- 一起上坡 ----- */
+function oxqTick(dt){if(S.oxq.step!=="walk"||S.map!=="jetavana")return;
+  const d=Math.hypot(player.x-oxqPos.x,player.y-oxqPos.y);
+  if(d<210){const dx=OXQ_TOP.x-oxqPos.x,dy=OXQ_TOP.y-oxqPos.y,td=Math.hypot(dx,dy);
+    if(td<26){setOxq({step:"speak"});oxqPos={...OXQ_TOP};sBell();
+      banner("到 坡 頂 了","聽阿順當著大家說一句話",2600);return;}
+    const sp=86*dt;oxqPos={x:oxqPos.x+dx/td*sp,y:oxqPos.y+dy/td*sp};oxqPh=(oxqPh+sp/OX_STRIDE.walk)%1;oxqWaitT=0;}
+  else{oxqWaitT+=dt;if(oxqWaitT>3){oxqWaitT=0;toast("牠停下來等你——走在牠旁邊就好",2200);}}}
+/* ----- 靠近誰、能做什麼 ----- */
+function oxqSpots(){const k=S.oxq.step,o=[],add=(p,label,go,name)=>o.push({x:p.x,y:p.y,label,go,name});
+  if(S.map!=="jetavana")return o;
+  const at=k==="walk"?oxqPos:(k==="speak"||k==="done")?OXQ_TOP:OXQ_CART;
+  if(k===""&&oxqOpen())add(OXQ_CART,"看看牛車（E）",oxqMeet,ASHUN);
+  if(k==="care"){add(at,"幫牠刷毛（E）",oxqBrush,"白牛");
+    if(oxqNeeds("水"))add(OXQ_WATER,"提一桶水（E）",()=>oxqCare("水"),"水桶");
+    if(oxqNeeds("草"))add(OXQ_GRASS,"抱一捆草（E）",()=>oxqCare("草"),"草堆");}
+  if(k==="teach")add({x:at.x+86,y:at.y+8},"💬 問阿順（E）",oxqTeach,ASHUN);
+  if(k==="walk")add(oxqPos,"牽著牠（E）",oxqBrush,"白牛");
+  if(k==="speak")add({x:OXQ_TOP.x+86,y:OXQ_TOP.y+8},"💬 聽阿順說（E）",oxqSpeak,ASHUN);
+  if(k==="done")add({x:OXQ_TOP.x+86,y:OXQ_TOP.y+8},"💬 與阿順聊聊（E）",oxqAfter,ASHUN);
+  return o;}
+const _findOxq=findInteract;findInteract=function(){
+  const far=s=>Math.hypot(player.x-s.x,player.y-s.y),
+    s=oxqSpots().filter(q=>far(q)<112).sort((a,b)=>far(a)-far(b))[0],o=_findOxq();
+  if(!s)return o;if(o&&o.kind==="dog")return o;
+  const t=o&&(o.portal||o.npc);return t&&far(t)<far(s)?o:{kind:"dog",s,label:s.label};};
+/* ----- 引導、任務欄、存讀 ----- */
+const OXQ_GOAL={care:["照顧白牛","提一桶水、抱一捆草、幫牠刷毛"],teach:["問阿順缺角的事","牠護著缺角那一側。去問阿順"],
+  walk:["陪牠走上坡","走在牠旁邊：牠走你就走，別衝太前面"],speak:["到坡頂聽阿順說話","聽阿順當著大家說一句話"]};
+const oxqProg=()=>S.oxq.step==="care"?S.oxq.got.length+" / 3":"";
+const _questOxq=questData;questData=function(){if(!oxqLed()||!OXQ_GOAL[S.oxq.step])return _questOxq();
+  return{name:"支線・不肯走的白牛",goal:OXQ_GOAL[S.oxq.step][1],prog:oxqProg(),
+    reward:S.oxq.done?"重走一次，不再給獎勵":"獎勵：白牛坐騎・武學點"};};
+const _shortOxq=shortGoal;shortGoal=function(){if(!oxqLed()||!OXQ_GOAL[S.oxq.step])return _shortOxq();
+  const p=oxqProg();return OXQ_GOAL[S.oxq.step][0]+(p?" "+p:"");};
+const _guideOxq=mainGuide;mainGuide=function(){if(!oxqLed())return _guideOxq();
+  if(S.map!=="jetavana"){const p=portalTo("jetavana");return p?{x:p.x,y:p.y,label:"往祇園精舍外圍"}:_guideOxq();}
+  const s=oxqSpots()[0];return s?{x:s.x,y:s.y,label:s.name}:_guideOxq();};
+const _sideOxq=sideHtml;sideHtml=function(){const k=S.oxq.step,on=oxqOn(),done=S.oxq.done&&!on;
+  const open=S.dog&&S.dog.done;
+  return _sideOxq()+"<button class='sideRow "+(oxqLed()?"on":on?"":"new")+"' "+(on?"data-oxq='1'":"disabled")+"><span><b>不肯走的白牛</b><small>"
+   +(done?"已完成。白牛與你結緣了；在坡頂找阿順可以聊聊":on?(OXQ_GOAL[k]?OXQ_GOAL[k][1]:""):open?"城郊上坡的土路，有輛牛車堵在那裡":"做完因果副本「路邊的狗」以後，城郊會遇見")
+   +"</small></span><em>"+(on?oxqLed()?"追蹤中":"追蹤":"")+"</em></button>";};
+const _panelOxq=openPanel;openPanel=function(type){_panelOxq(type);const b=document.querySelector("[data-oxq]");
+  if(type==="quest"&&b)b.addEventListener("click",()=>{const led=oxqLed();S.track=led?S.track:null;setOxq({track:!led});openPanel("quest");});};
+function loadOxq(d,all){const legacy=!isObj(all)||all.hero===undefined;/* 媽媽的舊存檔：白牛直接可騎 */
+  if(!isObj(d)){S.oxq={...NEW_OXQ,bond:legacy};return;}
+  const step=OXQ_STEPS.includes(d.step)?d.step:"";
+  S.oxq={step,got:(Array.isArray(d.got)?d.got:[]).filter((k,i,a)=>["水","草","刷"].includes(k)&&a.indexOf(k)===i),
+    track:d.track===true,done:d.done===true||step==="done",bond:d.bond===true||d.done===true||step==="done"||legacy};
+  if(S.oxq.step==="walk")oxqPos={...OXQ_CART};}
+/* ----- 畫面 ----- */
+function oxqDrawOx(x,y,face,walking){if(!imgOk("ox"))return;const{w,h}=OX_CELL,k=OX_K,V=OX_VIEW[0];
+  shadow(x,y+2,58);ctx.save();ctx.translate(x,y+5);ctx.scale(face*k,k);
+  const r=walking?OX_ROW.walk:6,c=walking?Math.floor(oxqPh*8)%8:Math.floor(S.time*.8)%2;
+  ctx.drawImage(IMG.ox,c*w,r*h,w,h,-V.foot[0],-V.foot[1],w,h);ctx.restore();}
+function oxqDrawCart(x,y){ctx.save();ctx.translate(x,y);
+  ctx.fillStyle="rgba(50,58,38,.2)";ctx.beginPath();ctx.ellipse(0,6,74,16,0,0,7);ctx.fill();
+  ctx.fillStyle="#6B4A26";ctx.fillRect(-64,-46,128,34);ctx.fillStyle="#7E5A32";ctx.fillRect(-64,-52,128,8);
+  ctx.strokeStyle="#4A3016";ctx.lineWidth=3;for(const gx of[-40,-12,16,44])ctx.strokeRect(gx-9,-44,18,30);
+  ctx.fillStyle="#C9A86A";ctx.fillRect(-56,-64,44,14);ctx.fillRect(-4,-70,52,20);
+  for(const s of[-1,1]){ctx.beginPath();ctx.arc(s*34,0,16,0,7);ctx.fillStyle="#3E2A12";ctx.fill();
+    ctx.beginPath();ctx.arc(s*34,0,6,0,7);ctx.fillStyle="#8A6A3A";ctx.fill();}
+  ctx.restore();}
+function oxqDrawShun(x,y,mark){drawPerson(x,y,{robe:"#8A5A30",trim:"#D9B26C",pants:"#4A3A28",face:-1,walk:0,moving:false});
+  nameTag(x,y-72,"車夫阿順","#FFE9A8");if(mark)dogMark(x,y-96,mark);}
+const _pushOxq=pushSide;pushSide=function(list){_pushOxq(list);const k=S.oxq.step;
+  if(S.map!=="jetavana")return;
+  if(k===""&&!oxqOpen())return;
+  const at=k==="walk"?oxqPos:(k==="speak"||k==="done")?OXQ_TOP:OXQ_CART;
+  list.push({y:at.y,f:()=>{oxqDrawCart(at.x-96,at.y-4);oxqDrawOx(at.x,at.y,1,k==="walk");
+    if(k===""||k==="teach")dogMark(at.x,at.y-96,k===""?"！":"？");
+    if(k==="care")nameTag(at.x,at.y-92,"白牛","#FFF6DE");}});
+  list.push({y:at.y+9,f:()=>oxqDrawShun(at.x+86,at.y+8,["teach","speak"].includes(k)?"！":k===""?"":"")});
+  if(oxqNeeds("水"))list.push({y:OXQ_WATER.y,f:()=>{ctx.save();ctx.translate(OXQ_WATER.x,OXQ_WATER.y);
+    ctx.fillStyle="#5B3A1E";ctx.fillRect(-14,-24,28,26);ctx.fillStyle="#A9794A";ctx.fillRect(-16,-28,32,6);
+    ctx.fillStyle="#BCE8F6";ctx.beginPath();ctx.ellipse(0,-22,11,4,0,0,7);ctx.fill();ctx.restore();
+    dogMark(OXQ_WATER.x,OXQ_WATER.y-44,"！");}});
+  if(oxqNeeds("草"))list.push({y:OXQ_GRASS.y,f:()=>{ctx.save();ctx.translate(OXQ_GRASS.x,OXQ_GRASS.y);
+    ctx.fillStyle="#B8A34E";ctx.beginPath();ctx.ellipse(0,-10,26,16,0,0,7);ctx.fill();
+    ctx.strokeStyle="#8F7A2E";ctx.lineWidth=2;for(const a of[-18,-6,6,18]){ctx.beginPath();ctx.moveTo(a,-4);ctx.lineTo(a*1.2,-26);ctx.stroke();}
+    ctx.restore();dogMark(OXQ_GRASS.x,OXQ_GRASS.y-40,"！");}});};
+const _mapOxq=drawMinimap;drawMinimap=function(){_mapOxq();if(S.map!=="jetavana"||(!oxqOn()&&!(S.oxq.step===""&&oxqOpen())))return;
+  const sx=mm.width/W.w,sy=mm.height/W.h;for(const s of oxqSpots()){mmx.beginPath();mmx.arc(s.x*sx,s.y*sy,5,0,7);
+    mmx.fillStyle="#F0D08A";mmx.fill();mmx.strokeStyle="rgba(0,0,0,.6)";mmx.lineWidth=1.4;mmx.stroke();}};
+const _updOxq=update;update=function(dt){_updOxq(dt);if(S.mode==="play")oxqTick(dt);};
+
 
 $("btnCodex").addEventListener("click",()=>{if(S.mode==="play")openPanel("codex");});
 addChat("歡迎來到百法江湖，打的是自己的煩惱","#FFE9A8");
