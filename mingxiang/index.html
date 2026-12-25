@@ -176,8 +176,10 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .new{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-bottom:8px;font-style:normal}
 .opts{display:grid;gap:10px}
 .opt{white-space:pre-line;text-align:start;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;min-height:54px;
- font-size:15.5px;line-height:1.55;transition:background .15s,border-color .15s,transform .1s}
+ font-size:16.5px;line-height:1.55;transition:background .15s,border-color .15s,transform .1s}
 .opt:active{transform:scale(.99)}
+@media(prefers-reduced-motion:no-preference){.app.vin{animation:vin .18s ease-out}}@keyframes vin{from{opacity:.2}}
+.svwarn{position:fixed;left:12px;right:12px;bottom:72px;z-index:99;padding:12px 14px;border-radius:12px;background:#7a2e2e;color:#fff;font-size:14px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .opt.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);font-weight:600}
 .opt.bad{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
 .opt[disabled]{cursor:default}
@@ -227,7 +229,7 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .next::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-44px -16px calc(-14px - env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 40px)}
 /* done */
 .done{text-align:center;padding:40px 8px 10px}
-.done .seal{width:96px;height:96px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font:700 40px/1 var(--serif);animation:pop .5s ease-out}
+.done .seal{width:96px;height:96px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font:700 40px/1 var(--serif);animation:pop .5s ease-out}.done .seal.en{font-size:19px;letter-spacing:.04em}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
@@ -429,7 +431,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .htop{display:flex;align-items:center;gap:10px}
 .hme{border:0;padding:2px;background:rgba(255,255,255,.18);border-radius:50%;line-height:0;box-shadow:0 2px 10px rgba(0,0,0,.3);transition:transform .15s}
 .hme:active{transform:scale(.94)}.hme.hnew{position:relative}.hme.hnew::after{content:'';position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#ff6b4a;box-shadow:0 0 0 2px rgba(11,13,38,.8)}
-.hstreak{flex:1;min-width:0;line-height:1.25;font-size:13px;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.hstreak{flex:1;min-width:0;line-height:1.25;font-size:13px;opacity:.95;text-shadow:0 1px 4px rgba(0,0,0,.4)}
 .hlang{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;min-height:34px;padding:0 12px;font-size:12px;font-weight:700;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .hmid{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:4vh 0 18px;scrollbar-width:none}
 .hscene{margin:0 0 16px;text-align:center;font:600 34px/1.2 var(--serif);letter-spacing:.18em;text-shadow:0 2px 14px rgba(0,0,0,.45)}
@@ -441,13 +443,13 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hero.fold .hfold svg{transform:rotate(180deg)}.hero.fold .enc,.hero.fold .hgw{display:none}
 @media (prefers-reduced-motion:reduce){.hfold,.hfold svg{transition:none}}
 .hero .enc{background:rgba(12,10,30,.5);border-left:2px solid #e0b55c;margin:0}
-.hero .enc .k{color:#e0b55c}.hero .enc .k span:last-child{color:rgba(255,255,255,.6)}
+.hero .enc .k{color:#e0b55c}.hero .enc .k span:last-child{color:rgba(255,255,255,.78)}
 .hero .enc blockquote{color:#fff;font-size:18.5px}.hero .enc blockquote.en{font-size:17px}
-.hero .enc cite{color:rgba(255,255,255,.7)}
+.hero .enc cite{color:rgba(255,255,255,.8)}
 .hmid .hnote{margin:8px 0 0;padding:6px 12px;font-size:12.5px;line-height:1.45}
 .hnote{margin:0 0 10px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:left;border:0;width:100%}
 .hbk{border:1px solid #e0b55c}
-.hacts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hacts.three{grid-template-columns:repeat(3,1fr);gap:10px}.three .glass{padding:12px 13px}.three .glass span{font-size:16px;letter-spacing:.03em;white-space:nowrap}
+.hacts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hacts .urge{box-shadow:inset 0 0 0 1.6px rgba(224,181,92,.55)}.hacts.three{grid-template-columns:repeat(3,1fr);gap:10px}.three .glass{padding:12px 13px}.three .glass span{font-size:16px;letter-spacing:.03em;white-space:nowrap}
 .hlc{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:10px 0 0;padding:8px 12px;border:0;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;font:inherit;font-size:13px;line-height:1.4;text-align:left;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .hlc i{flex:none;position:relative;width:34px;height:20px;border-radius:99px;background:rgba(255,255,255,.28);transition:background var(--dur,.2s)}
 .hlc i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
@@ -600,7 +602,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 </style>
 </head>
 <body>
-<main class="app" id="app" aria-live="polite"><p class="empty">載入中…</p></main>
+<main class="app" id="app" aria-live="polite"><p class="empty">載入中… Loading…</p></main>
 <nav class="tabbar" id="tabbar" aria-label="主選單 Main menu">
  <button data-v="home"><svg class="i" viewBox="0 0 24 24"><path d="M12 4c3 3 3.6 7.6 0 13-3.6-5.4-3-10 0-13zM4.5 9.5c4 .6 6.6 3.6 7.5 7.5-5 0-7.6-3-7.5-7.5zM19.5 9.5c-4 .6-6.6 3.6-7.5 7.5 5 0 7.6-3 7.5-7.5zM4 20h16"/></svg><span id="tb-home">首頁</span></button>
  <button data-v="hall"><svg class="i" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v10h14V10M3 20h18M10 20v-5a2 2 0 0 1 4 0v5"/></svg><span id="tb-hall">萬佛殿</span></button>
@@ -618,7 +620,7 @@ function mxFail(){if(window.mxFailed)return;window.mxFailed=1;var n=0;try{n=+ses
 setTimeout(function(){if(!window.mxFailed&&!window.MX_DATA)mxSay('載入中…第一次打開要下載約 1 MB，請稍候。 Loading… the first visit downloads about 1 MB.')},5000);
 </script>
 <script src="data-236352d0f4.js" onerror="mxFail()"></script>
-<script src="app-060c59386b.js" onerror="mxFail()"></script>
+<script src="app-942947e76b.js" onerror="mxFail()"></script>
 <script>try{if(!window.mxFailed)sessionStorage.removeItem("mx-retry")}catch(e){}</script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>
