@@ -31,7 +31,7 @@ const gx = c => (isEn() && c.g_en ? c.g_en : c.g);
 // 題目上標出處：大主題＝這張卡所在的書（多冊的連同套名），小主題＝卡的分組（去掉和書名重複的前綴）
 function topicTags(c, { noSmall = false, noBig = false } = {}) {
   const b = bookById[bkOf(c)];
-  const big = !b || noBig ? '' : (b.dn ? `${T(b.dn, b.dn_en || b.dn)}・${T(b.name, b.name_en || b.name)}` : T(b.name, b.name_en || b.name));
+  const big = !b || noBig ? '' : (b.dn ? `${T(b.dn, b.dn_en || b.dn)}${T('・', ' · ')}${T(b.name, b.name_en || b.name)}` : T(b.name, b.name_en || b.name));
   let small = noSmall || !c.g ? '' : gx(c);
   if (small) small = small.split(isEn() ? /:\s+/ : '・').pop();
   const bn = b ? T(b.name, b.name_en || b.name).toLowerCase() : '', sl = small.toLowerCase();
@@ -666,7 +666,7 @@ function me() {
 function bindMeRows() {
   app.querySelectorAll('[data-row]').forEach(b => b.onclick = () => {
     const k = b.dataset.row;
-    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); }
+    if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'look') wkPick(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); }
     else { if (k === 'shop' && typeof shopTab !== 'undefined') shopTab = 'sc'; go(k); }
   });
   app.querySelector('#meback')?.addEventListener('click', () => go('me'));
@@ -680,6 +680,7 @@ function badgesPage() {
 function settings() {
   const rows = (PROFILE.board ? [['ranks', ICON.ranks, T('升級表・每一位的出處與發願', 'All ranks · sources and vows')]] : [])
     .concat(PROFILE.remind ? [['remind', ICON.bell, T('提醒通知', 'Reminders')]] : [])
+    .concat(typeof wkPick === 'function' && wkArt('walk/faces') ? [['look', WK_ICON, T('殿裡的人物', 'Character in the halls')]] : [])
     .concat([['tour', ICON.tour, T('新手導覽', 'Home screen tour')], ['redo', ICON.redo, T('重新做推薦問卷', 'Retake the deck questionnaire')]])
     .concat(PROFILE.feedback ? [['feedback', ICON.fb, T('意見回饋', 'Feedback')]] : []);
   app.innerHTML = `<button class="wback" id="meback">‹ ${T('個人檔案', 'Profile')}</button><h1>${T('更多設定', 'More settings')}</h1>
@@ -734,7 +735,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`);
 
 /* ---------- 我的書櫃（books）＋藏經閣（library） ----------
- * 2026-12-06 站主：書越來越多，在學的書難找、難關掉，封面又會跳去詞典。
+ * 2026-12-06：書越來越多，在學的書難找、難關掉，封面又會跳去詞典。
  * 書櫃只放正在學的書（長度只跟在學幾本有關）；全部的書在藏經閣，可搜尋、篩選。
  * 資料仍是 S.books（在學的書 id），沒有新增進度欄位；移出書櫃只是不出題，S.cards 與徽章都不動。
  */
@@ -764,16 +765,19 @@ function undoToast(msg, undo) {
   document.querySelector('.utoast')?.remove();
   const el = document.createElement('div'); el.className = 'utoast'; el.setAttribute('role', 'status');
   el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${T('復原', 'Undo')}</button>` : ''}`;
-  document.body.append(el);
+  (document.querySelector('dialog.bsheet[open]') || document.body).append(el); // 小卡開著時放進小卡，才按得到
   const t = setTimeout(() => el.remove(), undo ? UNDO_MS : 3200);
   if (undo) el.querySelector('button').onclick = () => { clearTimeout(t); el.remove(); undo(); };
 }
-const shelfRedraw = () => { if (view === 'books') books(); else if (view === 'library') libList(); };
+const shelfRedraw = () => { if (view === 'books') books(); else if (view === 'library') libList(); document.querySelector('dialog.bsheet[open]')?.redraw?.(); };
 function addBooks(ids) {
   const add = ids.filter(id => !isOnBook(id)); if (!add.length) return;
   setBooks(S.books.concat(add)); shelfRedraw();
-  undoToast(add.length === 1 ? T(`「${bFull(bookById[add[0]])}」放進書櫃了`, `${bFull(bookById[add[0]])} is in your bookcase`) : T(`${add.length} 本放進書櫃了`, `${add.length} books are in your bookcase`));
+  undoToast(add.length === 1 ? T(`「${bFull(bookById[add[0]])}」放進書櫃了`, `${bFull(bookById[add[0]])} is in your bookcase`) : T(`${add.length} 本放進書櫃了`, `${add.length} books are in your bookcase`),
+    () => { setBooks(S.books.filter(x => !add.includes(x))); shelfRedraw(); });
   hardHint(Math.min(...add.map(i => bookById[i].lv || 0)));
+  const sheet = document.querySelector('dialog.bsheet[open]'), hint = document.querySelector('body > .hhint');
+  if (sheet && hint) { sheet.append(hint); hint.querySelector('button')?.focus(); }
 }
 function removeBooks(ids) {
   const out = ids.filter(isOnBook); if (!out.length) return false;
@@ -796,15 +800,16 @@ function shelfDialog(html, label) {
   const d = document.createElement('dialog'); d.className = 'bsheet'; d.setAttribute('aria-label', label);
   d.innerHTML = `<button class="bsx" aria-label="${T('關閉', 'Close')}">×</button>${html}`;
   document.body.append(d);
-  const close = () => { if (d.open) d.close(); d.remove(); };
+  const close = () => { if (d.open) d.close(); };
   d.querySelector('.bsx').onclick = close;
   d.addEventListener('click', e => { if (e.target === d) close(); });
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { const t = d.querySelector('.utoast'); if (t) document.body.append(t); d.remove(); });
   d.showModal();
   return { d, close };
 }
 function bookSheet(id) {
   const b = bookById[id]; if (!b) return;
+  if (view === 'library') libReveal(b); // 從別頁跳來時，先展開它那一區
   const s = bookStat([id]), on = isOnBook(id), sib = setVols(setKey(b)).length, deck = DATA.decks.find(x => x.id === b.d);
   const { d, close } = shelfDialog(`<div class="bshd">${miniCover(b)}<div>${b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<h2>${esc(bTitle(b))}</h2>${diffHtml(b.lv)}${readFirst(b.lv)}</div></div>
     ${b.bl ? `<p class="bsbl">${esc(T(b.bl, b.bl_en))}</p>` : ''}
@@ -819,16 +824,47 @@ function bookSheet(id) {
   const act = { only: () => onlyBooks([id], bFull(b)), dict: () => openInDict(b), out: () => removeBooks([id]), add: () => addBooks([id]), set: () => seriesSheet(setKey(b)), again: () => readCards(learnedIn(id), { title: bFull(b) }) };
   d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { close(); act[x.dataset.a](); });
 }
+/* 套書：@ 開頭是書櫃裡的一疊，其他是一套（牌組）。超過 20 冊依十冊一段收合 */
+const SEG_OVER = 20, SEG_SIZE = 10;
+const sheetVols = k => (k[0] === '@' ? setVols(k) : volsOf(k));
+// 下一冊：接在最後一本學過或在書櫃的後面；後面沒有了，就補前面還沒加入的
+function nextVol(vs) {
+  const last = vs.reduce((m, b, i) => (isOnBook(b.id) || bookStat([b.id]).seen ? i : m), -1);
+  return vs.slice(last + 1).find(b => !isOnBook(b.id)) || vs.find(b => !isOnBook(b.id));
+}
+function volSegs(vs) {
+  if (vs.length <= SEG_OVER) return null;
+  return Array.from({ length: Math.ceil(vs.length / SEG_SIZE) }, (_, i) => vs.slice(i * SEG_SIZE, (i + 1) * SEG_SIZE));
+}
+function segName(seg, from) {
+  const a = seg[0], z = seg[seg.length - 1], no = b => (isEn() ? /^Fascicle (\d+)/.exec(b.name_en || '') : /^卷([一二三四五六七八九十百]+)/.exec(b.name));
+  const p = no(a), q = no(z);
+  if (p && q) return p[1] === q[1] ? T(`卷${p[1]}`, `Fascicle ${p[1]}`) : T(`卷${p[1]}至${q[1]}`, `Fascicles ${p[1]}–${q[1]}`);
+  return T(`第 ${from + 1} 至 ${from + seg.length} 冊`, `Volumes ${from + 1}–${from + seg.length}`);
+}
 function seriesSheet(dk) {
-  const vs = setVols(dk), name = setTitle(dk), s = bookStat(vs.map(b => b.id));
-  const on = vs.filter(b => isOnBook(b.id)).map(b => b.id);
-  const { d, close } = shelfDialog(`<div class="bshd"><div><h2>${esc(name)}</h2><p class="bsst">${T(`${vs.length} 冊，${on.length} 冊在書櫃・共 ${s.n} 題・已熟 ${s.m}`, `${vs.length} volumes, ${on.length} in your bookcase · ${s.n} cards · ${s.m} mastered`)}</p></div></div>
-    <ul class="bsvol">${vs.map(b => { const v = bookStat([b.id]); return `<li><button class="bsv" data-v="${b.id}"><b>${esc(dk[0] === '@' ? bFull(b) : bTitle(b))}</b><small>${T(`學過 ${v.seen} / ${v.n}`, `${v.seen} / ${v.n} learned`)}</small></button>${addBtn(b)}</li>`; }).join('')}</ul>
-    <div class="bsbt">${on.length < vs.length ? `<button class="bsb" data-a="all">${on.length ? T('加入其餘各冊', 'Add the rest') : T('整套加入', 'Add the whole set')}</button>` : ''}${on.length && on.length < S.books.length ? `<button class="bsb" data-a="only">${T('只學這一套', 'Study only this set')}</button><button class="bsb out" data-a="out">${T('整套移出', 'Remove the set')}</button>` : ''}</div>`, name);
-  d.querySelectorAll('[data-v]').forEach(x => x.onclick = () => bookSheet(x.dataset.v));
-  d.querySelectorAll('[data-add]').forEach(x => x.onclick = () => { const y = d.querySelector('.bsvol').scrollTop; close(); toggleBook(x.dataset.add); seriesSheet(dk); const l = document.querySelector('.bsvol'); if (l) l.scrollTop = y; document.querySelector(`.bsheet [data-add="${x.dataset.add}"]`)?.focus(); });
-  const act = { all: () => addBooks(vs.map(b => b.id)), only: () => onlyBooks(on, name), out: () => removeBooks(on) };
-  d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { close(); act[x.dataset.a](); });
+  const vs = sheetVols(dk), name = setTitle(dk), segs = volSegs(vs), first = nextVol(vs) || vs[0];
+  const segOpen = new Set(segs ? [segs.findIndex(g => g.includes(first))] : []);
+  const { d, close } = shelfDialog('<div class="cj-body"></div>', name), box = d.querySelector('.cj-body');
+  const row = b => { const v = bookStat([b.id]); return `<li><button class="bsv" data-v="${b.id}"><b>${esc(dk[0] === '@' ? bFull(b) : bTitle(b))}</b><small>${v.n && v.m === v.n ? T(`${v.n} 題・已熟`, `${v.n} cards · mastered`) : T(`學過 ${v.seen} / ${v.n}`, `${v.seen} / ${v.n} learned`)}</small></button>${addBtn(b)}</li>`; };
+  const seg = (g, i) => { const open = segOpen.has(i), on = g.filter(b => isOnBook(b.id)).length; return `<div class="cj-seg${open ? ' open' : ''}"><button class="cj-sego" data-seg="${i}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${segName(g, i * SEG_SIZE)}</b><small>${T(`${g.length} 冊${on ? `・${on} 冊在學` : ''}`, `${g.length} volumes${on ? ` · ${on} added` : ''}`)}</small></button>${open ? `<ul class="cj-vols">${g.map(row).join('')}</ul>` : ''}</div>`; };
+  const draw = () => {
+    const s = bookStat(vs.map(b => b.id)), on = vs.filter(b => isOnBook(b.id)).map(b => b.id), next = nextVol(vs), left = vs.length - on.length;
+    const y = d.querySelector('.bsvol')?.scrollTop || 0;
+    box.innerHTML = `<div class="bshd"><div><h2>${esc(name)}</h2><p class="bsst">${T(`${vs.length} 冊・${on.length} 冊在學・學過 ${s.seen} / ${s.n} 題・已熟 ${s.m}`, `${vs.length} volumes · ${on.length} added · ${s.seen} / ${s.n} learned · ${s.m} mastered`)}</p></div></div>
+    ${statBar(s)}
+    ${next ? `<button class="big cj-next" data-a="next"><span>${T('加入下一冊', 'Add the next volume')}</span><small>${esc(dk[0] === '@' ? bFull(next) : bTitle(next))}</small></button>` : ''}
+    ${segs ? `<div class="bsvol">${segs.map(seg).join('')}</div>` : `<ul class="bsvol">${vs.map(row).join('')}</ul>`}
+    <div class="bsbt">${left ? `<button class="bsb" data-a="all">${on.length ? T(`整套加入（其餘 ${left} 冊）`, `Add the whole set (${left} more)`) : T(`整套加入 ${left} 冊`, `Add the whole set (${left})`)}</button>` : ''}${on.length && on.length < S.books.length ? `<button class="bsb" data-a="only">${T('只學這一套', 'Study only this set')}</button><button class="bsb out" data-a="out">${T('整套移出', 'Remove the set')}</button>` : ''}</div>`;
+    d.querySelector('.bsvol').scrollTop = y;
+    const again = q => box.querySelector(q)?.focus({ preventScroll: true });
+    box.querySelectorAll('[data-v]').forEach(x => x.onclick = () => bookSheet(x.dataset.v));
+    box.querySelectorAll('[data-add]').forEach(x => x.onclick = () => { toggleBook(x.dataset.add); if (!d.querySelector('.hhint')) again(`[data-add="${x.dataset.add}"]`); });
+    box.querySelectorAll('[data-seg]').forEach(x => x.onclick = () => { const i = +x.dataset.seg; segOpen.has(i) ? segOpen.delete(i) : segOpen.add(i); draw(); again(`[data-seg="${i}"]`); });
+    const act = { next: () => addBooks([next.id]), all: () => addBooks(vs.map(b => b.id)), only: () => onlyBooks(on, name), out: () => removeBooks(on) };
+    box.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { close(); act[x.dataset.a](); });
+  };
+  d.redraw = draw; draw();
 }
 const toggleBook = id => (isOnBook(id) ? removeBooks([id]) : addBooks([id]));
 const addBtn = b => { const on = isOnBook(b.id); return `<button class="badd${on ? ' on' : ''}" data-add="${b.id}" aria-pressed="${on}" aria-label="${esc((on ? T('移出書櫃：', 'Remove from bookcase: ') : T('加入書櫃：', 'Add to bookcase: ')) + bFull(b))}">${on ? gl('check') + T(' 已加入', ' Added') : T('＋ 加入', '+ Add')}</button>`; };
@@ -923,9 +959,15 @@ function books() {
   q('#hlc').onclick = () => { setLearnCards(!learnOn()); books(); };
 }
 
-/* ---------- 藏經閣：全部的書，搜尋＋書架＋難度＋還沒加入的 ---------- */
-const lib = { q: '', shelf: 'all', lv: 0, fresh: false, bu: '' };  // bu＝經典書架的部（CBETA 分類）
-const libOpen = new Set(); // 展開的套書
+/* ---------- 藏經閣：全部的書，依書架分區收合；搜尋＋書架、狀態、難度、排序 ---------- */
+const LIB_NONE = { q: '', shelf: 'all', bu: '', state: 'all', lv: 0, sort: 'std' }; // bu＝大乘經典的部（CBETA 分類）
+const LIB_KEY = 'mingxiang-lib-open'; // 使用者自己開合過的區（只存這台裝置，不進進度資料）
+const LIB_HITS = 3; // 一套裡只有幾冊符合時，先列幾冊
+let lib = { ...LIB_NONE };
+let libSaved = (() => { try { const v = JSON.parse(localStorage.getItem(LIB_KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+let libJump = null; // 從別頁跳來的書所在的區：先展開，不記住
+let libShut = new Set(); // 篩選時暫時收起的區；條件一變就重算
+let libMore = new Set(); // 篩選時「其餘幾冊」已展開的套書
 const libNorm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const shelfName = id => SHELVES.find(s => s.id === id) || { name: '', name_en: '' };
 const BUS = (SHELVES.find(s => s.id === 'sutra') || {}).bu || [];
@@ -935,61 +977,133 @@ const bookText = BOOKS.reduce((m, b) => { // 搜尋用：書名、套名、簡�
   const units = [...new Set((byBook[b.id] || []).flatMap(c => [c.g, c.g_en]))];
   return { ...m, [b.id]: { top: libNorm([b.dn, b.dn_en, dk.name, dk.name_en, sh.name, sh.name_en, ...(b.bu || []).flatMap(u => [buName(u).name, buName(u).name_en])].join(' ')), own: libNorm([b.name, b.name_en, b.sub, b.sub_en, b.bl, b.bl_en, ...units].join(' ')) } };
 }, {});
+const libMastered = b => { const s = bookStat([b.id]); return s.n > 0 && s.m === s.n; };
+const LIB_STATE = {
+  all: { n: ['全部', 'All'], ok: () => true },
+  on: { n: ['已加入', 'Added'], ok: b => isOnBook(b.id) },
+  off: { n: ['未加入', 'Not added'], ok: b => !isOnBook(b.id) },
+  todo: { n: ['未熟', 'Not mastered'], ok: b => !libMastered(b) },
+  done: { n: ['已熟', 'Mastered'], ok: libMastered },
+};
+const LIB_SORT = { std: ['預設次第', 'Default order'], recent: ['最近學習', 'Recent'], name: ['書名', 'Title'], prog: ['進度', 'Progress'] };
+function libFind(f) {
+  const words = libNorm(f.q).split(/\s+/).filter(Boolean);
+  const hit = b => words.every(w => bookText[b.id].own.includes(w) || bookText[b.id].top.includes(w));
+  return BOOKS.filter(b => (f.shelf === 'all' || b.shelf === f.shelf) && (!f.bu || (b.bu || []).includes(f.bu)) && (!f.lv || b.lv === f.lv) && hit(b) && LIB_STATE[f.state].ok(b));
+}
+const libFiltered = () => !!(lib.q.trim() || lib.shelf !== 'all' || lib.bu || lib.lv || lib.state !== 'all');
+// 同一套合成一組；排序在組與組之間進行，一套之內永遠照冊次
+function libGroups(bs) {
+  const gs = [...bs.reduce((m, b) => m.set(b.d, [...(m.get(b.d) || []), b]), new Map())].map(([d, list]) => ({ d, list, all: volsOf(d) }));
+  const by = (val, cmp) => gs.map(g => ({ g, v: val(g) })).sort((a, b) => cmp(a.v, b.v)).map(x => x.g), ids = g => g.all.map(b => b.id), desc = (a, b) => b - a;
+  if (lib.sort === 'recent') return by(g => lastSeen(ids(g)), desc);
+  if (lib.sort === 'prog') return by(g => { const s = bookStat(ids(g)); return (s.seen + s.m) / (s.n || 1); }, desc);
+  if (lib.sort === 'name') return by(g => (g.all.length > 1 ? deckTitle(g.d) : bTitle(g.all[0])), new Intl.Collator(isEn() ? 'en' : 'zh-Hant-TW', { numeric: true }).compare);
+  return gs;
+}
+/* 分區開合：預設只開最近學習的那一區，新使用者開「入門」 */
+function libHome() {
+  const top = SHELVES.map(sh => ({ id: sh.id, t: lastSeen(BOOKS.filter(b => b.shelf === sh.id).map(b => b.id)) })).reduce((a, b) => (b.t > a.t ? b : a), { id: 'intro', t: 0 });
+  return top.id;
+}
+const libIsOpen = (id, home) => (libFiltered() ? !libShut.has(id) : libJump === id || (libSaved[id] ?? id === home));
+function libToggle(id) {
+  if (libFiltered()) { libShut = new Set(libShut.has(id) ? [...libShut].filter(x => x !== id) : [...libShut, id]); return; }
+  libSaved = { ...libSaved, [id]: !libIsOpen(id, libHome()) };
+  if (libJump === id) libJump = null;
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(libSaved)); } catch (e) { /* 無痕模式存不進去：這次開著時照樣有效 */ }
+}
+function libReveal(b) {
+  const find = () => app.querySelector(`#liblist [data-sheet="${b.id}"]`) || app.querySelector(`#liblist [data-lset="${b.d}"]`);
+  if (!find()) {
+    if (!libFind(lib).includes(b)) { lib = { ...LIB_NONE }; library(); }
+    if (!find()) { libJump = b.shelf; libShut = new Set(); libList(); }
+  }
+  const el = find(), r = el?.getBoundingClientRect();
+  if (el && (r.top < app.querySelector('.libtop').offsetHeight || r.bottom > innerHeight - 90)) el.scrollIntoView({ block: 'center' });
+}
 function libRow(b, inSet, showLv = true) {
   const s = bookStat([b.id]);
-  return `<div class="lrow${inSet ? ' in' : ''}">${inSet ? '' : miniCover(b)}<button class="lmeta" data-sheet="${b.id}">${!inSet && b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<span class="bkt"><b>${esc(bTitle(b))}</b>${showLv ? diffHtml(b.lv) : ''}</span><span class="sub">${esc(b.bl ? T(b.bl, b.bl_en) : bookSub(b))}</span><span class="lst">${s.seen ? T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`) : T(`${s.n} 題`, `${s.n} cards`)}</span></button>${addBtn(b)}</div>`;
+  return `<div class="lrow${inSet ? ' in' : ''}">${inSet ? '' : miniCover(b)}<button class="lmeta" data-sheet="${b.id}"><span class="bkt"><b>${esc(bTitle(b))}</b>${showLv ? diffHtml(b.lv) : ''}</span><span class="sub">${esc(b.bl ? T(b.bl, b.bl_en) : bookSub(b))}</span><span class="lst">${s.seen ? T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`) : T(`${s.n} 題`, `${s.n} cards`)}</span></button>${addBtn(b)}</div>`;
+}
+// 一套一張卡，點開是整套的小卡；只有幾冊符合條件時，把那幾冊列在下面
+function libSet(g) {
+  const s = bookStat(g.all.map(b => b.id)), on = g.all.filter(b => isOnBook(b.id)).length, lv = g.all.map(b => b.lv).filter(Boolean), one = new Set(lv).size === 1;
+  const part = g.list.length < g.all.length, more = libMore.has(g.d), hits = part ? (more ? g.list : g.list.slice(0, LIB_HITS)) : [], rest = part ? g.list.length - LIB_HITS : 0;
+  return `<div class="cj-set"><button class="cj-go" data-lset="${g.d}" aria-haspopup="dialog"><span class="cj-pile">${miniCover(g.all[0])}</span><span class="cj-tx"><span class="bkt"><b>${esc(deckTitle(g.d))}</b>${one ? diffHtml(lv[0]) : ''}</span><small>${T(`${g.all.length} 冊${on ? `・${on} 冊在學` : ''}・學過 ${s.seen} / ${s.n}`, `${g.all.length} volumes${on ? ` · ${on} added` : ''} · ${s.seen} / ${s.n} learned`)}${one ? '' : ` ${diffRange(lv)}`}</small>${s.seen ? statBar(s) : ''}</span><i aria-hidden="true">›</i></button>
+    ${part ? `<div class="cj-hits"><p>${T(`符合的 ${g.list.length} 冊`, `${g.list.length} matching`)}</p>${hits.map(b => libRow(b, true, !one)).join('')}${rest > 0 ? `<button class="bslink" data-lmore="${g.d}" aria-expanded="${more}">${more ? T('收起', 'Show fewer') : T(`再看 ${rest} 冊`, `Show ${rest} more`)}</button>` : ''}</div>` : ''}</div>`;
+}
+const libItems = bs => libGroups(bs).map(g => (g.all.length === 1 ? libRow(g.all[0]) : libSet(g))).join('');
+function libSection({ sh, bs }, home) {
+  const open = libIsOpen(sh.id, home), sets = new Set(bs.map(b => b.d)).size;
+  const byBu = lib.shelf === 'sutra' && !lib.bu && lib.sort === 'std'; // 只看大乘經典時，照大正藏的部分段
+  const body = () => (byBu ? BUS.map(u => ({ u, list: bs.filter(b => (b.bu || [])[0] === u.id) })).filter(x => x.list.length).map(x => `<h3 class="cj-bu">${esc(T(x.u.name, x.u.name_en))}<small>${x.list.length}</small></h3>${libItems(x.list)}`).join('') : libItems(bs));
+  return `<section class="csg${open ? ' open' : ''}"><h2 class="csgh cj-h"><button class="csgo" data-lsec="${sh.id}" aria-expanded="${open}"><i aria-hidden="true">›</i><span class="cj-spine" style="--c:${SHELF_COLOR[sh.id] || '#444'}" aria-hidden="true"></span><span class="csgt"><b>${esc(T(sh.name, sh.name_en))}</b></span><small>${T(`${bs.length} 冊・${sets} 部`, `${bs.length} ${bs.length === 1 ? 'volume' : 'volumes'} · ${sets} ${sets === 1 ? 'work' : 'works'}`)}</small></button></h2>${open ? `<div class="cj-in">${body()}</div>` : ''}</section>`;
 }
 function libList() {
   const box = app.querySelector('#liblist'); if (!box) return;
-  const words = libNorm(lib.q).split(/\s+/).filter(Boolean);
-  const own = b => words.every(w => bookText[b.id].own.includes(w));
-  const hit = b => words.every(w => bookText[b.id].own.includes(w) || bookText[b.id].top.includes(w));
-  const list = BOOKS.filter(b => (lib.shelf === 'all' || b.shelf === lib.shelf) && (!lib.lv || b.lv === lib.lv) && (!lib.bu || (b.bu || []).includes(lib.bu)) && (!lib.fresh || !isOnBook(b.id)) && hit(b));
-  const group = bs => {
-    const gs = bs.reduce((a, b) => { const g = a.find(x => x.d === b.d); if (g) g.list.push(b); else a.push({ d: b.d, list: [b] }); return a; }, []);
-    return gs.map(g => {
-      if (volsOf(g.d).length === 1 || g.list.length === 1) return g.list.map(b => libRow(b)).join('');
-      const on = g.list.filter(b => isOnBook(b.id)).length, name = deckTitle(g.d), lv = g.list.map(b => b.lv).filter(Boolean);
-      const byName = words.every(w => bookText[g.list[0].id].top.includes(w)); // 搜的是整套的名字就不拆
-      const found = words.length > 0 && !byName && !g.list.every(own) && g.list.some(own); // 只中其中幾冊就直接展開
-      const open = found || libOpen.has(g.d);
-      const rows = found ? g.list.filter(own) : g.list;
-      return `<div class="series${open ? ' open' : ''}"><div class="shead"><button class="sopen" data-sopen="${g.d}" aria-expanded="${open}"><i aria-hidden="true">›</i><b>${esc(name)}</b><small>${lv.length ? (Math.min(...lv) === Math.max(...lv) ? diffHtml(lv[0]) : diffRange(lv)) : ''}<span>${T(`${g.list.length} 冊${on ? `・${on} 冊在書櫃` : ''}`, `${g.list.length} volumes${on ? ` · ${on} added` : ''}`)}</span></small></button>
-        <button class="badd${on === g.list.length ? ' on' : ''}" data-addset="${g.list.map(b => b.id).join(',')}" aria-label="${esc(name)}${T('，整套', ', whole set')}">${on === g.list.length ? gl('check') + T(' 整套', ' All') : on ? T('＋ 其餘', '+ Rest') : T('＋ 整套', '+ Set')}</button></div>
-        ${open ? `<div class="slist">${rows.map(b => libRow(b, true, new Set(lv).size > 1)).join('')}</div>` : ''}</div>`;
-    }).join('');
-  };
-  const body = lib.shelf === 'all'
-    ? SHELVES.map(sh => { const bs = list.filter(b => b.shelf === sh.id); return bs.length ? `<h2 class="cath">${esc(T(sh.name, sh.name_en))}<small>${bs.length}</small></h2>${group(bs)}` : ''; }).join('')
-    : lib.shelf === 'sutra' && !lib.bu
-      ? BUS.map(u => { const bs = list.filter(b => (b.bu || [])[0] === u.id); return bs.length ? `<h2 class="cath">${esc(T(u.name, u.name_en))}<small>${bs.length}</small></h2>${group(bs)}` : ''; }).join('')
-      : group(list);
-  const filtered = lib.q.trim() || lib.shelf !== 'all' || lib.lv || lib.fresh || lib.bu;
-  box.innerHTML = `<p class="lbcnt" role="status">${filtered ? T(`找到 ${list.length} 本`, `${list.length} found`) : T(`共 ${list.length} 本`, `${list.length} books`)}${T(`・${S.books.length} 本在書櫃`, ` · ${S.books.length} in your bookcase`)}${filtered ? `<button id="libclr">${T('清除條件', 'Clear')}</button>` : ''}</p>${body || `<p class="lbno">${T('沒有符合的書。換個字，或清除條件看看。', 'No books match. Try another word or clear the filters.')}</p>`}`;
-  box.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => bookSheet(b.dataset.sheet));
-  box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { toggleBook(b.dataset.add); app.querySelector(`[data-add="${b.dataset.add}"]`)?.focus({ preventScroll: true }); });
-  box.querySelectorAll('[data-addset]').forEach(b => b.onclick = () => { const ids = b.dataset.addset.split(','); ids.every(isOnBook) ? removeBooks(ids) : addBooks(ids); });
-  box.querySelectorAll('[data-sopen]').forEach(b => b.onclick = () => { const d = b.dataset.sopen; libOpen.has(d) ? libOpen.delete(d) : libOpen.add(d); libList(); app.querySelector(`[data-sopen="${d}"]`)?.focus({ preventScroll: true }); });
-  if (box.querySelector('#libclr')) box.querySelector('#libclr').onclick = () => { Object.assign(lib, { q: '', shelf: 'all', lv: 0, fresh: false, bu: '' }); library(); };
+  const list = libFind(lib), home = libHome(), filtered = libFiltered(), dirty = filtered || lib.sort !== 'std';
+  const secs = SHELVES.map(sh => ({ sh, bs: list.filter(b => b.shelf === sh.id) })).filter(x => x.bs.length);
+  const order = lib.sort === 'recent' ? secs.map(x => ({ x, t: lastSeen(x.bs.map(b => b.id)) })).sort((a, b) => b.t - a.t).map(o => o.x) : secs;
+  box.innerHTML = `<p class="lbcnt"><span role="status">${filtered ? T(`找到 ${list.length} 冊`, `${list.length} found`) : T(`共 ${list.length} 冊`, `${list.length} volumes`)}${T(`・${S.books.length} 冊在書櫃`, ` · ${S.books.length} in your bookcase`)}</span>${dirty ? `<button id="libclr">${T('清除條件', 'Clear all')}</button>` : ''}</p>${order.map(x => libSection(x, home)).join('') || `<p class="lbno">${T('沒有符合的書。換個字，或清除條件看看。', 'No books match. Try another word or clear the filters.')}</p>`}`;
+  const on = (attr, fn) => box.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => fn(b.dataset[attr]); });
+  const back = (attr, v) => box.querySelector(`[data-${attr}="${v}"]`)?.focus({ preventScroll: true });
+  on('sheet', bookSheet); on('lset', seriesSheet);
+  on('add', id => { toggleBook(id); if (!document.querySelector('.hhint')) back('add', id); });
+  on('lsec', id => { libToggle(id); libList(); back('lsec', id); });
+  on('lmore', d => { libMore = new Set(libMore.has(d) ? [...libMore].filter(x => x !== d) : [...libMore, d]); libList(); back('lmore', d); });
+  const clr = box.querySelector('#libclr');
+  if (clr) clr.onclick = () => { libApply({ ...LIB_NONE }); app.querySelector('#libq').value = ''; app.querySelector('[data-lpick]').focus({ preventScroll: true }); };
+}
+// 改條件：重畫按鈕和清單；已經往下捲的話，回到清單開頭
+function libApply(patch) {
+  lib = { ...lib, ...patch }; libShut = new Set(); libMore = new Set(); libJump = null;
+  libBar(); libList();
+  const y = app.querySelector('#liblist').getBoundingClientRect().top + scrollY - app.querySelector('.libtop').offsetHeight;
+  if (scrollY > y) scrollTo(0, y);
+}
+/* 四顆篩選鈕：沒選時寫類別名，選了就寫選到的值 */
+const libPicks = () => ({
+  shelf: { n: T('書架', 'Shelf'), on: lib.shelf !== 'all', v: lib.bu ? T(buName(lib.bu).name, buName(lib.bu).name_en) : T(shelfName(lib.shelf).name, shelfName(lib.shelf).name_en) },
+  state: { n: T('狀態', 'Status'), on: lib.state !== 'all', v: T(...LIB_STATE[lib.state].n) },
+  lv: { n: T('難度', 'Level'), on: lib.lv > 0, v: lib.lv ? T(...DIFF[lib.lv]) : '' },
+  sort: { n: T('排序', 'Sort'), on: lib.sort !== 'std', v: T(...LIB_SORT[lib.sort]) },
+});
+function libBar() {
+  const box = app.querySelector('#libbar'); if (!box) return;
+  box.innerHTML = Object.entries(libPicks()).map(([k, p]) => `<button class="cj-f${p.on ? ' on' : ''}" data-lpick="${k}" aria-haspopup="dialog" aria-label="${esc(p.on ? T(`${p.n}：${p.v}`, `${p.n}: ${p.v}`) : p.n)}"><span>${esc(p.on ? p.v : p.n)}</span><i aria-hidden="true"></i></button>`).join('');
+  box.querySelectorAll('[data-lpick]').forEach(b => { b.onclick = () => libPick(b.dataset.lpick); });
+}
+function libPick(kind) {
+  const count = patch => libFind({ ...lib, ...patch }).length;
+  const opt = (patch, html, on, n) => `<button class="cj-o${on ? ' on' : ''}" data-o="${esc(JSON.stringify(patch))}" aria-pressed="${on}"><span>${html}</span>${n === undefined ? '' : `<small>${n}</small>`}</button>`;
+  const pick = (patch, name, on) => opt(patch, name, on, count(patch));
+  const grid = (label, html, two) => `<div class="cj-os${two ? ' two' : ''}" role="group" aria-label="${esc(label)}">${html}</div>`;
+  const title = libPicks()[kind].n;
+  const body = {
+    shelf: () => {
+      const shs = SHELVES.filter(sh => BOOKS.some(b => b.shelf === sh.id)), bus = BUS.filter(u => BOOKS.some(b => (b.bu || []).includes(u.id))), bl = T('大乘經典的部（依 CBETA 大正藏）', 'Mahāyāna sūtras by division (Taishō, as in CBETA)');
+      return grid(title, pick({ shelf: 'all', bu: '' }, T('全部', 'All'), lib.shelf === 'all') + shs.map(sh => pick({ shelf: sh.id, bu: '' }, esc(T(sh.name, sh.name_en)), lib.shelf === sh.id && !lib.bu)).join(''), true)
+        + (bus.length ? `<p class="h2">${bl}</p>${grid(bl, bus.map(u => pick({ shelf: 'sutra', bu: u.id }, esc(T(u.name, u.name_en)), lib.bu === u.id)).join(''), true)}` : '');
+    },
+    state: () => grid(title, Object.entries(LIB_STATE).map(([k, x]) => pick({ state: k }, T(...x.n), lib.state === k)).join('')) + `<p class="bsnote">${T('已熟：這一冊的每一題都熟了。其他的都算未熟。', 'Mastered: every card in the volume is mastered. Everything else counts as not mastered.')}</p>`,
+    lv: () => grid(title, pick({ lv: 0 }, T('全部', 'All'), !lib.lv) + [1, 2, 3, 4].map(l => pick({ lv: l }, diffHtml(l), lib.lv === l)).join('')),
+    sort: () => grid(title, Object.entries(LIB_SORT).map(([k, n]) => opt({ sort: k }, T(...n), lib.sort === k)).join('')),
+  }[kind]();
+  const { d, close } = shelfDialog(`<div class="bshd"><h2>${title}</h2></div>${body}`, title);
+  d.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { close(); libApply(JSON.parse(b.dataset.o)); app.querySelector(`[data-lpick="${kind}"]`)?.focus({ preventScroll: true }); }; });
+  d.querySelector('.cj-o.on')?.focus();
 }
 function library() {
-  const chip = (k, v, n) => `<button data-${k}="${v}" aria-pressed="${String(lib[k]) === String(v)}" class="${String(lib[k]) === String(v) ? 'on' : ''}">${esc(n)}</button>`;
-  const shs = SHELVES.filter(sh => BOOKS.some(b => b.shelf === sh.id));
   app.innerHTML = `<button class="lbback" id="libback">‹ ${T('我的書櫃', 'My bookcase')}</button><h1>${T('藏經閣', 'Library')}</h1>
   <p class="lead">${T('全部的書都在這裡，想學哪本就加入書櫃。', 'Every book is here. Add the ones you want to study.')}</p>
   <div class="libtop"><input type="search" id="libq" class="libq" value="${esc(lib.q)}" placeholder="${T('搜尋書名或主題，例如：楞嚴、四聖諦', 'Search titles or topics')}" aria-label="${T('搜尋書', 'Search books')}" autocomplete="off" enterkeyhint="search">
-  <div class="filters" id="libsh" role="group" aria-label="${T('書架', 'Shelves')}">${chip('shelf', 'all', T('全部', 'All'))}${shs.map(sh => chip('shelf', sh.id, T(sh.name, sh.name_en))).join('')}</div>${lib.shelf === 'sutra' && BUS.length ? `<div class="filters sub" id="libbu" role="group" aria-label="${T('部（依 CBETA 大正藏）', 'Division (Taishō, as in CBETA)')}">${chip('bu', '', T('全部經典', 'All sūtras'))}${BUS.map(u => chip('bu', u.id, T(u.name, u.name_en))).join('')}</div>` : ''}</div>
-  <div class="filters" id="libmore" role="group" aria-label="${T('其他條件', 'More filters')}"><button id="libfresh" aria-pressed="${lib.fresh}" class="${lib.fresh ? 'on' : ''}">${T('還沒加入的', 'Not added yet')}</button><span class="flab">${T('難度', 'Level')}</span>${[1, 2, 3, 4].map(l => `<button class="lvf${lib.lv === l ? ' on' : ''}" data-lv="${l}" aria-pressed="${lib.lv === l}" aria-label="${T('難度：', 'Level: ') + T(DIFF[l][0], DIFF[l][1])}">${diffHtml(l)}</button>`).join('')}</div>
+  <div class="cj-bar" id="libbar" role="group" aria-label="${T('篩選和排序', 'Filter and sort')}"></div></div>
   <div id="liblist"></div>
   <details class="note diffnote"><summary>${T('難度怎麼分？', 'What do the difficulty levels mean?')} ${[1, 2, 3, 4].map(diffHtml).join(' ')}</summary>${T('入門不需要先備知識；初階要先懂基本名相；中階是經論原文或一宗的體系；進階是論典的細部論證。', 'Beginner needs no background; Elementary assumes the basic terms; Intermediate is sūtra or treatise text, or a school’s system; Advanced is detailed argument in the treatises.')}</details>`;
-  libList();
-  const keep = fn => { const x = app.querySelector('#libsh').scrollLeft; fn(); library(); app.querySelector('#libsh').scrollLeft = x; };
+  libBar(); libList();
   app.querySelector('#libback').onclick = () => go('books');
-  app.querySelector('#libq').oninput = e => { lib.q = e.target.value; libList(); };
-  app.querySelectorAll('[data-shelf]').forEach(b => b.onclick = () => keep(() => { lib.shelf = b.dataset.shelf; lib.bu = ''; }));
-  app.querySelectorAll('[data-bu]').forEach(b => b.onclick = () => keep(() => { lib.bu = b.dataset.bu; }));
-  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => keep(() => { lib.lv = lib.lv === +b.dataset.lv ? 0 : +b.dataset.lv; }));
-  app.querySelector('#libfresh').onclick = () => keep(() => { lib.fresh = !lib.fresh; });
+  app.querySelector('#libq').oninput = e => libApply({ q: e.target.value });
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
 .cshd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.csed{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px}.csed[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -1016,10 +1130,22 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .badd{flex:none;min-height:40px;min-width:76px;padding:0 12px;border-radius:99px;border:1px solid var(--accent);background:none;color:var(--accent);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s}.badd:hover{background:var(--accent-soft)}.badd.on{border-color:transparent;background:var(--ok-soft);color:var(--ok)}.badd:active{transform:scale(.97)}
 .shead .badd{margin-right:-4px}
 .lbback{border:0;background:none;padding:0;margin-top:14px;min-height:44px;color:var(--accent);font-size:14px;font-weight:600}
-.libtop{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0 2px;margin-bottom:2px}
-.libq{width:100%;min-height:46px;margin:0 0 10px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:16px/1.4 var(--sans)}
-.lbcnt{display:flex;align-items:center;flex-wrap:wrap;min-height:36px;margin:4px 0 0;font-size:13px;color:var(--muted)}.lbcnt button{margin-left:auto;border:0;background:none;min-height:36px;color:var(--accent);font-size:13px;font-weight:600}
-.lbno{padding:26px 0;text-align:center;color:var(--muted)}#liblist .cath small{margin-left:8px;font:500 13px/1 var(--sans);color:var(--muted)}#liblist .series{margin:10px 0}
+.libtop{position:sticky;top:0;z-index:4;background:var(--bg);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.libq{width:100%;min-height:46px;margin:0 0 6px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:16px/1.4 var(--sans)}
+.lbcnt{display:flex;align-items:center;flex-wrap:wrap;min-height:44px;margin:0;font-size:13px;color:var(--muted)}.lbcnt button{margin-left:auto;border:0;background:none;min-height:44px;padding:0 0 0 12px;color:var(--accent);font-size:13px;font-weight:600}
+.lbno{padding:26px 0;text-align:center;color:var(--muted)}
+.cj-bar{display:flex;gap:6px}.cj-f{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink-2);font-size:14px;font-weight:600}
+.cj-f[data-lpick=shelf]{flex-shrink:1;min-width:0}.cj-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cj-f i{flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);opacity:.6}.cj-f:hover{border-color:var(--accent)}@media(max-width:400px){.cj-bar{gap:5px}.cj-f.on{padding:0 5px;font-size:12px;letter-spacing:0}.cj-f.on i{display:none}}.cj-f.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cj-h{margin:0;font:inherit}.cj-h .csgo>small{flex:none;font:500 13px/1.4 var(--sans);color:var(--muted)}.cj-h .csgt{flex:1}.cj-spine{flex:none;width:7px;height:32px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.25),transparent 50%),var(--c)}
+.cj-in{padding:4px 0 26px}.cj-in>.lrow{padding:14px 0}.cj-bu{margin:20px 0 2px;font:700 13px/1.4 var(--sans);letter-spacing:.06em;color:var(--ink-2)}.cj-bu small{margin-left:8px;font-weight:500;color:var(--muted)}
+.cj-set{border-bottom:1px solid var(--line)}.cj-go{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:14px 0;border:0;background:none;text-align:start}.cj-go>i{flex:none;padding:0 6px;font:600 20px/1 var(--sans);color:var(--muted)}.cj-go:hover b{color:var(--accent)}
+.cj-tx{flex:1;display:block}.cj-tx b{font-size:16px;line-height:1.4}.cj-tx small{display:block;font-size:13px;line-height:1.55;color:var(--muted)}.cj-tx .bar{margin-top:6px}
+.cj-pile{position:relative;flex:none;display:block}.cj-pile::before,.cj-pile::after{content:'';position:absolute;inset:0;border-radius:2px 4px 4px 2px;border:1px solid var(--line);background:var(--surface-2)}.cj-pile::before{transform:translate(5px,-5px)}.cj-pile::after{transform:translate(2.5px,-2.5px)}.cj-pile .mini{position:relative;z-index:1;display:block}
+.cj-hits{margin:0 0 14px 16px;padding-left:12px;border-left:2px solid var(--accent-soft)}.cj-hits>p{margin:0;font-size:12.5px;color:var(--muted)}.cj-hits .lrow:last-child{border-bottom:0}#liblist .badd,.bsheet .badd{min-height:44px}
+.cj-os{display:grid;gap:6px;margin-top:14px}.cj-os.two{grid-template-columns:1fr 1fr}.cj-o{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:start;font-size:15px;line-height:1.35}.cj-o small{flex:none;font-size:12.5px;color:var(--muted)}.cj-o .diff{margin:0}.cj-o:hover{border-color:var(--accent)}.cj-o.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.cj-next{flex-direction:column;gap:0;padding:8px 14px;margin:14px 0 0;line-height:1.4}.cj-next small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500}.cj-body .bar{margin-top:10px}
+.cj-sego{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:0 2px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start}.cj-sego i{font:600 18px/1 var(--sans);color:var(--muted);transition:transform .2s}.cj-sego b{flex:1;font-size:15px}.cj-sego small{font-size:12.5px;color:var(--muted)}.cj-seg.open .cj-sego i{transform:rotate(90deg)}.cj-vols{list-style:none;margin:0;padding:0 0 0 14px}
+@media(prefers-reduced-motion:reduce){.cj-sego i{transition:none}}
 .bsheet{border:0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));width:min(100vw,460px);max-width:100vw;max-height:86vh;max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
 .bsheet::backdrop{background:rgba(8,6,4,.5)}
 @media(max-width:519px){.bsheet{margin:auto auto 0;border-radius:22px 22px 0 0}}
@@ -1029,8 +1155,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .bsbt{display:grid;gap:8px;margin-top:16px}.bsbt .big{margin:0}.bsb{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:15px}.bsb.out{color:var(--bad)}.bsb:hover{border-color:currentColor}
 .bslink{display:block;width:100%;min-height:44px;margin-top:6px;border:0;background:none;color:var(--accent);font-size:14px;font-weight:600}.bsnote{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:var(--muted)}
 .bsvol{list-style:none;margin:12px 0 0;padding:0;max-height:44vh;overflow:auto;border-top:1px solid var(--line)}.bsvol li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:4px 2px}.bsv{flex:1;border:0;background:none;text-align:start;min-height:48px;padding:4px 0}.bsv b{display:block;font-size:15px;line-height:1.4}.bsv small{font-size:12px;color:var(--muted)}
-.utoast{position:fixed;z-index:60;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;max-width:min(92vw,460px);padding:6px 8px 6px 18px;min-height:48px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.3)}body:has(.csbar) .utoast{bottom:calc(env(safe-area-inset-bottom) + 146px)}#libsh,#libmore,#libbu{flex-wrap:wrap;overflow-x:visible;row-gap:6px}
-.filters .flab{flex:none;align-self:center;padding:0 2px 0 8px;font-size:12.5px;color:var(--muted)}.filters .lvf{display:inline-flex;align-items:center;padding:0 5px}.lvf .diff{margin:0;vertical-align:0}.filters .lvf.on{background:var(--surface);border:2px solid var(--ink)}.utoast span{padding:4px 8px 4px 0}.utoast button{flex:none;min-height:40px;padding:0 12px;border:0;background:none;color:light-dark(#ffc9a8,#8c2f1f);font-weight:700}
+.utoast{position:fixed;z-index:60;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;max-width:min(92vw,460px);padding:6px 8px 6px 18px;min-height:48px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.3)}body:has(.csbar) .utoast{bottom:calc(env(safe-area-inset-bottom) + 146px)}
+.filters .flab{flex:none;align-self:center;padding:0 2px 0 8px;font-size:12.5px;color:var(--muted)}.utoast span{padding:4px 8px 4px 0}.utoast button{flex:none;min-height:44px;padding:0 12px;border:0;background:none;color:light-dark(#ffc9a8,#8c2f1f);font-weight:700}
 @media (min-width:700px){.csbar{bottom:84px;border:1px solid var(--line);border-radius:16px}}</style>`);
 
 /* ---------- 徽章：每本書一枚圓形獎章；盾牌只給「由幾枚獎章組成的一套」（多冊的經、整個書架）；銅＝每張答對過、銀＝每張熟悉、金＝每張已熟 ---------- */
@@ -4971,7 +5097,7 @@ function ysArt(id) {
    A3 是 build 填入的 {圖名: 網址}；沒有圖檔的版本（單檔版）A3 是 null，照舊畫手繪 SVG。
    位置一律用「圖的百分比」[x, y, w, h]。互動、字幕、泡泡、領法寶都沿用 scenes.js／rite.js，
    這裡只提供它們要找的記號：.fig 主體範圍、.dzb 點擊範圍、.sga 法寶飛出點、.tfig 說話的人。 */
-const A3 = {"buddhas/amitabha": "art/af0c4b1d4b.webp", "buddhas/dizang": "art/7370b1d1a0.webp", "buddhas/guanyin_thousand": "art/67ce7554c7.webp", "buddhas/yaoshi": "art/3b77165e39.webp", "chars/animal_realm_deer": "art/14cd59d24a.webp", "chars/asura": "art/8cc080ebfd.webp", "chars/asura_balin": "art/c7b703419c.webp", "chars/bandit": "art/c4b1320d34.webp", "chars/bandit_kneel": "art/526bfc3b3a.webp", "chars/bandit_raise": "art/2fa750f772.webp", "chars/bandit_unarmed": "art/f2d53eeabc.webp", "chars/bhikkhu": "art/adea4f2eed.webp", "chars/brahmin_daughter": "art/9035e68a82.webp", "chars/debater_ascetic": "art/04442bce1e.webp", "chars/debater_ascetic_yield": "art/3fc4e9c3ae.webp", "chars/debater_brahmin": "art/d76f347b5e.webp", "chars/debater_brahmin_yield": "art/f839f7f6f9.webp", "chars/debater_scholar": "art/46c470bd4b.webp", "chars/debater_scholar_yield": "art/8f5b4b58cf.webp", "chars/deva_celestial": "art/4a8b53b1dc.webp", "chars/ghost_king_wudu": "art/fd091d00b4.webp", "chars/hell_being": "art/8edeed549d.webp", "chars/hell_warden": "art/68f22a7937.webp", "chars/human_traveler": "art/2caf1aa2bd.webp", "chars/human_traveler_kneel": "art/fcb30d07d6.webp", "chars/king_harsha": "art/fce6773033.webp", "chars/king_harsha_bow": "art/193e33fcb6.webp", "chars/preta": "art/0a03646097.webp", "chars/preta_drink": "art/2594b82c20.webp", "chars/queen_vaidehi": "art/5c98fa5bd9.webp", "chars/tusita_god": "art/98de5b0b36.webp", "chars/tusita_god_kneel": "art/760135ef13.webp", "chars/yaksha_andira": "art/f9c8496bc6.webp", "chars/yaksha_anila": "art/dc25699308.webp", "chars/yaksha_caundhula": "art/3e49244e67.webp", "chars/yaksha_cidala": "art/9ea304062b.webp", "chars/yaksha_general": "art/557078f254.webp", "chars/yaksha_indra": "art/690cd0e52e.webp", "chars/yaksha_kumbhira": "art/ce177ee70f.webp", "chars/yaksha_mahala": "art/e7d0a8f858.webp", "chars/yaksha_mihira": "art/7c8af8d0f3.webp", "chars/yaksha_payila": "art/303d875cdd.webp", "chars/yaksha_shandila": "art/3b2f1ac2ea.webp", "chars/yaksha_vajra": "art/bdeadca1af.webp", "chars/yaksha_vikala": "art/f2da7f7490.webp", "chars/yama_messenger": "art/a07a3bf0d5.webp", "layers/bodhi_bg": "art/d9193483a9.webp", "layers/bodhi_fg": "art/d48c22be90.webp", "layers/cave_bg": "art/02c2521512.webp", "layers/cave_fg": "art/040c26d808.webp", "layers/desert_bg": "art/34a08cc072.webp", "layers/desert_fg": "art/5810831ca7.webp", "layers/dizang_bg": "art/b6a66467c9.webp", "layers/dizang_fg": "art/9a80555d31.webp", "layers/ganges_bg": "art/2d7c957c41.webp", "layers/ganges_fg": "art/72254167a0.webp", "layers/guanyin_bg": "art/495e35db30.webp", "layers/guanyin_fg": "art/8e5dd77ab3.webp", "offerings/banner_body": "art/70d0419d37.webp", "offerings/banner_head": "art/8f174f3345.webp", "offerings/banner_tail": "art/bc789605d9.webp", "offerings/canopy_tier": "art/b2aceb878d.webp", "offerings/canopy_top": "art/0a075db349.webp", "offerings/cushion": "art/66aa114cd6.webp", "offerings/flower_bud": "art/d506da01ed.webp", "offerings/flower_half": "art/459c167709.webp", "offerings/flower_open": "art/e4ae6df3e1.webp", "offerings/flower_vase": "art/00faffc43a.webp", "offerings/flower_vase2": "art/6f763057df.webp", "offerings/fruit_apple": "art/dcfd658b44.webp", "offerings/fruit_grape": "art/6a80f563ed.webp", "offerings/fruit_orange": "art/274f17dbc0.webp", "offerings/fruit_peach": "art/e3c35bff00.webp", "offerings/fruit_plate": "art/e3e7bc5c1d.webp", "offerings/incense_burner": "art/7879cd6867.webp", "offerings/oil_lamp": "art/a3753b30c5.webp", "offerings/rb_flower_vase": "art/8e7335ed40.webp", "offerings/rb_fruit_plate": "art/86e4381968.webp", "offerings/rb_incense_burner": "art/7ebcbad2fd.webp", "offerings/rb_oil_lamp": "art/0b762b8151.webp", "offerings/tablet_red": "art/e95e601dc4.webp", "offerings/tablet_yellow": "art/acbc988fa0.webp", "props/celestial_ribbon": "art/d1280a2d57.webp", "props/cintamani_jewel": "art/004993101d.webp", "props/dharma_wheel": "art/dc4f06135d.webp", "props/khakkhara": "art/dccd9254e6.webp", "props/lotus": "art/793f24fe45.webp", "props/lotus_lamp": "art/889c350b09.webp", "props/medicine_bowl": "art/db5b717c88.webp", "props/sutra_scroll": "art/f7c9753da1.webp", "props/vajra_bell": "art/cca8bf4f10.webp", "props/willow_vase": "art/5017573483.webp", "rooms/garden_dawn": "art/d6d5e19f8e.webp", "rooms/garden_dawn_wide": "art/1d918c81dc.webp", "rooms/garden_dusk": "art/1b737bb2e3.webp", "rooms/garden_dusk_wide": "art/8d4b5c8208.webp", "rooms/garden_night": "art/dd2101a2ac.webp", "rooms/garden_night_wide": "art/f15451d454.webp", "rooms/hall": "art/a3db3a2b30.webp", "rooms/hall_wide": "art/f68ed71f75.webp", "rooms/rebirth": "art/67c9c223fa.webp", "rooms/rebirth_wide": "art/209296712e.webp", "scenes/bodhi": "art/0b90065f9b.webp", "scenes/cave": "art/b3d95e11ea.webp", "scenes/dana": "art/bf8c509438.webp", "scenes/debate": "art/508604e330.webp", "scenes/desert": "art/902074ebf2.webp", "scenes/dizang": "art/7204d1607d.webp", "scenes/dizang_sea": "art/a0490bd43a.webp", "scenes/dizang_step2": "art/56a084ad82.webp", "scenes/dizang_step3": "art/c533b5b8e6.webp", "scenes/ganges": "art/1d1ea12217.webp", "scenes/guanyin": "art/9bebb131d8.webp", "scenes/guanyin_step2": "art/737372145f.webp", "scenes/guanyin_step3": "art/93dc6ed236.webp", "scenes/lotus": "art/900bf0cd0a.webp", "scenes/nalanda": "art/54fd1b6266.webp", "scenes/sixpaths": "art/a9632a9399.webp", "scenes/sixpaths_bee": "art/684923f31d.webp", "scenes/sixpaths_step2": "art/ce55988c4a.webp", "scenes/sixpaths_step3": "art/9443726383.webp", "scenes/sukhavati": "art/2e46479607.webp", "scenes/sukhavati_shakya": "art/820786199f.webp", "scenes/sukhavati_step1": "art/8dfb15a6d7.webp", "scenes/sukhavati_step2": "art/982bd8a619.webp", "scenes/tusita": "art/d7192d66af.webp", "scenes/tusita_palace": "art/86ece29165.webp", "scenes/vulture": "art/8a136fb3d5.webp", "scenes/yaoshi": "art/304ecc9c6b.webp", "scenes/yaoshi_sick": "art/90a069799a.webp", "scenes/yaoshi_step2": "art/caa4a71b7f.webp", "scenes/yaoshi_step3": "art/ce0aef59a7.webp", "scenes/yaoshi_step4": "art/0b27390a6e.webp", "scenes/yuhua": "art/8a475032ef.webp", "spin/cintamani_jewel": "art/0a20c2b046.webp", "spin/dharma_wheel": "art/f1cdee2038.webp", "spin/lotus": "art/2938e8f461.webp", "walk/laywoman_bow_back": "art/51a4e367fd.webp", "walk/laywoman_sit": "art/51562a7518.webp", "walk/laywoman_walk_back": "art/e97177db27.webp", "walk/laywoman_walk_front": "art/9500cca60d.webp", "walk/laywoman_walk_side": "art/f6158e1da9.webp", "wide/bodhi": "art/3e2e0f7b35.webp", "wide/cave": "art/db57ed30cd.webp", "wide/dana": "art/388774382b.webp", "wide/debate": "art/3b857f33a1.webp", "wide/desert": "art/492293976c.webp", "wide/dizang": "art/0ecbb76414.webp", "wide/dizang_sea": "art/b30faf113f.webp", "wide/dizang_step2": "art/7cc3fc5a51.webp", "wide/dizang_step3": "art/e4805a1629.webp", "wide/ganges": "art/5863f9bb14.webp", "wide/guanyin": "art/d7eb481b30.webp", "wide/guanyin_step2": "art/7052292610.webp", "wide/guanyin_step3": "art/88a71ea3f8.webp", "wide/lotus": "art/55e1c43a8d.webp", "wide/nalanda": "art/8b87b71ee8.webp", "wide/sixpaths": "art/1f43022afd.webp", "wide/sixpaths_bee": "art/afed8d20ca.webp", "wide/sixpaths_step2": "art/95f5a1d23f.webp", "wide/sixpaths_step3": "art/e50860b742.webp", "wide/sukhavati": "art/a219b894e3.webp", "wide/sukhavati_shakya": "art/6855fa7ae8.webp", "wide/sukhavati_step1": "art/6176247a2f.webp", "wide/sukhavati_step2": "art/79262ab1be.webp", "wide/tusita": "art/cfb2d88a3b.webp", "wide/tusita_palace": "art/d1539cad00.webp", "wide/vulture": "art/ef10641ba3.webp", "wide/yaoshi": "art/67e06e11aa.webp", "wide/yaoshi_sick": "art/58630b4dcf.webp", "wide/yaoshi_step2": "art/0b09116b04.webp", "wide/yaoshi_step3": "art/af485c35e3.webp", "wide/yaoshi_step4": "art/dc194367a4.webp", "wide/yuhua": "art/6865c3268a.webp"};
+const A3 = {"buddhas/amitabha": "art/af0c4b1d4b.webp", "buddhas/dizang": "art/7370b1d1a0.webp", "buddhas/guanyin_thousand": "art/67ce7554c7.webp", "buddhas/yaoshi": "art/3b77165e39.webp", "chars/animal_realm_deer": "art/14cd59d24a.webp", "chars/asura": "art/8cc080ebfd.webp", "chars/asura_balin": "art/c7b703419c.webp", "chars/bandit": "art/c4b1320d34.webp", "chars/bandit_kneel": "art/526bfc3b3a.webp", "chars/bandit_raise": "art/2fa750f772.webp", "chars/bandit_unarmed": "art/f2d53eeabc.webp", "chars/bhikkhu": "art/adea4f2eed.webp", "chars/brahmin_daughter": "art/9035e68a82.webp", "chars/debater_ascetic": "art/04442bce1e.webp", "chars/debater_ascetic_yield": "art/3fc4e9c3ae.webp", "chars/debater_brahmin": "art/d76f347b5e.webp", "chars/debater_brahmin_yield": "art/f839f7f6f9.webp", "chars/debater_scholar": "art/46c470bd4b.webp", "chars/debater_scholar_yield": "art/8f5b4b58cf.webp", "chars/deva_celestial": "art/4a8b53b1dc.webp", "chars/ghost_king_wudu": "art/fd091d00b4.webp", "chars/hell_being": "art/8edeed549d.webp", "chars/hell_warden": "art/68f22a7937.webp", "chars/human_traveler": "art/2caf1aa2bd.webp", "chars/human_traveler_kneel": "art/fcb30d07d6.webp", "chars/king_harsha": "art/fce6773033.webp", "chars/king_harsha_bow": "art/193e33fcb6.webp", "chars/preta": "art/0a03646097.webp", "chars/preta_drink": "art/2594b82c20.webp", "chars/queen_vaidehi": "art/5c98fa5bd9.webp", "chars/tusita_god": "art/98de5b0b36.webp", "chars/tusita_god_kneel": "art/760135ef13.webp", "chars/yaksha_andira": "art/f9c8496bc6.webp", "chars/yaksha_anila": "art/dc25699308.webp", "chars/yaksha_caundhula": "art/3e49244e67.webp", "chars/yaksha_cidala": "art/9ea304062b.webp", "chars/yaksha_general": "art/557078f254.webp", "chars/yaksha_indra": "art/690cd0e52e.webp", "chars/yaksha_kumbhira": "art/ce177ee70f.webp", "chars/yaksha_mahala": "art/e7d0a8f858.webp", "chars/yaksha_mihira": "art/7c8af8d0f3.webp", "chars/yaksha_payila": "art/303d875cdd.webp", "chars/yaksha_shandila": "art/3b2f1ac2ea.webp", "chars/yaksha_vajra": "art/bdeadca1af.webp", "chars/yaksha_vikala": "art/f2da7f7490.webp", "chars/yama_messenger": "art/a07a3bf0d5.webp", "debate/busts": "art/af7883f59e.webp", "debate/foe_ascetic": "art/3cbae88021.webp", "debate/foe_ascetic_yield": "art/4f3f703ef1.webp", "debate/foe_bhikkhu": "art/8414c90956.webp", "debate/foe_brahmin": "art/0a2e859c4f.webp", "debate/foe_brahmin_yield": "art/b13ec71b42.webp", "debate/foe_chan": "art/c593dae0a6.webp", "debate/foe_chan_yield": "art/ce4271c7ee.webp", "debate/foe_merchant": "art/2234d6eee6.webp", "debate/foe_merchant_yield": "art/693733629a.webp", "debate/foe_novice": "art/a45e52bda0.webp", "debate/foe_novice_yield": "art/75290904f3.webp", "debate/foe_scholar": "art/7197b827d5.webp", "debate/foe_scholar_yield": "art/d8d615199e.webp", "debate/foe_walker": "art/5fdef02a63.webp", "debate/foe_walker_yield": "art/bd1dd31875.webp", "debate/foe_youth": "art/6cd04e4568.webp", "debate/foe_youth_yield": "art/024150e5b1.webp", "debate/hero_claim": "art/80666e9582.webp", "debate/hero_joy": "art/5173813961.webp", "debate/hero_miss": "art/7cb221fcfa.webp", "debate/hero_refute": "art/defcaee80e.webp", "debate/hero_speak": "art/8c6bc6181d.webp", "debate/hero_stand": "art/8e65843bbf.webp", "debate/hero_think": "art/9434b78c59.webp", "debate/look_child": "art/564f9e085c.webp", "debate/look_elder_man": "art/bea59f3d5c.webp", "debate/look_elder_woman": "art/059897b217.webp", "debate/look_laywoman": "art/d0258b2b62.webp", "debate/look_youth": "art/7d3ec4f352.webp", "layers/bodhi_bg": "art/d9193483a9.webp", "layers/bodhi_fg": "art/d48c22be90.webp", "layers/cave_bg": "art/02c2521512.webp", "layers/cave_fg": "art/040c26d808.webp", "layers/desert_bg": "art/34a08cc072.webp", "layers/desert_fg": "art/5810831ca7.webp", "layers/dizang_bg": "art/b6a66467c9.webp", "layers/dizang_fg": "art/9a80555d31.webp", "layers/ganges_bg": "art/2d7c957c41.webp", "layers/ganges_fg": "art/72254167a0.webp", "layers/guanyin_bg": "art/495e35db30.webp", "layers/guanyin_fg": "art/8e5dd77ab3.webp", "offerings/banner_body": "art/70d0419d37.webp", "offerings/banner_head": "art/8f174f3345.webp", "offerings/banner_tail": "art/bc789605d9.webp", "offerings/canopy_tier": "art/b2aceb878d.webp", "offerings/canopy_top": "art/0a075db349.webp", "offerings/cushion": "art/66aa114cd6.webp", "offerings/flower_bud": "art/d506da01ed.webp", "offerings/flower_half": "art/459c167709.webp", "offerings/flower_open": "art/e4ae6df3e1.webp", "offerings/flower_vase": "art/00faffc43a.webp", "offerings/flower_vase2": "art/6f763057df.webp", "offerings/fruit_apple": "art/dcfd658b44.webp", "offerings/fruit_grape": "art/6a80f563ed.webp", "offerings/fruit_orange": "art/274f17dbc0.webp", "offerings/fruit_peach": "art/e3c35bff00.webp", "offerings/fruit_plate": "art/e3e7bc5c1d.webp", "offerings/incense_burner": "art/7879cd6867.webp", "offerings/oil_lamp": "art/a3753b30c5.webp", "offerings/rb_flower_vase": "art/8e7335ed40.webp", "offerings/rb_fruit_plate": "art/86e4381968.webp", "offerings/rb_incense_burner": "art/7ebcbad2fd.webp", "offerings/rb_oil_lamp": "art/0b762b8151.webp", "offerings/tablet_red": "art/e95e601dc4.webp", "offerings/tablet_yellow": "art/acbc988fa0.webp", "props/celestial_ribbon": "art/d1280a2d57.webp", "props/cintamani_jewel": "art/004993101d.webp", "props/dharma_wheel": "art/dc4f06135d.webp", "props/khakkhara": "art/dccd9254e6.webp", "props/lotus": "art/793f24fe45.webp", "props/lotus_lamp": "art/889c350b09.webp", "props/medicine_bowl": "art/db5b717c88.webp", "props/sutra_scroll": "art/f7c9753da1.webp", "props/vajra_bell": "art/cca8bf4f10.webp", "props/willow_vase": "art/5017573483.webp", "rooms/garden_dawn": "art/d6d5e19f8e.webp", "rooms/garden_dawn_wide": "art/1d918c81dc.webp", "rooms/garden_dusk": "art/1b737bb2e3.webp", "rooms/garden_dusk_wide": "art/8d4b5c8208.webp", "rooms/garden_night": "art/dd2101a2ac.webp", "rooms/garden_night_wide": "art/f15451d454.webp", "rooms/hall": "art/a3db3a2b30.webp", "rooms/hall_wide": "art/f68ed71f75.webp", "rooms/rebirth": "art/67c9c223fa.webp", "rooms/rebirth_wide": "art/209296712e.webp", "scenes/bodhi": "art/0b90065f9b.webp", "scenes/cave": "art/b3d95e11ea.webp", "scenes/dana": "art/bf8c509438.webp", "scenes/debate": "art/508604e330.webp", "scenes/desert": "art/902074ebf2.webp", "scenes/dizang": "art/7204d1607d.webp", "scenes/dizang_sea": "art/a0490bd43a.webp", "scenes/dizang_step2": "art/56a084ad82.webp", "scenes/dizang_step3": "art/c533b5b8e6.webp", "scenes/ganges": "art/1d1ea12217.webp", "scenes/guanyin": "art/9bebb131d8.webp", "scenes/guanyin_step2": "art/737372145f.webp", "scenes/guanyin_step3": "art/93dc6ed236.webp", "scenes/lotus": "art/900bf0cd0a.webp", "scenes/nalanda": "art/54fd1b6266.webp", "scenes/sixpaths": "art/a9632a9399.webp", "scenes/sixpaths_bee": "art/684923f31d.webp", "scenes/sixpaths_step2": "art/ce55988c4a.webp", "scenes/sixpaths_step3": "art/9443726383.webp", "scenes/sukhavati": "art/2e46479607.webp", "scenes/sukhavati_shakya": "art/820786199f.webp", "scenes/sukhavati_step1": "art/8dfb15a6d7.webp", "scenes/sukhavati_step2": "art/982bd8a619.webp", "scenes/tusita": "art/d7192d66af.webp", "scenes/tusita_palace": "art/86ece29165.webp", "scenes/vulture": "art/8a136fb3d5.webp", "scenes/yaoshi": "art/304ecc9c6b.webp", "scenes/yaoshi_sick": "art/90a069799a.webp", "scenes/yaoshi_step2": "art/caa4a71b7f.webp", "scenes/yaoshi_step3": "art/ce0aef59a7.webp", "scenes/yaoshi_step4": "art/0b27390a6e.webp", "scenes/yuhua": "art/8a475032ef.webp", "spin/cintamani_jewel": "art/0a20c2b046.webp", "spin/dharma_wheel": "art/f1cdee2038.webp", "spin/lotus": "art/2938e8f461.webp", "tower/audience": "art/5def994f70.webp", "tower/class": "art/87eeb8b218.webp", "tower/corridor": "art/6efeca3282.webp", "tower/gate": "art/76c560bcc8.webp", "tower/hall": "art/b74db73f86.webp", "tower/stairs": "art/556d3805dd.webp", "walk/child_bow_back": "art/0df8f585c9.webp", "walk/child_sit": "art/7021c72811.webp", "walk/child_walk_back": "art/bc784339df.webp", "walk/child_walk_front": "art/f065d3f60a.webp", "walk/child_walk_side": "art/9fe91acd57.webp", "walk/elder_man_bow_back": "art/060ae659a6.webp", "walk/elder_man_sit": "art/5aa605c183.webp", "walk/elder_man_walk_back": "art/49e884f60a.webp", "walk/elder_man_walk_front": "art/8b90c93105.webp", "walk/elder_man_walk_side": "art/ed5e0a7d73.webp", "walk/elder_woman_bow_back": "art/ef220bb124.webp", "walk/elder_woman_sit": "art/97d464a9c3.webp", "walk/elder_woman_walk_back": "art/8eda399fd1.webp", "walk/elder_woman_walk_front": "art/73ee57469b.webp", "walk/elder_woman_walk_side": "art/ea834d1c49.webp", "walk/faces": "art/52016e19e8.webp", "walk/layman_bow_back": "art/bdc67af091.webp", "walk/layman_sit": "art/8f1ee9db5a.webp", "walk/layman_walk_back": "art/64a9ebb430.webp", "walk/layman_walk_front": "art/5d071f1e92.webp", "walk/layman_walk_side": "art/9fb2bebcac.webp", "walk/laywoman_bow_back": "art/51a4e367fd.webp", "walk/laywoman_sit": "art/9e882e32ca.webp", "walk/laywoman_walk_back": "art/e97177db27.webp", "walk/laywoman_walk_front": "art/9500cca60d.webp", "walk/laywoman_walk_side": "art/f6158e1da9.webp", "walk/youth_bow_back": "art/554a63bad5.webp", "walk/youth_sit": "art/5a506231c0.webp", "walk/youth_walk_back": "art/a917092c56.webp", "walk/youth_walk_front": "art/d0e6feb551.webp", "walk/youth_walk_side": "art/26e9a19f77.webp", "wide/bodhi": "art/3e2e0f7b35.webp", "wide/cave": "art/db57ed30cd.webp", "wide/dana": "art/388774382b.webp", "wide/debate": "art/3b857f33a1.webp", "wide/desert": "art/492293976c.webp", "wide/dizang": "art/0ecbb76414.webp", "wide/dizang_sea": "art/b30faf113f.webp", "wide/dizang_step2": "art/7cc3fc5a51.webp", "wide/dizang_step3": "art/e4805a1629.webp", "wide/ganges": "art/5863f9bb14.webp", "wide/guanyin": "art/d7eb481b30.webp", "wide/guanyin_step2": "art/7052292610.webp", "wide/guanyin_step3": "art/88a71ea3f8.webp", "wide/lotus": "art/55e1c43a8d.webp", "wide/nalanda": "art/8b87b71ee8.webp", "wide/sixpaths": "art/1f43022afd.webp", "wide/sixpaths_bee": "art/afed8d20ca.webp", "wide/sixpaths_step2": "art/95f5a1d23f.webp", "wide/sixpaths_step3": "art/e50860b742.webp", "wide/sukhavati": "art/a219b894e3.webp", "wide/sukhavati_shakya": "art/6855fa7ae8.webp", "wide/sukhavati_step1": "art/6176247a2f.webp", "wide/sukhavati_step2": "art/79262ab1be.webp", "wide/tusita": "art/cfb2d88a3b.webp", "wide/tusita_palace": "art/d1539cad00.webp", "wide/vulture": "art/ef10641ba3.webp", "wide/yaoshi": "art/67e06e11aa.webp", "wide/yaoshi_sick": "art/58630b4dcf.webp", "wide/yaoshi_step2": "art/0b09116b04.webp", "wide/yaoshi_step3": "art/af485c35e3.webp", "wide/yaoshi_step4": "art/dc194367a4.webp", "wide/yuhua": "art/6865c3268a.webp"};
 const A3_FRAME = 9 / 16, A3_KEEP = 99;
 /* 每一幕：fig 主體範圍；say 說話的人；sga 法寶從哪裡出來；mote 光點數；petal 落花
    st（有互動的）：fr [從第幾步起, 圖, 往下移百分之幾（頭被經文卡蓋到時）]；cam {第幾步: [看哪裡x, y, 放大幾倍]}，沒寫的步驟鏡頭拉回全景；
@@ -6224,7 +6350,7 @@ function syncTabs() {
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop();
   if (typeof chantStop === 'function' && view !== 'home') chantStop(); // 離開首頁就停念佛音效 // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (['wrong', 'level', 'fav', 'again', 'judge'].includes(view) ? 'stats' : view === 'library' ? 'books' : view)));
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'judge' ? jzFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' ? 'books' : view)));
 }
 function render() {
   syncTabs();
@@ -6654,15 +6780,30 @@ function mergeShop(l, r, newer) {
     dlog: bkById(l.dlog, r.dlog, x => x[0] + ':' + x[1]).sort((a, b) => b[0] - a[0]).slice(0, DED_LOG_MAX),
   }, newer ? Object.fromEntries(['scene', 'frame', 'sound'].filter(k => r[k] != null).map(k => [k, r[k]])) : {});
 }
+// 闖關（欄位說明在 road_rules.js）：走到第幾層、錯題次數取多的，通關章兩邊都算；命取日期較新的，同一天取多的；走到一半的那一輪取較晚更動的。不看 newer，兩邊誰併誰結果都一樣。redo、had 只留這支手機自己的；這支完全沒有闖關紀錄時才照收對方的
+function mergeRoad(l, r) {
+  const a = bkObj(l), { redo, had, ...b } = bkObj(r), ha = bkObj(a.hp), hb = bkObj(b.hp), da = bkNum(ha.day), db = bkNum(hb.day), pa = bkObj(a.paid), pb = bkObj(b.paid), ta = bkNum(bkObj(a.at).t), tb = bkNum(bkObj(b.at).t), run = x => JSON.stringify([bkObj(x.at), x.dz || []]);
+  const late = ta === tb ? (run(b) > run(a) ? b : a) : tb > ta ? b : a, wa = bkObj(a.won), won = { ...wa }; for (const [k, v] of Object.entries(bkObj(b.won))) won[k] = bkNum(wa[k]) | bkNum(v);
+  return { ...(l || !redo ? {} : { redo, had }), ...b, ...a, ...Object.fromEntries(['up', 'mark', 'best', 'w', 'c'].map(k => [k, bkMaxMap(a[k], b[k])])), won, at: bkObj(late.at), dz: late.dz || [], fix: bkUnion(a.fix, b.fix).sort(),
+    paid: bkNum(pa.d) === bkNum(pb.d) ? { d: bkNum(pa.d), k: bkUnion(pa.k, pb.k).sort() } : bkNum(pa.d) > bkNum(pb.d) ? pa : pb, buff: Math.max(bkNum(a.buff), bkNum(b.buff)), hp: da === db ? bkMaxMap(ha, hb) : da > db ? ha : hb };
+}
+// 還原的備份沒有闖關紀錄，這支手機卻已經開過辯論頁、還沒蓋過章：記下備份裡答對過的題，下次打開時重新定位（road_rules.js 的 begin 用完就清掉）
+function markRedo(l, cards) {
+  const p = bkObj(l), had = Object.entries(bkObj(cards)).filter(([, c]) => bkNum(bkObj(c).r) >= 1).map(([id]) => id);
+  return !l || !had.length || Object.values(bkObj(p.won)).some(v => bkNum(v)) ? l : { ...p, redo: 1, had: bkUnion(p.had, had) };
+}
 function mergeMore(r, newer) {
   if (r.shop) S.shop = mergeShop(shopS(), bkObj(r.shop), newer);
   for (const k of ['use', 'bestStreak', 'szGoal', 'lvSeen', 'msInit', 'bk']) if (r[k] != null) S[k] = Math.max(bkNum(S[k]), bkNum(r[k]));
   for (const k of ['msrv', 'jtier', 'zu', 'dbt']) if (r[k]) S[k] = bkMaxMap(S[k], r[k]);
   S.rev = mergeRev(S.rev, r.rev);
+  if (r.debate_progress) S.debate_progress = mergeRoad(S.debate_progress, r.debate_progress);
+  else if (S.debate_progress) S.debate_progress = markRedo(S.debate_progress, r.cards);
+  if (r.protectors) { const a = bkObj(S.protectors), b = bkObj(r.protectors); S.protectors = { ...b, ...a, aff: bkMaxMap(a.aff, b.aff), on: (newer ? b.on ?? a.on : a.on ?? b.on) ?? '' }; } // 護法：結緣度取多的
   if (bkNum(r.joined) > 0) S.joined = Math.min(S.joined || Infinity, bkNum(r.joined));
   if (r.toured) S.toured = true;
   if (r.fav) { const a = bkObj(S.fav), b = bkObj(r.fav); S.fav = Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, Math.abs(bkNum(a[k])) >= Math.abs(bkNum(b[k])) ? bkNum(a[k]) : bkNum(b[k])])); } // 收藏：較晚的動作為準
-  if (newer) for (const k of ['rnd', 'hfold', 'deep', 'title', 'garden', 'rebirth']) if (r[k] != null) S[k] = r[k];
+  if (newer) for (const k of ['rnd', 'hfold', 'deep', 'title', 'garden', 'rebirth', 'look']) if (r[k] != null) S[k] = r[k];
   if (r.mail) { const a = bkObj(S.mail), b = bkObj(r.mail); S.mail = Object.assign({}, a, { lt: Math.max(bkNum(a.lt), bkNum(b.lt)), jt: Math.max(bkNum(a.jt), bkNum(b.jt)), rd: bkUnion(a.rd, b.rd), del: bkUnion(a.del, b.del) }); }
   if (r.fr) { const a = bkObj(S.fr), b = bkObj(r.fr); S.fr = Object.assign({}, a, { seen: bkMaxMap(a.seen, b.seen), known: bkUnion(a.known, b.known) }); }
 }
@@ -7546,7 +7687,7 @@ function ambMusicSched() {
 }
 
 /* ---------- 會走路、會禮佛的人物（萬佛殿、往生堂、禪園共用）----------
-   用法：const w = walker({ host, svg, room, look, at })；w.walk(x, y, { face, then })、w.bow(次數, 毫秒)、w.sit(x, y, then)、w.rise(then)、w.face('back')、w.pos。
+   用法：const w = walker({ host, svg, room, look, at })；w.walk(x, y, { face, then })、w.bow(次數, 毫秒)、w.sit(x, y, then)、w.rise(then)、w.face('back')、w.dress(人物)、w.pos。
    坐著的時候叫他走，會先起身再走。坐姿圖是 gem_web/walk/<人物>_sit（make_sit.py）。
    room（座標和場景 svg 的 viewBox 一樣）：
      box [寬, 高]、cx 消失點 x、horizon 地平線 y、per 每往下 1 單位身高加多少（身高 = per × (y − horizon)）
@@ -7554,8 +7695,18 @@ function ambMusicSched() {
    腳不打滑：先算出這條路要走幾步，位置和腳步都由「走到第幾步」決定；變快變慢時兩個一起變。步幅是從走路圖量出來的。
    畫面：一張 210×300 的 canvas 疊兩格淡入淡出；移動只用 transform；站著不動就完全不跑動畫。圖在 A3（gem_web/walk），進殿才下載。 */
 const WK_W = 210, WK_H = 300, WK_FOOT = 290, WK_TALL = 270, WK_DEPTH = 420;   // 一格的大小、腳底、站立身高；WK_DEPTH 是前後距離和左右距離的換算
-// n 格數、sec 一輪秒數、steps 一輪幾步、far 一輪走多遠（身高的倍數）、p0 兩腳並攏的那一格
-const WK_GAIT = { front: { n: 16, sec: 1.58, steps: 2, far: .74, p0: 15 }, back: { n: 16, sec: 1.62, steps: 2, far: .76, p0: 6 }, side: { n: 16, sec: 2.12, steps: 3, far: 1.043, p0: 8 } };
+/* 六位人物。size 身高（女居士 = 1）；各方向走路圖：n 格數、sec 一輪秒數、steps 一輪幾步、far 一輪走多遠（身高的倍數）、p0 兩腳並攏的那一格。
+   數字是 make_walk.py 從各人的影片量出來印的。多一位就加一行，再跑 make_sit.py、make_faces.py。 */
+const WK_LOOK = {
+  laywoman: { size: 1, zh: '女居士', en: 'Laywoman', gait: { front: { n: 16, sec: 1.58, steps: 2, far: .74, p0: 15 }, back: { n: 16, sec: 1.62, steps: 2, far: .76, p0: 6 }, side: { n: 16, sec: 2.12, steps: 3, far: 1.043, p0: 8 } } },
+  layman: { size: 1.04, zh: '男居士', en: 'Layman', gait: { front: { n: 16, sec: 1.54, steps: 2, far: 0.55, p0: 6 }, back: { n: 16, sec: 1.79, steps: 2, far: 0.55, p0: 13 }, side: { n: 16, sec: 1.46, steps: 2, far: 0.55, p0: 1 } } },
+  elder_woman: { size: 0.93, zh: '老奶奶', en: 'Grandmother', gait: { front: { n: 16, sec: 1.54, steps: 2, far: 0.504, p0: 4 }, back: { n: 16, sec: 1.83, steps: 2, far: 0.504, p0: 2 }, side: { n: 16, sec: 1.67, steps: 2, far: 0.504, p0: 13 } } },
+  elder_man: { size: 0.98, zh: '老爺爺', en: 'Grandfather', gait: { front: { n: 16, sec: 1.62, steps: 2, far: 0.536, p0: 3 }, back: { n: 16, sec: 1.83, steps: 2, far: 0.536, p0: 7 }, side: { n: 16, sec: 1.83, steps: 2, far: 0.536, p0: 4 } } },
+  youth: { size: 1.03, zh: '年輕人', en: 'Young adult', gait: { front: { n: 16, sec: 1.5, steps: 2, far: 0.665, p0: 3 }, back: { n: 16, sec: 1.5, steps: 2, far: 0.665, p0: 11 }, side: { n: 16, sec: 1.29, steps: 2, far: 0.665, p0: 7 } } },
+  child: { size: 0.74, zh: '小朋友', en: 'Child', gait: { front: { n: 16, sec: 1.29, steps: 2, far: 0.606, p0: 5 }, back: { n: 16, sec: 1.25, steps: 2, far: 0.606, p0: 2 }, side: { n: 16, sec: 1.42, steps: 2, far: 0.606, p0: 7 } } },
+};
+const wkLook = () => (Object.hasOwn(WK_LOOK, S.look) ? S.look : 'laywoman');   // 選了誰（S.look）
+const wkFace = k => `<span class="wkface"><i style="background-image:url('${wkArt('walk/faces')}');background-position:${Object.keys(WK_LOOK).indexOf(k) * 20}% 0"></i></span>`;
 const WK_STAND = 5;                                   // 禮拜圖裡背面合掌站好的那一格
 const WK_ACC = 4.2, WK_TURN = 200, WK_SETTLE = 280;   // 起步停步的快慢（步／秒²）、轉身和站定的淡入（毫秒）
 // 一拜的時間表 [到第幾格, 佔一拜的幾分之幾]：合掌、跪下、五體投地停一停、起身、合掌
@@ -7573,6 +7724,37 @@ function wkSheet(look, name) {
   }
   return wkSheets[k];
 }
+/* 選人物：三個殿右上角的按鈕、更多設定都開這一張。選了馬上換，記在 S.look */
+const WK_ICON = '<svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="7.5" r="3.5"/><path d="M3 20c0-4 2.8-6.5 6.5-6.5 1.4 0 2.6.3 3.6 1M15 17h6m-2-2 2 2-2 2M21 21h-6"/></svg>';
+const wkBtn = () => `<button class="hall-back wkbtn" data-look aria-label="${T('換人物', 'Change character')}">${WK_ICON}</button>`;
+function wkPick() {
+  const dlg = document.createElement('dialog'), keys = Object.keys(WK_LOOK); dlg.className = 'lbdlg wkdlg'; dlg.setAttribute('aria-labelledby', 'wkh');
+  dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button><h2 id="wkh">${T('選人物', 'Choose a character')}</h2>
+    <p>${T('在萬佛殿、往生延生堂和禪園裡，由這一位走路、禮佛、打坐。', 'This is who walks, bows and sits in the Buddha Hall, the Rebirth Hall and the Zen Garden.')}</p>
+    <div class="wkpick" role="radiogroup" aria-labelledby="wkh">${keys.map(k => `<button role="radio" data-k="${k}" aria-checked="${k === wkLook()}" tabindex="${k === wkLook() ? 0 : -1}">${wkFace(k)}<span>${T(WK_LOOK[k].zh, WK_LOOK[k].en)}</span></button>`).join('')}</div>
+    <p class="wkmsg" role="status"></p>`;
+  document.body.append(dlg);
+  const btns = [...dlg.querySelectorAll('[data-k]')], msg = dlg.querySelector('.wkmsg'), close = () => { dlg.close(); dlg.remove(); };
+  const mark = k => btns.forEach(b => { const on = b.dataset.k === k; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  async function pick(k) {
+    const was = wkLook(), man = typeof hallMan !== 'undefined' && hallMan && hallMan.el.isConnected ? hallMan : null;   // 不在殿裡就只記下來
+    mark(k); S.look = k; save();
+    if (!man) { msg.textContent = T(`選好了：${WK_LOOK[k].zh}`, `Chosen: ${WK_LOOK[k].en}`); return; }
+    msg.textContent = T('正在換…', 'Changing…');
+    const ok = await man.dress(k); if (wkLook() !== k) return;   // 又點了別人
+    if (ok) { msg.textContent = T(`換好了：${WK_LOOK[k].zh}`, `Changed to: ${WK_LOOK[k].en}`); return; }
+    S.look = was; save(); mark(was); msg.textContent = T('圖還沒下載到，連上網路再選一次。', 'The pictures did not download. Try again when you are online.');
+  }
+  btns.forEach((b, i) => {
+    b.onclick = () => pick(b.dataset.k);
+    b.onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 3, ArrowLeft: -1, ArrowUp: -3 }[e.key]; if (d) { e.preventDefault(); btns[(i + d + btns.length) % btns.length].focus(); } };
+  });
+  dlg.querySelector('.lbx').onclick = close;
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dlg.showModal(); btns.find(b => b.tabIndex === 0).focus();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-look]')) wkPick(); });
 /* 繞路：直線走得到就直走，不然走障礙四角之間最短的路 */
 function wkRoute(a, b, blocks) {
   const inside = (p, r) => Math.abs(p[0] - r.x) < r.rx && Math.abs(p[1] - r.y) < r.ry;
@@ -7600,21 +7782,21 @@ function wkRoute(a, b, blocks) {
   const path = []; for (let k = 1; k !== undefined; k = from[k]) path.unshift(pts[k]);
   return path;
 }
-function walker({ host, svg, room, look = 'laywoman', at }) {
+function walker({ host, svg, room, look = wkLook(), at }) {
   const layer = document.createElement('div'); layer.className = 'wkl'; layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `<div class="wk"><i></i><canvas width="${WK_W}" height="${WK_H}"></canvas></div>`;
   layer.style.width = `${room.box[0]}px`; layer.style.height = `${room.box[1]}px`;
   svg.after(layer);
   const fig = layer.firstChild, shade = fig.firstChild, g = fig.lastChild.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)'), pos = { x: at[0], y: at[1] };
-  const tall = y => room.per * (y - room.horizon), world = p => ({ X: (p[0] - room.cx) / tall(p[1]), z: WK_DEPTH / tall(p[1]) });
-  let pose = { s: 'bow_back', f: WK_STAND, flip: false }, old = null, fade = 1, fadeMs = WK_TURN, trip = null, rite = null, seat = null, low = null, raf = 0, last = 0, turn = 0, shown = false, gone = false;
+  const tall = y => room.per * (y - room.horizon), size = () => WK_LOOK[look].size, world = p => ({ X: (p[0] - room.cx) / tall(p[1]), z: WK_DEPTH / tall(p[1]) });
+  let pose = { s: 'bow_back', f: WK_STAND, flip: false }, old = null, fade = 1, fadeMs = WK_TURN, trip = null, rite = null, seat = null, low = null, raf = 0, last = 0, turn = 0, swap = 0, shown = false, gone = false;
 
   function fit() {   // 跟場景 svg 對齊
     const m = svg.getScreenCTM(), h = host.getBoundingClientRect(); if (!m) return;
     layer.style.transform = `translate(${m.e - h.left}px, ${m.f - h.top}px) scale(${m.a})`;
   }
-  const place = () => { fig.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) scale(${(tall(pos.y) / WK_TALL).toFixed(4)})`; };
+  const place = () => { fig.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) scale(${(tall(pos.y) * size() / WK_TALL).toFixed(4)})`; };
   function stamp(p, w) {   // 一個姿勢：相鄰兩格依比例疊起來
     const sh = wkSheet(look, p.s); if (!sh.ok || w <= 0) return false;
     const n = sh.im.naturalWidth / WK_W, i = Math.floor(p.f), t = p.f - i, wrap = p.s.startsWith('walk');
@@ -7658,13 +7840,13 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
     t.u = Math.min(t.end, t.u + t.v * dt);
     let s = (t.u - t.from) / (t.end - t.from) * t.len, i = 0;
     while (i < t.legs.length - 1 && s > t.legs[i].len) s -= t.legs[i++].len;
-    const l = t.legs[i], k = Math.min(1, s / l.len), X = l.a.X + (l.b.X - l.a.X) * k, z = l.a.z + (l.b.z - l.a.z) * k, h = WK_DEPTH / z, G = WK_GAIT[l.way];
+    const l = t.legs[i], k = Math.min(1, s / l.len), X = l.a.X + (l.b.X - l.a.X) * k, z = l.a.z + (l.b.z - l.a.z) * k, h = WK_DEPTH / z, G = WK_LOOK[look].gait[l.way];
     pos.x = room.cx + X * h; pos.y = room.horizon + h / room.per;
     show({ s: `walk_${l.way}`, f: G.p0 + t.u * G.n / G.steps, flip: l.flip });
     if (t.end - t.u < .004) { trip = null; pos.x = t.goal[0]; pos.y = t.goal[1]; stand(t.face || l.way, l.flip); t.then && t.then(); }
   }
   function stand(way, flip = false) {
-    show(way === 'back' ? { s: 'bow_back', f: WK_STAND, flip: false } : { s: `walk_${way}`, f: WK_GAIT[way].p0, flip }, WK_SETTLE);
+    show(way === 'back' ? { s: 'bow_back', f: WK_STAND, flip: false } : { s: `walk_${way}`, f: WK_LOOK[look].gait[way].p0, flip }, WK_SETTLE);
     wake();
   }
   function bowing(now) {
@@ -7715,17 +7897,28 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
     const path = wkRoute([pos.x, pos.y], goal, room.blocks || []);
     if (Math.hypot(goal[0] - pos.x, goal[1] - pos.y) < r * .03) { trip = null; if (face) stand(face); then && then(); return; }
     const legs = path.slice(1).map((q, i) => {
-      const a = world(path[i]), b = world(q), dx = b.X - a.X, dz = b.z - a.z, way = Math.abs(dx) > Math.abs(dz) ? 'side' : dz > 0 ? 'back' : 'front', G = WK_GAIT[way];
-      return { a, b, way, flip: way === 'side' && dx < 0, len: Math.max(1e-4, Math.hypot(dx, dz) / G.far * G.steps) };
+      const a = world(path[i]), b = world(q), dx = b.X - a.X, dz = b.z - a.z, way = Math.abs(dx) > Math.abs(dz) ? 'side' : dz > 0 ? 'back' : 'front', G = WK_LOOK[look].gait[way];
+      return { a, b, way, flip: way === 'side' && dx < 0, len: Math.max(1e-4, Math.hypot(dx, dz) / (G.far * size()) * G.steps) };
     });
-    const len = legs.reduce((s, l) => s + l.len, 0), G = WK_GAIT[legs[0].way], u0 = trip ? trip.u % 1 : 0;
+    const len = legs.reduce((s, l) => s + l.len, 0), G = WK_LOOK[look].gait[legs[0].way], u0 = trip ? trip.u % 1 : 0;
     trip = { legs, len, goal, face, then, from: u0, u: u0, end: Math.max(Math.ceil(u0 + .3), Math.round(u0 + len)), v: trip ? trip.v : 0, top: G.steps / G.sec * (1.12 + Math.min(1, len / 16) * .55) };
     wake();
+  }
+  // 換人物：新的圖全部好了才換；走路或禮佛做到一半就等做完。回傳有沒有換成
+  async function dress(next) {
+    const id = ++swap;
+    if (next === look) return true;
+    const all = await Promise.all(['bow_back', 'walk_front', 'walk_back', 'walk_side', 'sit'].map(n => wkSheet(next, n).ready));
+    while (!gone && layer.isConnected && id === swap && (trip || rite || low || old)) await new Promise(r => setTimeout(r, 80));
+    if (gone || id !== swap) return true;
+    if (!all.every(Boolean)) return false;
+    look = next; if (pose.s.startsWith('walk')) pose = { ...pose, f: WK_LOOK[look].gait[pose.s.slice(5)].p0 };
+    place(); draw(); return true;
   }
   const ready = wkSheet(look, 'bow_back').ready.then(() => { if (!gone) { fit(); place(); draw(); for (const w of ['walk_back', 'walk_front', 'walk_side', ...(wkArt(`walk/${look}_sit`) ? ['sit'] : [])]) wkSheet(look, w); } });
   const watch = new ResizeObserver(fit); watch.observe(host); fit(); place();
   return {
-    pos, ready, walk, sit, rise, tall, el: layer, seated: () => !!seat, light: () => { place(); draw(); },
+    pos, ready, walk, sit, rise, dress, tall, el: layer, seated: () => !!seat, light: () => { place(); draw(); },
     face: way => { if (!trip && !rite && !seat) stand(way); },
     stop: () => { turn++; trip = null; },
     bow(n, ms) { turn++; trip = null; show({ s: 'bow_back', f: WK_STAND, flip: false }); rite = { n, ms, t0: 0 }; wake(); },
@@ -7740,6 +7933,13 @@ function walker({ host, svg, room, look = 'laywoman', at }) {
 .wk i{position:absolute;left:-78px;top:-24px;width:156px;height:46px;border-radius:50%;background:radial-gradient(closest-side,rgba(4,1,0,.72),rgba(4,1,0,.42) 45%,rgba(4,1,0,0))}
 .wk.sit canvas{transform-origin:50% 97%;animation:wkbreath 10s ease-in-out infinite}@keyframes wkbreath{40%{transform:scale(1.008,1.016)}}
 .ovopen .wkl{visibility:hidden}
+.wkpick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 4px}
+.wkpick button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 11px;border:2px solid transparent;border-radius:16px;background:var(--surface-2);color:var(--ink);font-size:15px}
+.wkpick button[aria-checked=true]{border-color:var(--accent);font-weight:600}.wkpick button[aria-checked=true]::after{content:'✓';position:absolute;top:6px;right:7px;width:22px;height:22px;border-radius:50%;background:#a8432c;color:#fff;font:700 14px/22px sans-serif}
+.wkpick button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wkpick button{overflow:hidden;padding-top:0}.wkface{display:block;align-self:stretch;margin:0 -4px 3px;height:138px;position:relative;background:linear-gradient(#f3e8d2,#d9c6a2)}.wkface i{position:absolute;left:50%;bottom:0;width:92px;height:138px;margin-left:-46px;background-size:600% 100%;background-repeat:no-repeat}
+.wkmsg{min-height:1.5em;margin:8px 0 0;text-align:center;font-size:14px;color:var(--ink-2)}
+.wkbtn{flex:none}.wkbtn svg{width:22px;height:22px}
 @media (prefers-reduced-motion:reduce){.wkl{transition:none}.wk.sit canvas{animation:none}}`;
   document.head.append(css);
 }
@@ -7888,7 +8088,7 @@ function hall() {
   hallAt = null; hallBusy = false; hallOffers = null; hallPos = { x: 200, y: 720 };
   app.innerHTML = `<section class="hall" aria-label="${T('萬佛殿', 'Hall of Ten Thousand Buddhas')}">${hallScene()}
     <header class="hall-top"><button class="hall-back" id="hback" aria-label="${T('回首頁', 'Home')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span></header>
+      <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span>${hallIs3() ? wkBtn() : ''}</header>
     <button class="hdoor l" id="hdoorl">${HALL_DOOR}<span>${T('往生<br>延生堂', 'Rebirth & Long-Life Hall')}</span></button>
     <button class="hdoor r" id="hdoorr">${HALL_DOOR}<span>${T('禪園', 'Zen Garden')}</span></button>
     <div class="hall-bot"><p class="hall-ded" id="hded" hidden>${T('願以此功德，普及於一切，我等與眾生，皆共成佛道。', 'May this merit reach every being, and may we and all beings together realize the Buddha way.')}<cite>${T('《法華經・化城喻品》', 'Lotus Sūtra, ch. 7')}</cite></p>
@@ -8037,7 +8237,7 @@ function rebirth() {
   const p = rbPref(), w = tabsOn().filter(t => t.k === 'w').length, y = tabsOn().filter(t => t.k === 'y').length;
   app.innerHTML = `<section class="hall rbhall" aria-label="${T('往生延生堂', 'Rebirth & Long-Life Hall')}">${rbScene('', true)}
     <header class="hall-top"><button class="hall-back" id="rbback" aria-label="${T('回萬佛殿', 'Back to the Buddha Hall')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div><h1>${T('往生延生堂', 'Rebirth & Long-Life Hall')}</h1><small>${T(`往生蓮位 ${w}・延生祿位 ${y}・點牌位架看名字`, `${w} rebirth · ${y} long-life tablets · tap a rack to see names`)}</small></div></header>
+      <div><h1>${T('往生延生堂', 'Rebirth & Long-Life Hall')}</h1><small>${T(`往生蓮位 ${w}・延生祿位 ${y}・點牌位架看名字`, `${w} rebirth · ${y} long-life tablets · tap a rack to see names`)}</small></div>${is3 ? wkBtn() : ''}</header>
     <div class="hall-bot">${is3 ? '<p class="hall-msg" id="hmsg" role="status"></p>' : ''}<div class="rbrow"><details class="rbded"><summary>${T('迴向偈', 'Dedication verse')}</summary><p>${T('願消三障諸煩惱，願得智慧真明了，普願災障悉消除，世世常行菩薩道。', 'May the three obstacles and all afflictions be dispelled; may true wisdom shine clear; may all calamities and obstacles be cleared away, and life after life may we walk the bodhisattva path.')}</p></details>
       <label class="rbvol"><span>${T('音量', 'Volume')}</span><input type="range" id="rbvol" min="0" max="1" step=".05" value="${p.vol}" aria-label="${T('念佛音量', 'Chant volume')}"></label></div>
       <div class="hall-acts${is3 ? ' rb3' : ''}"><button class="glass" id="rbtab"><span>${T('立牌位', 'Tablets')}</span><b>${T('福報商店', 'Merit Shop')}</b></button>${is3 ? `<button class="glass" id="hbow" disabled><span>${T('禮佛', 'Bow')}</span><b>${T('三拜', '×3')}</b></button>` : ''}<button class="glass" id="rbchant" aria-pressed="false"></button></div></div></section>`;
@@ -8249,7 +8449,7 @@ function garden() {
   if (hallMan) { hallMan.gone(); hallMan = null; }
   app.innerHTML = `<section class="hall gdgarden" aria-label="${T('禪園', 'Zen Garden')}"><div id="gdsc">${gdIs3() ? gdScene3(p.snd) : ''}</div>
     <header class="hall-top gdtop"><button class="hall-back" id="gdback" aria-label="${T('回萬佛殿', 'Back to the Buddha Hall')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div><h1>${T('禪園', 'Zen Garden')}</h1><small id="gdtime"></small></div></header>
+      <div><h1>${T('禪園', 'Zen Garden')}</h1><small id="gdtime"></small></div>${gdIs3() ? wkBtn() : ''}</header>
     <div class="gdbreath" id="gdbreath" ${p.breath ? '' : 'hidden'} aria-hidden="true"><span></span><b></b></div>
     <div class="hall-bot gdbot">
       <div class="gdrow"><span>${T('聲音', 'Sound')}</span><div class="seg" role="radiogroup" aria-label="${T('聲音', 'Sound')}">${GD_SOUNDS.map(([k, zh, en]) => `<button role="radio" data-gs="${k}" aria-checked="${p.snd === k}" class="${p.snd === k ? 'on' : ''}">${T(zh, en)}</button>`).join('')}</div></div>
@@ -8316,7 +8516,7 @@ SUBVIEWS.push('garden');
 /* ---------- 法師糾錯：對面說話的人（12-23 使用者提議；12-23 改成動漫角色）----------
    同一張卡永遠是同一個人；角色依題目所屬書架，膚色、衣色再依卡號換。
    他們常常會說錯，所以都是沒有名字的角色，不用祖師、菩薩或任何真實人物。
-   臉用 anime.js 的 anFace。座標：原點＝臉中央，臉寬 20；整個人放大 JF_Z 倍再放進圓框，52px 也看得清楚。 */
+   論場用 JF_ART 的全身圖，這裡的 SVG 頭像是圖下載不到時的備用。臉用 anime.js 的 anFace。座標：原點＝臉中央，臉寬 20；整個人放大 JF_Z 倍再放進圓框，52px 也看得清楚。 */
 const JF_Z = 1.42;
 const JF_SKIN = [['#ffe2c4', '#f2b392', '#8c4a38'], ['#f8cfa2', '#dc9a6c', '#7e4430'], ['#e8b284', '#c07f54', '#6e3826']], JF_BROWN = [['#dca070', '#b06a44', '#5e2c20'], ['#c98a5a', '#985a38', '#54281c'], ['#eab888', '#c48456', '#6e3826']];
 // 髮色：底、陰影、高光
@@ -8340,6 +8540,8 @@ const jfKasaya = c => `${jfCollar(['#ffb84a', '#b8641c'])}<path d="M7 11.4C12 14
 
 // 每個角色：稱呼、膚色組、可換的衣色（底、陰影）、身體、back 畫在臉後面、top 畫在臉上面、眼珠色、old 皺紋、z 大小、mb 鬍子上再畫一次嘴
 const JF = {
+  // 玩家自己：論場沒有圖時才用；不在 JF_CAST 裡，不會抽到當對手
+  you: { n: ['你', 'You'], sk: [['#f8cfa2', '#dc9a6c', '#7e4430']], robe: [['#2f3036', '#121318']], body: c => `${jfCollar(c, 0, '#4a4b54')}<path d="M7 11.4C12 14.6 17 15 20 18Q24 22 24.5 34H-20Q-9 27 7 11.4Z" fill="#5c4238" stroke="#33221c" stroke-width="1" stroke-linejoin="round"/><path d="M7.6 13Q-6 27-17 33M15 17Q6 27-3 34" stroke="#33221c" stroke-width=".9" fill="none"/>`, iris: '#3a2a20', brow: '#2a2030', top: () => jfShaven() },
   novice: { n: ['小沙彌', 'Young novice'], sk: JF_SKIN, robe: [['#c8bca8', '#86786a'], ['#e8b45e', '#a86a24'], ['#a4b4cc', '#64748e']], body: jfCollar, iris: '#7a4a2a', z: 1.12, kid: 1,
     top: () => `${jfShaven('#7a88b0')}<path d="M-.4-12.6Q1.4-15.6 3-13.4" stroke="#5a6488" stroke-width=".8" fill="none" stroke-linecap="round"/>` },
   child: { n: ['求法童子', 'Seeking child'], sk: JF_SKIN, robe: [['#ff6a52', '#b02a34'], ['#3fbf96', '#1a7666'], ['#ffb636', '#c8701c']], body: jfCollar, iris: '#3a6a4a', z: 1.12, kid: 1,
@@ -8356,7 +8558,7 @@ const JF = {
   debater: { n: ['外道論師', 'Rival debater'], z: 0.92, dy: 2.4, sk: JF_BROWN, robe: [['#fff0d4', '#c09a72'], ['#ffd06a', '#b87828'], ['#e4e0f0', '#9a90b4']], body: jfBare, iris: '#8a3a1a', old: 1, brow: '#f4f0ee', thick: 1, mb: 1,
     back: () => `${jfHairPath('M-6-12Q-8.6-21 0-21.5Q8.6-21 6-12Z', JF_WHITE, 'M-4.4-18Q-2.6-20 0-20')}${jfHairPath('M-11-8Q-17 4-13.4 16Q-9 18-7 13H7Q9 18 13.4 16Q17 4 11-8Z', JF_WHITE)}`,
     top: () => `${jfHairPath('M-10.4-1C-12-12-7-15 0-15S12-12 10.4-1Q9.6-8 4.4-10Q0-11.4-4.4-10Q-9.6-8-10.4-1Z', JF_WHITE)}<path d="M-5.6-13.4Q0-11 5.6-13.4" stroke="#d8382e" stroke-width="2" fill="none" stroke-linecap="round"/>${jfBeard(JF_WHITE, 1)}${jfTilak}` },
-  brahman: { n: ['婆羅門青年', 'Young brahmin'], z: 0.93, dy: 2.4, sk: JF_BROWN, robe: [['#fff4e0', '#c8a078'], ['#ffa63a', '#b85c1a'], ['#8ad0e8', '#3a82a4']], body: jfBare, iris: '#3a2418', brow: '#2a1c24',
+  brahman: { n: ['婆羅門', 'Brahmin'], z: 0.93, dy: 2.4, sk: JF_BROWN, robe: [['#fff4e0', '#c8a078'], ['#ffa63a', '#b85c1a'], ['#8ad0e8', '#3a82a4']], body: jfBare, iris: '#3a2418', brow: '#2a1c24',
     back: () => jfHairPath('M-5-12Q-8-21.6 1-21.8Q9-21 6-12Z', JF_BRN, 'M-3.4-18Q-2-20 .6-20.2') + jfHairPath('M-10.4-6Q-14.4 4-12 11Q-9 12-8.6 6L8.6 6Q9 12 12 11Q14.4 4 10.4-6Z', JF_BRN),
     top: () => `${jfHairPath('M-10.4 0C-12.4-12-7-15 0-15S12.4-12 10.4 0Q9.4-7 5-9.6Q2-11 0-10.6Q-2-11-5-9.6Q-9.4-7-10.4 0Z', JF_BRN, 'M-7.6-10.6Q-5-13-1.4-13.2')}<path d="M-5-13.6Q0-11.4 5-13.6" stroke="${JF_GOLD}" stroke-width="1.8" fill="none"/>${jfTilak}${jfBoth(`<circle cx="-11.6" cy="7" r="1.7" fill="${JF_GOLD}" stroke="${JF_GOLDL}" stroke-width=".5"/>`)}` },
   layman: { n: ['居士', 'Layman'], sk: JF_SKIN, robe: [['#3f74c8', '#1c3a7e'], ['#3f9a7a', '#1c5a50'], ['#7a5ab8', '#42307a']], body: jfCollar, iris: '#4a3424', brow: '#2e2a4a',
@@ -8381,8 +8583,18 @@ const JF_CAST = {
   tt: ['chan', 'walker', 'novice'], abhi: ['scholar', 'bhikkhu', 'debater'], pure: ['elder', 'granny', 'laywoman', 'layman'], chan: ['chan', 'walker', 'novice'], adv: ['student', 'scholar', 'debater'],
 };
 const jfHash = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+// 論場的全身圖（arena.js）；沒有圖的人不出場
+const JF_ART = { novice: 'foe_novice', chan: 'foe_chan', walker: 'foe_walker', child: 'look_child', elder: 'look_elder_man', granny: 'look_elder_woman', laywoman: 'look_laywoman', layman: 'look_youth',
+  merchant: 'foe_merchant', student: 'foe_youth', scholar: 'foe_scholar', debater: 'foe_ascetic', brahman: 'foe_brahmin', bhikkhu: 'foe_bhikkhu' };
+const JF_SPARE = ['scholar', 'elder', 'laywoman', 'layman'], JF_LEAST = 3;   // 書架上能出場的不到三位時，依序補人
+// 這個書架現在能出場的人：有全身圖的，而且不是玩家選的那一位。沒有圖的私人版全部用 SVG，都能出場
+function jfCast(shelf) {
+  const can = k => (arnHas('hero_stand') ? arnHas(JF_ART[k]) && JF_ART[k] !== `look_${arnWho()}` : true);
+  const cast = (JF_CAST[shelf] || JF_CAST.intro).filter(can), more = JF_SPARE.filter(k => can(k) && !cast.includes(k));
+  return [...cast, ...more.slice(0, Math.max(0, JF_LEAST - cast.length))];
+}
 function jfWho(c) {
-  const cast = JF_CAST[(bookById[bkOf(c)] || {}).shelf] || JF_CAST.intro, h = jfHash(c.id);
+  const cast = jfCast((bookById[bkOf(c)] || {}).shelf), h = jfHash(c.id);
   return { k: cast[h % cast.length], v: Math.floor(h / 97) };
 }
 const jfName = w => T(...JF[w.k].n);
@@ -8411,6 +8623,180 @@ function jfFig(w, mood) {
   return `<svg class="jff ${mood}" viewBox="-33 -27 66 66" role="img" aria-label="${esc(jfName(w))}"><defs>${anRad(k => id + k, 'g', [[0, '#fff6d8', .95], [.55, '#ffdf9a', .5], [1, '#ffc870', 0]])}</defs><circle cx="-6" cy="-4" r="32" fill="url(#${id}g)"/><g transform="translate(0 ${dy}) scale(${JF_Z})">${J.body(robe, sk)}</g><g class="jfh"><g transform="translate(0 ${dy}) scale(${(JF_Z * k).toFixed(3)} ${(JF_Z * (J.kid ? 1 : k)).toFixed(3)})${tilt}">${J.back ? J.back(w.v) : ''}<path d="M-4.6 7V13Q0 17 4.6 13V7Z" fill="${sk[1]}" stroke="${ln}" stroke-width=".5"/>${face}${extra}${J.top(w.v)}${brow}${J.mb ? JF_MOUTH[mood] : ''}${sign}</g></g></svg>`;
 }
 
+/* ---------- 論場（三回合攻防、法師糾錯共用；之後的闖關也用這一套）----------
+   只管畫面，不碰題目、成績、福報。用法：
+     arnDraw({ fit, key, scene, hero, foe, steps, bar, tally, bubble, title, panel, leave, lang })
+       fit    true＝整頁塞進一個畫面（出題時）；false＝可以往下捲（說明、結算）
+       key    這一步的代號；換了才播進場動作，切換語言重畫不會重播
+       scene  ARN_SCENE 的鍵（沒有這個鍵就用辯經場），或自己給一筆同樣欄位的
+       hero   主角的姿勢：claim 開場、think 想、speak 說出回應、refute 答到、miss 沒答到、joy 辯完；可以給一串，例如 ['claim', 'think']，停一下再換下一個
+       foe    { art, name, demo, yield, svg }；demo＝人物旁邊標「示意」；art 見 ARN_BUSTS（寫 'ascetic' 就是 foe_ascetic），有 _yield 圖的 yield 時會換；svg 是圖下載不到時的備用頭像
+       steps  進度點 [{ s: 'done'|'miss'|'now'|'' }]，幾個都可以
+       bar    推進條 0–1，1＝全在你這邊
+       hp     選填 { n, cap }：進度點那一行右邊畫命（闖關用）
+       tally  進度點旁邊的字；bubble 對話框；title 大字（電腦右欄）；panel 選項或說明
+       leave、lang  按 ✕、按語言鈕
+   主角站左邊，畫面上只稱「你」。圖在 A3，進論場才下載；沒有圖（單檔版、離線沒存過）就用 SVG 頭像，照樣能玩。 */
+const ARN_FOES = {   // 五位無名對手
+  ascetic: ['苦行者', 'Ascetic'], youth: ['年輕學子', 'Young student'], scholar: ['論師', 'Scholar-monk'], merchant: ['商人', 'Merchant'], brahmin: ['婆羅門', 'Brahmin'],
+};
+// 清單小圖 busts 的順序，和 make_debate_art.py 的 BUSTS 一樣；look_ 是可選的五位人物，主角和對手共用一張
+const ARN_BUSTS = ['foe_ascetic', 'foe_brahmin', 'foe_merchant', 'foe_scholar', 'foe_youth', 'foe_bhikkhu', 'look_child', 'look_elder_man', 'look_elder_woman', 'look_laywoman', 'look_youth', 'foe_novice', 'foe_chan', 'foe_walker'];
+/* 背景：直版、寬版各一張。數字是圖被推到畫面下緣以外多少（佔圖高的百分比）：
+   tall 人物高的時候，看得到整個論場，台上的人剛好站在兩人中間；low 人物矮的時候，只留台子以上的拱廊，台上的人整個不入鏡，不會被切一半。 */
+const ARN_SCENE = { debate: { lo: 'scenes/debate', hi: 'wide/debate', tall: 19, low: 44.5, wide: 14, mid: 49.2 } };
+const ARN_FIT = 4, ARN_GUARD = 300, ARN_HOLD = { claim: 1700, speak: 850 };   // 最多縮幾級；畫面剛換的幾毫秒內不收點按；這個姿勢停多久才換下一個
+const ARN_POSES = ['speak', 'claim', 'refute', 'think', 'miss', 'joy'];
+let arnWas = { key: null, bar: null, hero: null, yield: false }, arnAt = 0, arnTimer = 0;
+const arnBad = new Set();   // 這一場沒下載到的圖
+
+const arnKey = art => (ARN_BUSTS.includes(art) || art === 'hero_stand' ? art : `foe_${art}`);
+const arnHas = art => !!wkArt(`debate/${arnKey(art)}`);   // 這個人有沒有全身圖
+const arnArt = k => { const u = wkArt(k); return u && !arnBad.has(u) ? u : null; };
+// 換一場：推進條從頭來，之前沒下載到的圖再試一次
+function arnReset() { clearTimeout(arnTimer); arnWas = { key: null, bar: null, hero: null, yield: false }; arnBad.clear(); }
+// 論場的主角：選過人物就用那一位，沒選過是剃髮的男居士（三個殿的預設不變）
+const arnWho = () => (Object.hasOwn(WK_LOOK, S.look) ? S.look : 'layman');
+// 畫面剛換的一瞬間，手指的連點不算；鍵盤（detail 0）照收
+const arnReady = e => !e.detail || performance.now() - arnAt > ARN_GUARD;
+
+const arnSvg = html => `<span class="arnv">${html}</span>`;
+const arnYou = mood => arnSvg(jfFig({ k: 'you', v: 0 }, { joy: 'joy', miss: 'sad' }[mood] || 'say'));
+// 剃髮男居士一律用六張姿勢圖（這張沒載到就用別張）；hero_stand 的衣服顏色不同，六張都沒有才用。其他五位只有一張站姿
+function arnHeroArt(mood) {
+  const who = arnWho(), pose = p => arnArt(`debate/hero_${p}`);
+  const u = who === 'layman' ? pose(mood) || ARN_POSES.map(pose).find(Boolean) || pose('stand') : arnArt(`debate/look_${who}`);
+  return u && { u, html: `<img src="${u}" alt="" draggable="false">` };
+}
+function arnHero(mood, moved) {
+  const now = arnHeroArt(mood), was = arnWas.hero, swap = moved && now && was && was.u !== now.u && !arnBad.has(was.u);
+  arnWas = { ...arnWas, hero: now };
+  return `<div class="arnh${moved ? ' go' : ''}" data-pose="${mood}" role="img" aria-label="${T('你', 'You')}"><b class="arnsh"></b>${now ? `${swap ? `<span class="arnout">${was.html}</span>` : ''}<span class="${swap ? 'arnin' : ''}">${now.html}</span>` : arnYou(mood)}</div>`;
+}
+// 一個一個換姿勢：hero 寫成 ['speak', 'refute'] 就是先說話、再破斥
+function arnPlay(box, o, poses) {
+  if (!poses.length || !arnArt(`debate/hero_${poses[0]}`) || arnWho() !== 'layman') return;
+  arnTimer = setTimeout(() => {
+    const h = box.isConnected && box.querySelector('.arnh'); if (!h) return;
+    h.outerHTML = arnHero(poses[0], true); arnWatch(box, o); arnPlay(box, o, poses.slice(1));
+  }, ARN_HOLD[box.querySelector('.arnh').dataset.pose] || ARN_HOLD.speak);
+}
+function arnFoe(foe) {
+  const a = foe.art && arnArt(`debate/${arnKey(foe.art)}`), y = foe.art && arnArt(`debate/${arnKey(foe.art)}_yield`), turn = foe.yield && !arnWas.yield;
+  arnWas = { ...arnWas, yield: !!foe.yield };
+  if (!a) return `<div class="arnf face">${arnSvg(foe.svg)}</div>`;
+  const img = (u, c) => `<span class="${c}"><img src="${u}" alt="" draggable="false"></span>`;
+  // 被說服的那張先放好但看不見，到時候才不會閃
+  return `<div class="arnf" role="img" aria-label="${esc(foe.name)}"><b class="arnsh"></b>${y ? img(a, foe.yield ? (turn ? 'arnout' : 'arnoff') : '') + img(y, foe.yield ? (turn ? 'arnin' : '') : 'arnoff') : img(a, '')}</div>`;
+}
+function arnBack(scene) {
+  const s = (scene && scene.lo ? scene : ARN_SCENE[scene]) || ARN_SCENE.debate, lo = arnArt(s.lo), hi = arnArt(s.hi) || lo;
+  return lo ? `<picture class="arnbg" style="--tall:${s.tall}%;--low:${s.low}%;--wide:${s.wide}%;--mid:${-s.mid}%"><source media="(min-width:900px)" srcset="${hi}"><img src="${lo}" alt=""></picture>` : '';
+}
+const ARN_HEART = 'M12 20.3C5 15.6 2.800 12 2.800 8.600 2.800 5.900 4.900 4 7.300 4 9.300 4 11 5.100 12 7c1-1.900 2.700-3 4.700-3 2.400 0 4.500 1.900 4.500 4.600 0 3.400-2.200 7-9.200 11.700z';
+const arnHp = hp => (hp ? `<span class="arnhp" role="img" aria-label="${T(`命 ${hp.n}／${hp.cap}`, `Lives ${hp.n} of ${hp.cap}`)}">${Array.from({ length: Math.max(hp.n, hp.cap) }, (_, i) => `<svg viewBox="0 0 24 24"${i < hp.n ? ' class="on"' : ''}><path d="${ARN_HEART}"/></svg>`).join('')}</span>` : '');
+const arnLast = o => (arnWas.bar === null ? o.bar : arnWas.bar);
+
+function arnDraw(o) {
+  clearTimeout(arnTimer);
+  const poses = [].concat(o.hero), moved = arnWas.key !== o.key, from = arnLast(o), n = o.steps.length, at = o.steps.filter(x => x.s === 'done' || x.s === 'miss').length;
+  app.innerHTML = `<div class="arn${o.fit ? ' fit' : ''}" data-fit="0"><header class="arnt"><button class="x" data-arn="x" aria-label="${T('離開', 'Leave')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="arnbar"><b>${T('你', 'You')}</b><span class="arnpush" role="img" aria-label="${T(`推進 ${Math.round(o.bar * 100)}%`, `Your side: ${Math.round(o.bar * 100)}%`)}"><i style="transform:scaleX(${from})"></i></span><b class="arnnm">${esc(o.foe.name)}</b></div>
+      <button class="langbtn" data-arn="l" aria-label="切換語言 Switch language">${T('EN', '中')}</button>
+      <div class="arnst"><ol class="arnsteps${n > 6 ? ' many' : ''}" aria-label="${T(`${n} 步完成 ${at} 步`, `${at} of ${n} done`)}">${o.steps.map(x => `<li data-s="${x.s}"></li>`).join('')}</ol><span class="arntally">${o.tally}</span>${arnHp(o.hp)}</div></header>
+    <div class="arng"><section class="arns">${o.bubble}<div class="arnr">${arnBack(o.scene)}<div class="arnfl"></div>${arnHero(moved ? poses[0] : poses[poses.length - 1], moved)}${arnFoe(o.foe)}${o.foe.demo ? `<small class="arndm">${T('示意', 'Illustrative')}</small>` : ''}</div></section>
+      <section class="arnp">${o.title ? `<p class="arnh2">${o.title}</p>` : ''}${o.panel}</section></div></div>`;
+  const box = app.querySelector('.arn'), fill = box.querySelector('.arnpush i');
+  void fill.offsetWidth; fill.style.transform = `scaleX(${o.bar})`;
+  arnWas = { ...arnWas, key: o.key, bar: o.bar };
+  if (moved) arnAt = performance.now();
+  box.querySelector('[data-arn="x"]').onclick = o.leave; box.querySelector('[data-arn="l"]').onclick = o.lang;
+  arnWatch(box, o); arnFit();
+  if (moved) arnPlay(box, o, poses.slice(1));
+}
+// 圖沒下載到：那一位換成 SVG 頭像，背景留著夜色
+function arnWatch(box, o) {
+  const lost = (el, u) => {
+    arnBad.add(u); if (!box.isConnected) return;
+    if (el.closest('.arnbg')) { el.closest('.arnbg').remove(); return; }
+    const h = el.closest('.arnh'), f = el.closest('.arnf');
+    if (h) { h.outerHTML = arnHero(h.dataset.pose, false); arnWatch(box, o); }
+    if (f) { f.className = 'arnf face'; f.innerHTML = arnSvg(o.foe.svg); }
+  };
+  box.querySelectorAll('.arnr img').forEach(im => { const bad = () => lost(im, im.currentSrc && im.closest('.arnbg') ? im.currentSrc : im.getAttribute('src')); if (im.complete && im.src && !im.naturalWidth) bad(); else im.onerror = bad; });
+}
+// 出題時整頁要塞進一個畫面：太長就一級一級縮小字和間距，人物拿剩下的高度
+function arnFit() {
+  const box = document.querySelector('.arn.fit'); if (!box) return;
+  for (let k = 0; k <= ARN_FIT; k++) { box.dataset.fit = k; if (box.getBoundingClientRect().height <= innerHeight + 1) return; }
+}
+addEventListener('resize', arnFit);
+// 開始辯了才在背景把其他對手也存好，之後離線也看得到；省流量模式不存
+let arnWarmed = false;
+function arnWarm() {
+  if (arnWho() === 'layman') ARN_POSES.forEach(p => { const u = wkArt(`debate/hero_${p}`); if (u) new Image().src = u; });   // 姿勢馬上會用到，先載好才不會閃
+  if (arnWarmed || !wkArt('debate/hero_stand') || (navigator.connection && navigator.connection.saveData)) return;
+  arnWarmed = true;
+  setTimeout(() => ARN_BUSTS.forEach(k => ['', '_yield'].forEach(y => { const u = wkArt(`debate/${k}${y}`); if (u) new Image().src = u; })), 4000);
+}
+// 清單用的半身小圖；圖下載不到就露出 SVG 頭像
+function arnBust(art, svg) {
+  const u = arnHas(art) && wkArt('debate/busts');
+  return `<span class="arnbu${u ? '' : ' no'}">${svg}${u ? `<img src="${u}" alt="" draggable="false" style="transform:translateX(${-ARN_BUSTS.indexOf(arnKey(art)) / ARN_BUSTS.length * 100}%)" onerror="this.parentNode.classList.add('no')">` : ''}</span>`;
+}
+const arnBubble = (inner, more = '') => `<div class="arnb" role="status"${more}>${inner}</div>`;
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.arnbu{flex:0 0 60px;width:60px;height:76px;overflow:hidden;border-radius:12px;background:#34565c;border:1px solid #c79a45}.arnbu img{display:block;height:100%;width:auto;max-width:none}.arnbu:not(.no) svg,.arnbu.no img{display:none}.arnbu.no{height:60px;border:0;border-radius:50%}
+body:has(.arn){background:#132229}body:has(.arn.fit){padding-bottom:0}
+.arn{--bg:#132229;--surface:#1d3239;--surface-2:#34565c;--ink:#f5efe2;--ink-2:#d6ddd7;--muted:#adbfbe;--line:#34565c;--accent:#e0b55c;--accent-ink:#132229;--accent-soft:#2b3c3a;--ok:#92d8ae;--ok-soft:#1c3f39;--bad:#f2ab98;--bad-soft:#43322f;--gold:#e0b55c;
+ --bf:18px;--of:16px;--op:12px 14px;--gap:10px;--row:150px;color-scheme:dark;margin-inline:calc(50% - 50vw);padding:0 16px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+.arn.fit{min-height:calc(100vh - env(safe-area-inset-top));min-height:calc(100dvh - env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.arn[data-fit="1"]{--bf:16.5px;--of:15px;--op:9px 12px;--gap:8px;--row:128px}.arn[data-fit="2"]{--bf:15.5px;--of:14.5px;--op:7px 12px;--gap:7px;--row:112px}
+.arn[data-fit="3"]{--bf:14.5px;--of:14px;--op:5px 11px;--gap:6px;--row:96px}.arn[data-fit="4"]{--bf:14px;--of:13.5px;--op:5px 10px;--gap:5px;--row:88px}.arn[data-fit="4"] .arnp:has(.opts) .recall-hint{display:none}.arn[data-fit="4"] .arnv .jff{height:min(96%,168px,40cqw)}
+.arnt{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 8px;padding:6px 0 8px;margin-inline:-8px}.arnt .x{color:var(--ink)}
+.arnbar{display:flex;align-items:center;gap:8px;font:600 13px/1.2 var(--sans)}.arnbar b{flex:none;font-weight:600}.arnbar .arnnm{flex:0 1 auto;max-width:58%;text-align:end;text-wrap:balance}.arnbar b:first-child{color:#f2d58a}
+.arnpush{flex:1 0 56px;height:10px;border-radius:5px;overflow:hidden;background:var(--surface-2)}.arnpush i{display:block;height:100%;background:linear-gradient(90deg,#e0b55c,#f2d58a);transform-origin:0 50%;transition:transform .6s cubic-bezier(.16,1,.3,1)}
+.arnst{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;font:600 13px/1.3 var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.arnsteps{display:flex;gap:6px;margin:0;padding:0;list-style:none}.arnsteps li{width:10px;height:10px;border-radius:50%;border:1.5px solid #7f9a9b}.arnsteps.many{gap:4px}.arnsteps.many li{width:8px;height:8px}.arntally{white-space:nowrap}.arnhp{display:flex;gap:2px}.arnhp svg{width:15px;height:15px;fill:none;stroke:#7f9a9b;stroke-width:1.8}.arnhp .on{fill:#e58a72;stroke:#e58a72}
+.arndm{position:absolute;right:8px;bottom:8px;padding:1px 7px;border-radius:99px;background:rgba(19,34,41,.86);color:#d6ddd7;font:600 12px/1.5 var(--sans)}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
+.arng{flex:1;display:flex;flex-direction:column}.arns{position:relative;flex:1 0 auto;display:flex;flex-direction:column;margin-inline:-16px;padding:10px 14px 0;overflow:hidden;background:linear-gradient(#132229,#1d3239 60%,#34565c)}
+.arn:not(.fit) .arns{flex:none}.arn:not(.fit) .arnr{flex:none;height:clamp(170px,30vh,270px)}
+.arnr{position:relative;flex:1 1 var(--row);min-height:var(--row);margin-inline:-14px;container-type:size}
+.arnbg img{-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%);position:absolute;left:0;bottom:0;width:100%;height:auto;transform:translateY(var(--low));user-select:none}
+@container (min-height:215px){.arnbg img{transform:translateY(var(--tall))}}
+.arnfl{position:absolute;inset:auto 0 0;height:46px;background:linear-gradient(transparent,rgba(19,34,41,.82))}
+.arnh,.arnf{position:absolute;bottom:6px;height:min(calc(100% - 12px),300px);width:0}.arnh{left:23%}.arnf{left:77%}
+.arnh>span,.arnf>span{position:absolute;inset:0 auto 0 0}.arnh img,.arnf img{position:absolute;left:0;bottom:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);user-select:none;-webkit-user-drag:none}
+.arnsh{position:absolute;left:0;bottom:-5px;width:min(150px,32vw);height:18px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(6,12,15,.62),transparent)}
+.arn .arnv{inset:auto auto 0 0;height:100%}.arnv .jff{position:absolute;left:0;bottom:4px;width:auto;height:min(88%,168px,40cqw);aspect-ratio:1;transform:translateX(-50%);border:3px solid #e0b55c}
+.arnf.face .arnv .jff{bottom:auto;top:max(2%,calc(50% - 100px))}
+.arnoff{opacity:0}.arnin{animation:arnin .4s ease-out both}.arnout{animation:arnout .4s ease-in both}@keyframes arnin{from{opacity:0}60%{opacity:1}}@keyframes arnout{30%{opacity:1}to{opacity:0}}
+.arnh.go[data-pose=refute]{animation:arnrefute .7s cubic-bezier(.16,1,.3,1)}.arnh.go[data-pose=miss]{animation:arnmiss .6s ease-out}
+@keyframes arnrefute{35%{transform:translateX(6px)}}@keyframes arnmiss{40%{transform:translateX(-4px)}}
+.arnb{position:relative;z-index:2;flex:none;padding:10px 14px;margin-bottom:12px;border:1px solid rgba(224,181,92,.55);border-radius:16px;background:rgba(19,34,41,.82);color:#f5efe2;text-align:start;font:600 var(--bf)/1.5 var(--serif)}
+.arnb::after{content:'';position:absolute;left:77%;bottom:-7px;width:12px;height:12px;margin-left:-6px;transform:rotate(45deg);background:#16272e;border:solid rgba(224,181,92,.55);border-width:0 1px 1px 0;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.arnb p{margin:0}.arnb .arnq{margin-bottom:5px;font:500 calc(var(--bf) - 2px)/1.45 var(--sans);color:#d6ddd7}.arnq b{margin-inline-end:6px;color:#e0b55c;font-weight:700}.arnb .arnterm{margin-bottom:5px;font:700 calc(var(--bf) + 5px)/1.3 var(--serif);color:#f5efe2}
+.arnb s{color:var(--muted);font-weight:400}.arnb .school{margin:0 6px 4px 0}
+.arnp{flex:none;padding-top:10px}.arnh2{display:none}.arn .recall-hint{margin:0 0 7px;color:var(--ink-2)}.arn .opts{gap:var(--gap)}
+.arn.fit .opt{min-height:44px;padding:var(--op);font-size:var(--of);line-height:1.42}.arn .opt{color:var(--ink)}.arn .big{color:var(--accent-ink)}
+.arn .more{min-height:44px}.arnt .langbtn{min-height:44px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink-2);font-size:12px;font-weight:700}.arn :focus-visible{outline-color:#f2d58a}
+.arn[data-fit="2"] .arnb .school,.arn[data-fit="3"] .arnb .school,.arn[data-fit="4"] .arnb .school{display:none}
+.arn[data-fit="3"] .arnt,.arn[data-fit="4"] .arnt{padding:2px 0 5px}.arn[data-fit="3"] .arnb,.arn[data-fit="4"] .arnb{padding:6px 12px;line-height:1.38;margin-bottom:9px}.arn[data-fit="3"] .recall-hint,.arn[data-fit="4"] .recall-hint{margin-bottom:4px}.arn[data-fit="3"] .arnp,.arn[data-fit="4"] .arnp{padding-top:6px}
+.arn[data-fit="4"] .arnb{max-height:30vh;overflow-y:auto}.arn[data-fit="4"] .arnb::after{display:none}
+.arn .done{padding:14px 0 4px}.arn .done .seal{width:72px;height:72px;font-size:30px;margin-bottom:8px}
+@media(min-width:900px){
+.arn,.arn[data-fit]{--bf:21px;--of:18px;--op:18px 20px;--gap:14px;--row:200px}.arn{padding:0 max(24px,calc(50vw - 640px)) 20px}.arn.fit{padding-bottom:20px}.arnt{margin-inline:0;padding:10px 0 12px}.arnst{padding:0 52px;font-size:15px}.arnbar{font-size:16px;gap:14px}
+.arng{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:24px;align-items:start}.arn.fit .arng{align-items:stretch}
+.arns{margin:0;padding:18px 22px 0;border-radius:22px}.arnr{margin-inline:-22px}.arn:not(.fit) .arns{position:sticky;top:20px;height:calc(100vh - 130px);min-height:480px}.arn:not(.fit) .arnr{flex:1 1 var(--row);height:auto}
+.arnbg img{left:50%;width:auto;height:118vh;max-width:none;transform:translate(var(--mid),var(--wide))}
+@container (min-height:215px){.arnbg img{transform:translate(var(--mid),var(--wide))}}
+.arnh,.arnf{height:min(calc(100% - 16px),470px);bottom:12px}.arnb{padding:16px 20px}.arnsh{width:200px;height:24px}.arnv .jff{height:min(80%,230px,42cqw)}.arn .jzb button{min-height:96px}.arn .jzb b{font-size:25px}.arn .jzb small{font-size:15px}.arnf.face .arnv .jff{top:max(2%,calc(50% - 190px))}
+.arnp{padding:0}.arn.fit .arnp{display:flex;flex-direction:column;justify-content:center;padding:28px;border-radius:22px;background:var(--surface)}.arn.fit .opt{background:#132229}
+.arnh2{display:block;margin:0 0 14px;font:700 28px/1.4 var(--serif)}.arn .recall-hint{margin-bottom:18px;font-size:16px;text-align:start}}
+@media(prefers-reduced-motion:reduce){.arnpush i{transition:none}.arnin,.arnh.go[data-pose]{animation:none}.arnout{animation:none;opacity:0}}
+</style>`);
+
 /* ---------- 法師糾錯（12-23，出自 Gemini《改善建議》第一項）----------
    一題配一個說法，判斷它答得對不對：印可（對）或破斥（不對）。
    1. 說法一定連題目一起出現：很多錯答單獨看沒有錯，只是答非所問
@@ -8418,7 +8804,8 @@ function jfFig(w, mood) {
       題目預設出自學過的卡；也可以自己挑一本書來辯，整本都會出（含還沒學的）
    3. 錯答和理由都用卡片上手寫的 xm／x 和 xw；偈頌卡的錯答單獨看會有歧義，不收
    4. 破斥對了，再從三個選項裡選出正解，兩步都對才算對（12-23 使用者提議）
-   5. 對面說話的人在 judge_fig.js，一題一個人；福報：答錯 1 點、答對 2 點、全對再加 5 點（鼓勵辯論）
+   5. 對面說話的人在 judge_fig.js，一題一個人，畫面用 arena.js；福報：答錯 1 點、答對 2 點、全對再加 5 點（鼓勵辯論）
+   6. 開遮、持犯這類戒律題先不出，等法師看過（judge_hold.py 標 jh）
    build 插在 __MERIT__ 那一組（VIEWS、onFinish 之後）。 */
 const JZ_ROUND = 10, JZ_MIN = 5, JZ_MISSED = 4, JZ_SWIPE = 70, JZ_PT = 1, JZ_PT_OK = 2, JZ_PT_ALL = 5;
 const jzSeen = new Set(); // 這次打開 app 已經出過的，先排別張
@@ -8426,7 +8813,7 @@ let jz = null;
 
 const jzWrongs = (c, en) => (en ? c.xm_en || c.x_en : c.xm || c.x) || [];
 const jzWhys = (c, en) => (en ? c.xw_en : c.xw) || [];
-const jzUsable = c => c.type !== 'song' && [false, true].every(en => jzWrongs(c, en).length > 1 && jzWrongs(c, en).length === jzWhys(c, en).length);
+const jzUsable = c => !c.jh && c.type !== 'song' && [false, true].every(en => jzWrongs(c, en).length > 1 && jzWrongs(c, en).length === jzWhys(c, en).length);
 const jzPool = book => DATA.cards.filter(c => (book ? bkOf(c) === book : S.cards[c.id]) && jzUsable(c)); // 沒指定書＝學過的全部
 const jzRight = c => (c.type === 'qa' ? T(c.ans, c.ans_en) : T(c.m, c.m_en));
 const jzText = (c, i) => (i < 0 ? jzRight(c) : jzWrongs(c, isEn())[i]); // i：-1＝正解，其他＝第幾個錯答
@@ -8444,12 +8831,14 @@ function jzDeal(book) {
   const cards = shuffle([...missed, ...fresh(pool.filter(c => !has.has(c.id)))].slice(0, JZ_ROUND));
   const trues = Math.round(cards.length * (.4 + Math.random() * .2)), flags = shuffle(cards.map((_, k) => k < trues));
   cards.forEach(c => jzSeen.add(c.id));
-  return cards.map((c, k) => {
-    const i = flags[k] ? -1 : jzPickWrong(c), rest = jzWrongs(c, false).map((_, n) => n).filter(n => n !== i);
-    return { c, i, said: null, pick: null, opts: i < 0 ? [] : shuffle([-1, ...rest]) };
-  });
+  return cards.map((c, k) => jzMake(c, flags[k] ? -1 : jzPickWrong(c)));
 }
-const jzStart = (book = '') => { jz = { book, list: jzDeal(book), at: 0 }; jzPage(); scrollTo(0, 0); };
+// 一題：c 卡片，i 他說的是哪一個（-1＝正解），w 指定誰來說（不寫就照書架配人）
+function jzMake(c, i, w) {
+  const rest = jzWrongs(c, false).map((_, n) => n).filter(n => n !== i);
+  return { c, i, w, said: null, pick: null, opts: i < 0 ? [] : shuffle([-1, ...rest]) };
+}
+const jzStart = (book = '') => { arnReset(); arnWarm(); jz = { book, list: jzDeal(book), at: 0 }; jzPage(); scrollTo(0, 0); };
 const jzOk = r => (r.i < 0 ? r.said === true : r.said === false && r.pick === -1);
 const jzStage = r => (r.said === null ? 'ask' : r.i >= 0 && r.said === false && r.pick === null ? 'pick' : 'end');
 
@@ -8457,6 +8846,12 @@ const jzStage = r => (r.said === null ? 'ask' : r.i >= 0 && r.said === false && 
 let jzFrom = 'stats';
 function openDebate(from) { jzFrom = from; dbS = null; go('judge'); }
 const jzBack = () => (jzFrom === 'home' ? T('首頁', 'Home') : T('進度', 'Progress'));
+// 闖關的「開始／繼續」按鈕：闖關那邊寫好 roadEntry(box) 就用它的，還沒有就先放一個普通的
+let jzFree = null; // 自由練習開著還是收著；null＝還沒動過：有闖關就收，沒有就開
+function jzRoad(box) {
+  if (typeof roadEntry === 'function') { roadEntry(box); return; }
+  box.innerHTML = `<button class="big">${T('開始闖關', 'Start the debate road')}</button>`; box.firstChild.onclick = () => go('road');
+}
 // 開場：挑題庫。書櫃裡的書，加上移出書櫃但學過的書
 function judgePage() {
   if (jz && jz.at < jz.list.length) return jzPage();
@@ -8464,7 +8859,8 @@ function judgePage() {
   const all = jzPool().length, count = {}, learned = {};
   DATA.cards.forEach(c => { if (!jzUsable(c)) return; const b = bkOf(c); count[b] = (count[b] || 0) + 1; if (S.cards[c.id]) learned[b] = (learned[b] || 0) + 1; });
   const books = BOOKS.filter(b => (count[b.id] || 0) >= JZ_MIN && (S.books.includes(b.id) || learned[b.id]));
-  app.innerHTML = `<button class="wback" id="jzb">‹ ${jzBack()}</button><h1>${T('辯論', 'Debate')}</h1>
+  app.innerHTML = `<button class="wback" id="jzb">‹ ${jzBack()}</button><h1>${T('辯論', 'Debate')}</h1>${VIEWS.road ? '<div id="jzroad"></div>' : ''}
+    <details class="jzfr" id="jzfree"${jzFree ?? !VIEWS.road ? ' open' : ''}><summary>${T('自由練習', 'Free practice')}</summary>
     ${dbListHtml()}
     <p class="h2">${T('快速判斷：法師糾錯', 'Quick check: spot the error')}</p>
     <p class="note">${T('對面的人會回答一個問題，你來判斷他說得對不對。說錯了就破斥，再幫他選出正確的答案。', 'Someone across from you answers a question, and you decide whether it is right. If not, refute it and find the right answer for them.')}</p>
@@ -8472,17 +8868,24 @@ function judgePage() {
     ${all >= JZ_MIN ? `<button class="big" data-jb="">${T('從學過的全部出題', 'Use everything I have learned')}</button>` : ''}
     <p class="note"><b>${T('挑一本書', 'Pick a book')}</b><br>${T('整本都會出題，也會遇到還沒學過的。', 'Questions come from the whole book, including cards you have not learned yet.')}</p>
     ${books.length ? `<ul class="agl">${books.map(b => `<li>${miniCover(b)}<span class="agt"><b>${esc(bFull(b))}</b><small>${T(`${count[b.id]} 題・學過 ${learned[b.id] || 0}`, `${count[b.id]} questions · ${learned[b.id] || 0} learned`)}</small></span><span class="agb"><button data-jb="${b.id}" aria-label="${T('辯論：', 'Debate: ')}${esc(bFull(b))}">${T('辯論', 'Debate')}</button></span></li>`).join('')}</ul>` : `<p class="empty">${T('書櫃裡還沒有可以辯論的書。', 'No books to debate yet.')}</p>`}
-    <button class="more" id="jzlib">${T('到藏經閣加別的書', 'Add books from the library')}</button>`;
+    <button class="more" id="jzlib">${T('到藏經閣加別的書', 'Add books from the library')}</button></details>`;
   app.querySelector('#jzb').onclick = () => go(jzFrom);
-  app.querySelectorAll('[data-db]').forEach(b => b.onclick = () => dbStart(b.dataset.db));
+  dbListBind(); app.querySelector('#jzfree>summary').onclick = e => { jzFree = !e.currentTarget.parentNode.open; };   // 不用 toggle 事件：畫面一出來它也會響
+  if (VIEWS.road) jzRoad(app.querySelector('#jzroad'));
   app.querySelector('#jzlib').onclick = () => go('library');
   app.querySelectorAll('[data-jb]').forEach(b => b.onclick = () => jzStart(b.dataset.jb));
 }
-// 對面的人和他的對話框
-function jzTalk(r, mood, inner) {
-  const w = jfWho(r.c);
-  return `<div class="jzd"><div class="jzw">${jfFig(w, mood)}<small>${esc(jfName(w))}</small></div><div class="jzs">${inner}</div></div>`;
+// 論場：右邊是這一題的人，上面一直看得到第幾題、連勝、本輪福報
+const jzFoe = (r, mood) => { const w = r.w || jfWho(r.c); return { art: JF_ART[w.k], name: jfName(w), yield: mood === 'joy' || mood === 'sad', svg: jfFig(w, mood) }; };
+const jzEnded = () => jz.list.filter(r => jzStage(r) === 'end');
+const jzStreak = done => done.length - 1 - done.map(jzOk).lastIndexOf(false);
+const jzPts = done => done.reduce((n, r) => n + (jzOk(r) ? JZ_PT_OK : JZ_PT), 0);
+function jzArena(r, o) {
+  const done = jzEnded(), n = jz.list.length, ok = done.filter(jzOk).length, at = Math.min(jz.at, n - 1);
+  arnDraw({ scene: 'debate', bar: .5 + (2 * ok - done.length) / (2 * n), steps: jz.list.map((x, k) => ({ s: jzStage(x) === 'end' ? (jzOk(x) ? 'done' : 'miss') : k === at ? 'now' : '' })),
+    tally: `${T(`第 ${at + 1}／${n} 題`, `${at + 1}/${n}`)}・${T(`連勝 ${jzStreak(done)}`, `Streak ${jzStreak(done)}`)}・${T(`本輪福報 ${jzPts(done)}`, `Merit ${jzPts(done)}`)}`, leave: () => { jz = null; judgePage(); scrollTo(0, 0); }, ...o });
 }
+const jzTopic = c => (c.type === 'qa' ? `<p class="arnq"><b>${T('問題', 'Question')}</b>${esc(T(c.ask, c.ask_en))}</p>` : `<p class="arnq"><b>${T('這個名相的意思', 'Meaning of the term')}</b></p><p class="arnterm">${esc(T(c.t, c.e || c.t))}</p>`);
 function jzPut(patch) {
   jz = { ...jz, list: jz.list.map((x, k) => (k === jz.at ? { ...x, ...patch } : x)) };
   if (jzOk(jz.list[jz.at])) meritChime();
@@ -8494,77 +8897,94 @@ function jzPick(pick) { if (jzNow('pick')) jzPut({ pick }); }
 function jzNext() { jz = { ...jz, at: jz.at + 1 }; if (jz.at >= jz.list.length) jzDone(); else jzPage(); scrollTo(0, 0); }
 
 function jzAsk(r) {
-  const c = r.c, qa = c.type === 'qa', term = T(c.t, c.e || c.t);
-  return `<section class="qcard jzc" id="jzc"><div>${schoolTag(c)}${topicTags(c)}</div>
-      <div class="qkind">${qa ? T('問題', 'Question') : T('這個名相的意思', 'Meaning of the term')}</div>
-      <div class="qterm ${qa ? 'long' : isEn() ? 'mid en' : 'mid'}">${esc(qa ? T(c.ask, c.ask_en) : term)}</div>
-      ${jzTalk(r, 'say', `<p>${esc(jzClaim(r))}</p>`)}</section>
-    <p class="recall-hint">${T('他說得對嗎？按按鈕，或左右滑卡片。', 'Are they right? Tap a button, or swipe the card.')}</p>
-    <div class="jzb"><button data-j="0"><b>${T('破斥', 'Refute')}</b><small>${T('不對', 'Wrong')}${KEYCAP(1)}</small></button><button data-j="1"><b>${T('印可', 'Approve')}</b><small>${T('說得對', 'Right')}${KEYCAP(2)}</small></button></div>`;
+  const c = r.c;
+  return { fit: true, hero: 'think', foe: jzFoe(r, 'say'), title: T('他說得對嗎？', 'Is this answer right?'),
+    bubble: `<div class="jzc" id="jzc">${arnBubble(`<div>${schoolTag(c)}${topicTags(c)}</div>${jzTopic(c)}<p>${esc(jzClaim(r))}</p>`)}</div>`,
+    panel: `<p class="recall-hint" id="jzhint" role="status">${JZ_HINT()}</p>
+    <div class="jzb"><button data-j="0"><b><i aria-hidden="true">‹ </i>${T('破斥', 'Refute')}</b><small>${T('不對', 'Wrong')}${KEYCAP(1)}</small></button><button data-j="1"><b>${T('印可', 'Approve')}<i aria-hidden="true"> ›</i></b><small>${T('說得對', 'Right')}${KEYCAP(2)}</small></button></div>` };
 }
 // 破斥對了：選出正解。先不講錯在哪裡，理由常常會洩漏答案
 function jzChoose(r) {
-  const c = r.c, qa = c.type === 'qa';
-  return `<section class="qcard jzc2"><div class="qkind" role="status">${T('破得好！那正確的是哪一個？', 'Well refuted! Then which one is right?')}</div>
-      <div class="qterm ${qa ? 'long' : isEn() ? 'mid en' : 'mid'}">${esc(qa ? T(c.ask, c.ask_en) : T(c.t, c.e || c.t))}</div>
-      ${jzTalk(r, 'oops', `<p class="jzo"><s>${esc(jzClaim(r))}</s></p><p>${T('咦？那應該怎麼說？', 'Oh? Then what should I say?')}</p>`)}</section>
-    <div class="opts">${r.opts.map((i, k) => `<button class="opt" data-p="${i}">${KEYCAP(k + 1)}${esc(jzText(c, i))}</button>`).join('')}</div>`;
+  return { fit: true, hero: 'refute', foe: jzFoe(r, 'oops'), title: T('幫他選出正解', 'Find the right answer for them'),
+    bubble: arnBubble(`${jzTopic(r.c)}<p><s>${esc(jzClaim(r))}</s></p><p>${T('咦？那應該怎麼說？', 'Oh? Then what should I say?')}</p>`),
+    panel: `<p class="recall-hint">${T('破得好！那正確的是哪一個？', 'Well refuted! Then which one is right?')}</p>
+    <div class="opts">${r.opts.map((i, k) => `<button class="opt" data-p="${i}">${KEYCAP(k + 1)}${esc(jzText(r.c, i))}</button>`).join('')}</div>` };
 }
-function jzResult(r) {
+function jzResult(r, next) {   // next：下面那個按鈕的字
   const ok = jzOk(r), wrong = r.i >= 0, half = wrong && r.said === false && !ok;
   const head = half ? T('破斥對了，正解選錯了', 'Rightly refuted, but you picked the wrong answer') : ok ? (wrong ? T('破得好，正解也選對了', 'Well refuted, and you found the right answer') : T('印可得對，這個說法正確', 'Rightly approved: the answer was correct'))
     : (wrong ? T('漏看了，這個說法不對', 'Missed it: the answer was wrong') : T('錯怪了，這個說法其實正確', 'Too harsh: the answer was correct'));
   const [mood, line] = !wrong ? (ok ? ['joy', T('謝謝印可！', 'Thank you for confirming it!')] : ['say', T('可是，我這樣說沒有錯呀。', 'But what I said was right.')])
     : ok ? ['joy', T('原來如此，受教了！', 'I see now. Thank you!')] : half ? ['sad', T('嗯……我們再一起想想。', 'Hmm… let us think it over again.')] : ['sad', T('不好意思，其實我說錯了。', 'Sorry, I was actually wrong.')];
-  return `${jzTalk(r, mood, `<p>${line}</p>`)}<section class="jzr ${ok ? 'ok' : 'bad'}" role="status"><b>${head}</b><p class="jzq">${wrong ? `<s>${esc(jzClaim(r))}</s>` : esc(jzClaim(r))}</p>${wrong ? `<p>${esc(jzWhys(r.c, isEn())[r.i])}</p>` : ''}${half ? `<p class="jzq"><small>${T('你選的', 'You chose')}</small><s>${esc(jzText(r.c, r.pick))}</s></p><p>${esc(jzWhys(r.c, isEn())[r.pick])}</p>` : ''}</section>
+  return { fit: false, hero: ['speak', ok ? (wrong ? 'refute' : 'joy') : 'miss'], foe: jzFoe(r, mood), bubble: arnBubble(`<p>${line}</p>`), panel: `<section class="jzr ${ok ? 'ok' : 'bad'}" role="status"><b>${head}</b><p class="jzq">${wrong ? `<s>${esc(jzClaim(r))}</s>` : esc(jzClaim(r))}</p>${wrong ? `<p>${esc(jzWhys(r.c, isEn())[r.i])}</p>` : ''}${half ? `<p class="jzq"><small>${T('你選的', 'You chose')}</small><s>${esc(jzText(r.c, r.pick))}</s></p><p>${esc(jzWhys(r.c, isEn())[r.pick])}</p>` : ''}</section>
     ${detail(r.c, 'recall')}
-    <div class="next"><button class="big" id="jzn">${jz.at + 1 < jz.list.length ? T('下一個', 'Next') : T('看結果', 'See results')}${KEYCAP('Enter')}</button></div>`;
+    <div class="next"><button class="big" id="jzn">${next}${KEYCAP('Enter')}</button></div>` };
 }
 function jzPage() {
-  const r = jz.list[jz.at], n = jz.list.length, stage = jzStage(r), done = jz.at + (stage === 'end' ? 1 : 0);
+  const r = jz.list[jz.at], stage = jzStage(r);
   syncTabs();
-  app.innerHTML = `<div class="top"><button class="x" id="jzx" aria-label="${T('離開', 'Leave')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="prog"><i style="width:${done / n * 100}%"></i></div><span class="cnt">${done}/${n}</span><button class="langbtn" id="jzl" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${{ ask: jzAsk, pick: jzChoose, end: jzResult }[stage](r)}`;
-  app.querySelector('#jzx').onclick = () => { jz = null; judgePage(); scrollTo(0, 0); };
-  app.querySelector('#jzl').onclick = () => { toggleLang(); jzPage(); };
-  app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => jzSay(b.dataset.j === '1'));
-  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => jzPick(+b.dataset.p));
-  const nx = app.querySelector('#jzn'); if (nx) { nx.onclick = jzNext; nx.focus({ preventScroll: true }); }
-  const card = app.querySelector('#jzc'); if (card) jzSwipe(card);
+  jzArena(r, { ...{ ask: jzAsk, pick: jzChoose, end: jzResult }[stage](r, jz.at + 1 < jz.list.length ? T('下一個', 'Next') : T('看結果', 'See results')), key: `jz:${jz.at}:${stage}`, lang: () => { toggleLang(); jzPage(); } });
+  jzBind(jzSay, jzPick, jzNext);
 }
-// 右滑印可、左滑破斥；上下捲動照常
-function jzSwipe(card) {
-  let x0 = null, dx = 0;
-  const reset = () => { x0 = null; dx = 0; card.style.transform = ''; delete card.dataset.to; };
-  card.addEventListener('pointerdown', e => { if (e.isPrimary && !e.button) { x0 = e.clientX; dx = 0; } });
+// 接上按鈕和滑動；闖關也用
+function jzBind(say, pick, next) {
+  const tap = f => e => { if (arnReady(e)) f(); };
+  app.querySelectorAll('[data-j]').forEach(b => b.onclick = tap(() => say(b.dataset.j === '1')));
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = tap(() => pick(+b.dataset.p)));
+  const nx = app.querySelector('#jzn'); if (nx) { nx.onclick = tap(next); nx.focus({ preventScroll: true }); }
+  const card = app.querySelector('#jzc'); if (card) jzSwipe(card, say);
+}
+/* 右滑印可、左滑破斥；上下捲動照常。
+   防誤觸：畫面剛換不收、第二根手指一碰就取消、一開始是上下動就不算滑、滑過頭再拉回來也取消。 */
+const JZ_LOCK = 10, JZ_SLOPE = 1.3, JZ_WIDE = .24; // 動多少才判斷方向、橫的要比直的多幾倍、至少滑過卡片寬的多少
+const JZ_HINT = () => T('左滑破斥，右滑印可，按按鈕也可以。', 'Swipe left to refute, right to approve.');
+function jzSwipe(card, say) {
+  let from = null, dx = 0, side = false;
+  const hint = app.querySelector('#jzhint'), btn = [0, 1].map(j => app.querySelector(`[data-j="${j}"]`)), need = () => Math.max(JZ_SWIPE, card.offsetWidth * JZ_WIDE);
+  const reset = () => { from = null; dx = 0; side = false; card.style.transform = ''; delete card.dataset.to; delete card.dataset.on; btn.forEach(b => b.classList.remove('aim')); };
+  const cancel = () => { const was = side; reset(); if (was) hint.textContent = T('取消了，還沒作答。', 'Cancelled. Nothing was answered.'); };
+  card.addEventListener('pointerdown', e => { if (!e.isPrimary) { cancel(); return; } if (!e.button && arnReady(e)) { from = [e.clientX, e.clientY]; dx = 0; side = false; } });
   card.addEventListener('pointermove', e => {
-    if (x0 === null) return; dx = e.clientX - x0;
-    if (Math.abs(dx) < 8) return;
-    if (!card.hasPointerCapture(e.pointerId)) card.setPointerCapture(e.pointerId);
+    if (!from || !e.isPrimary) return; dx = e.clientX - from[0];
+    if (!side) {
+      const dy = Math.abs(e.clientY - from[1]);
+      if (Math.max(Math.abs(dx), dy) < JZ_LOCK) return;
+      if (Math.abs(dx) < dy * JZ_SLOPE) { reset(); return; }
+      side = true; card.setPointerCapture(e.pointerId);
+    }
+    const yes = dx > 0, name = yes ? T('印可', 'Approve') : T('破斥', 'Refute'), on = Math.abs(dx) >= need();
     card.style.transform = `translateX(${dx * .6}px) rotate(${dx * .02}deg)`;
-    if (Math.abs(dx) >= JZ_SWIPE) card.dataset.to = dx > 0 ? T('印可', 'Approve') : T('破斥', 'Refute'); else delete card.dataset.to;
+    card.dataset.to = name; card.toggleAttribute('data-on', on); card.dataset.side = yes ? 'r' : 'l';
+    btn.forEach((b, j) => b.classList.toggle('aim', on && j === +yes));
+    const tip = on ? T(`放開就${name}`, `Release to ${name.toLowerCase()}`) : T(`再滑一點就是${name}，現在放開會取消`, `Keep going to ${name.toLowerCase()}; release now to cancel`);
+    if (hint.textContent !== tip) hint.textContent = tip;
   });
-  card.addEventListener('pointerup', () => { const d = dx, on = x0 !== null; reset(); if (on && Math.abs(d) >= JZ_SWIPE) jzSay(d > 0); });
-  card.addEventListener('pointercancel', reset);
+  card.addEventListener('pointerup', e => { if (!e.isPrimary) return; const d = dx, go = side && Math.abs(d) >= need(); if (go) { reset(); say(d > 0); } else cancel(); });
+  card.addEventListener('pointercancel', cancel);
 }
 function jzDone() {
   const n = jz.list.length, book = jz.book, miss = jz.list.filter(r => !jzOk(r)), s = shopS();
   const gain = miss.length * JZ_PT + (n - miss.length) * JZ_PT_OK + (miss.length ? 0 : JZ_PT_ALL);
   s.study = (s.study || 0) + gain; s.seenE = (s.seenE || 0) + gain; save();
-  syncTabs();
-  app.innerHTML = `<section class="done"><div class="seal">辨</div><h1>${T('這一輪糾錯完成', 'Round complete')}</h1>
+  syncTabs(); jzEnd({ n, book, miss, gain });
+}
+function jzEnd(e) {
+  const { n, book, miss, gain } = e, r = jz.list[n - 1];
+  jzArena(r, { fit: false, hero: 'joy', foe: jzFoe(r, 'joy'), key: 'jz:end', lang: () => { toggleLang(); syncTabs(); jzEnd(e); }, tally: T(`${n} 題答對 ${n - miss.length} 題・福報 +${gain}`, `${n - miss.length}/${n} right・Merit +${gain}`),
+    bubble: arnBubble(`<p>${T('今天受益良多，下次再請教。', 'I learned a lot today. Let us talk again.')}</p>`),
+    panel: `<section class="done"><div class="seal">辨</div><h1>${T('這一輪糾錯完成', 'Round complete')}</h1>
       <p class="lead">${miss.length ? T(`${n} 題答對 ${n - miss.length} 題。`, `You got ${n - miss.length} of ${n} right.`) : T(`${n} 題全部答對。`, `You got all ${n} right.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
     ${miss.length ? `<p class="h2">${T('答錯的', 'Missed')}</p>${miss.map(r => `<div class="weak"><b>${esc(label(r.c))}</b><span>${esc(jzRight(r.c))}</span></div>`).join('')}<button class="more" id="jzm">${T('把答錯的讀一遍', 'Read these cards again')}</button>` : ''}
     <p class="note">${T('這是額外練習，不會改動複習時間。', 'This is extra practice. Your review dates stay as they are.')}</p>
-    <button class="big" id="jza">${T('再來一輪', 'Another round')}</button><button class="more" id="jzo">${T('換一本來辯', 'Debate another book')}</button><button class="more" id="jzh">${T('回', 'Back to ')}${jzBack()}</button>`;
+    <button class="big" id="jza">${T('再來一輪', 'Another round')}</button><button class="more" id="jzo">${T('換一本來辯', 'Debate another book')}</button><button class="more" id="jzh">${T('回', 'Back to ')}${jzBack()}</button>` });
   app.querySelector('#jzm')?.addEventListener('click', () => readCards(miss.map(r => r.c.id), { title: T('答錯的卡', 'Missed cards') }));
   app.querySelector('#jza').onclick = () => jzStart(book);
   app.querySelector('#jzo').onclick = () => { jz = null; judgePage(); scrollTo(0, 0); };
   app.querySelector('#jzh').onclick = () => { jz = null; go(jzFrom); };
 }
 document.addEventListener('keydown', e => {
-  if (view !== 'judge' || !jz || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-  const b = (/^[1-3]$/.test(e.key) && app.querySelectorAll('[data-p]')[e.key - 1]) || app.querySelector({ 1: '[data-j="0"]', 2: '[data-j="1"]', ArrowLeft: '[data-j="0"]', ArrowRight: '[data-j="1"]' }[e.key] || '#none');
+  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  const b = (/^[1-3]$/.test(e.key) && app.querySelectorAll('.arn [data-p]')[e.key - 1]) || app.querySelector({ 1: '.arn [data-j="0"]', 2: '.arn [data-j="1"]', ArrowLeft: '.arn [data-j="0"]', ArrowRight: '.arn [data-j="1"]' }[e.key] || '#none');
   if (b) { e.preventDefault(); b.click(); }
 });
 VIEWS.judge = judgePage;
@@ -8576,41 +8996,44 @@ onFinish.push(() => {
 });
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-.jzc{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
-.jzc[data-to]::after{content:attr(data-to);position:absolute;top:14px;right:14px;padding:4px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--accent);font:700 18px var(--serif)}
-.jzd{display:flex;align-items:center;gap:16px;margin-top:18px;text-align:center}.jzw{flex:0 0 96px}.jff{display:block;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#d9c6a0,#a98f68)}.jzw small{display:block;margin-top:5px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
-.jzs{position:relative;flex:1;min-width:0;padding:12px 14px;border-radius:16px;background:var(--surface-2);text-align:start;animation:jzpop .28s ease-out;transform-origin:left center}.jzs::before{content:'';position:absolute;left:-9px;top:50%;margin-top:-9px;border:solid transparent;border-width:9px 10px 9px 0;border-right-color:var(--surface-2)}
+.jzc{position:relative;z-index:2;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;transition:transform .22s ease-out}.jzc[data-to]{cursor:grabbing;transition:none}
+.jzc[data-to]::after{content:attr(data-to);position:absolute;z-index:3;top:-6px;right:8px;padding:3px 12px;border:2px solid #e0b55c;border-radius:8px;background:#132229;color:#e0b55c;font:700 18px var(--serif);opacity:.75}.jzc[data-side=r]::after{right:auto;left:8px}.jzc[data-on]::after{background:#e0b55c;color:#132229;opacity:1}
+.jff{display:block;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#d9c6a0,#a98f68)}
 .jfh{animation:jznod 3.4s ease-in-out infinite;transform-origin:0 14px}.jff.oops .jfh{animation:jzshake .5s ease-out}
-@keyframes jzpop{from{opacity:0;transform:scale(.86)}}@keyframes jznod{50%{transform:rotate(2.4deg)}}@keyframes jzshake{25%{transform:rotate(-7deg)}60%{transform:rotate(6deg)}}
-@media(prefers-reduced-motion:reduce){.jzs,.jfh,.jff.oops .jfh{animation:none}}@media(max-width:359px){.jzd{gap:12px}.jzw{flex-basis:76px}.jff{width:76px;height:76px}}
+@keyframes jznod{50%{transform:rotate(2.4deg)}}@keyframes jzshake{25%{transform:rotate(-7deg)}60%{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){.jfh,.jff.oops .jfh{animation:none}.jzc{transition:none}}
 .jzg{margin:6px 0 0;font:700 20px var(--serif);color:var(--accent)}
-.jzs p{margin:0;font:600 19px/1.6 var(--serif);color:var(--ink)}
-.jzb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jzb button{min-height:72px;border-radius:16px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);cursor:pointer}.jzb button[data-j="1"]{background:var(--accent);color:var(--accent-ink)}
+.jzb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jzb i{font-style:normal}.jzb .aim{box-shadow:0 0 0 4px rgba(242,213,138,.55)}.jzb button{min-height:72px;border-radius:16px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);cursor:pointer}.jzb button[data-j="1"]{background:var(--accent);color:var(--accent-ink)}
 .jzb b{display:block;font:700 21px/1.3 var(--serif)}.jzb small{font-size:13px}.jzb button:active{transform:scale(.98)}.jzb button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .jzr{margin:8px 0 14px;padding:14px 16px;border-radius:16px;border-left:4px solid var(--ok);background:var(--ok-soft)}.jzr.bad{border-color:var(--bad);background:var(--bad-soft)}.jzr>b{color:var(--ok);font-size:15px}.jzr.bad>b{color:var(--bad)}.jzr p{margin:6px 0 0;line-height:1.65}.jzr .jzq{font:600 17px/1.6 var(--serif)}.jzq small{display:block;margin-top:6px;font:700 12.5px var(--sans);color:var(--bad)}
-.jzc2{margin-bottom:16px}.jzs .jzo{margin-bottom:6px;font-size:15px;font-weight:400;color:var(--muted)}
 </style>`);
 
 /* ---------- 三回合攻防（12-23）----------
-   對方立論 → 你選回應 → 選錯他會追問、再選；答到了就看論裡的原文，他再反擊。三回合後看論主的頌。
-   題目在 debates.py（逐字核對）；人物沿用 judge_fig.js。入口在「辯論」頁最上面。
+   對方立論 → 你選回應 → 選錯他會追問、再選；答到了就看原文，他再反擊。三回合後看結語。
+   題目在 debates.py（逐字核對）；畫面用 arena.js（全身人物、背景、推進條），清單上是同一套人物的半身小圖。清單在「辯論」頁的「自由練習」裡，分四組收合。
+   一場：{ id, g 分組, t, src, foe: { a 對手圖, n 名字, demo 示意, note 說明, keep 沒有認輸, asks 來請教的 }, r: [{ s 他說, oq、q 原文, oqb、qb 誰說的（引文都是 [中文原文, 英譯]）, o 選項, why }], end: { verse, t, by }, close, books }；舊五場沒有 n、demo、note、by、books。
+   守關、路上的場次在 MX_SCENES（闖關的檔案），不在這裡的清單。出題的畫面 dbAsk、dbWon 和闖關共用，見 arena_stage.js。
    不寫 S.cards、S.log。S.dbt[場次]＝最好的一次（第一次就答到的回合數＋1，所以 1–4；沒有＝還沒辯過）。
    福報：每回合 1 點，第一次就答到再加 1 點；第一次三回合全中另加 5 點。 */
-const DEBATES = [{"id": "esl-a", "who": "debater", "t": ["沒有外境，世界怎麼會這麼穩定？", "Without outer objects, why is the world so stable?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["如果沒有外境，為什麼一座山只在這裡看得到，不是到處都看得到？", "If there are no outer objects, why do I see a mountain only here and not everywhere?"], "oq": "何因此識有處得生，非一切處？", "o": [{"t": ["夢裡也沒有外境，村園照樣只在某處才看見。", "Dreams have no outer objects, yet a village still appears only in one place."]}, {"t": ["契經裡佛親口說過，三界都只是心。", "The Buddha himself says in the sūtras that the three realms are only mind."], "re": ["你引經，我尊重。可是我問的是道理：為什麼只在這裡看得到？", "I respect the sūtra. But I asked for a reason: why only here?"]}, {"t": ["眼睛有病的人，會看見空中沒有的毛髮。", "Someone with diseased eyes sees hairs in the air that are not there."], "re": ["這說明人會看見沒有的東西。我問的是：為什麼固定在一個地方？", "That shows people can see what is not there. I asked why it is fixed to one place."]}], "q": "謂如夢中雖無實境，而或有處見有村園男女等物，非一切處。", "why": ["夢裡沒有外境，看見的東西仍然有固定的地方。所以「有固定的地方」不能證明有外境。", "A dream has no outer objects, yet what appears still has its place. So having a fixed place does not prove an outer object."]}, {"s": ["夢是一個人做的。可是同一條河，站在那裡的人都看得到，不是只有我看到。", "A dream belongs to one person. But everyone standing by a river sees the river, not just me."], "oq": "同一處時有多相續，何不決定隨一識生？", "o": [{"t": ["餓鬼的業報相同，聚在一起都看見膿河。", "Hungry ghosts with the same karmic result gather and all see a river of pus."]}, {"t": ["夢裡的村園，也是有時看見、有時看不見。", "A village in a dream is also seen at some times and not at others."], "re": ["這答的是時間。我問的是：為什麼很多人會一起看到？", "That answers the question of time. I asked why many people see it together."]}, {"t": ["夢醒的時候，才知道夢裡的東西不是真的。", "Only on waking do we know that the things in a dream were not real."], "re": ["這說的是夢是假的。我問的是：為什麼大家看到的一樣？", "That says dreams are false. I asked why everyone sees the same thing."]}], "q": "謂如餓鬼同業異熟，多身共集皆見膿河，非於此中定唯一見。", "why": ["業報相同，就會一起看見同樣的東西。很多人都看見，不必靠外面真有一條河。", "Beings whose karma has ripened alike see alike. Many can see the same thing without a real river outside."]}, {"s": ["假的東西沒有作用。夢裡的飯吃不飽，真的飯才吃得飽，可見外境是真的。", "Unreal things do nothing. Dream food never fills you and real food does, so outer objects are real."], "oq": "夢中所得飲食、刀杖、毒藥、衣等無飲等用", "o": [{"t": ["夢裡的境不是真的，仍會有損失精血等作用。", "What a dream shows is unreal, yet it can have effects such as loss of semen or blood."]}, {"t": ["夢裡看見的村園，也只在某個地方才出現。", "A village seen in a dream also appears only in one particular place."], "re": ["地方的問題剛才談過了。我現在問的是：假的東西怎麼會有作用？", "We have settled the question of place. Now I ask how something unreal can have an effect."]}, {"t": ["心、意、識、了，只是同一個心的不同名稱。", "Mind, intent, consciousness and cognizing are just different names for one mind."], "re": ["名稱怎麼叫，跟有沒有作用是兩回事。", "What we call it has nothing to do with whether it has an effect."]}], "q": "又如夢中境雖無實，而有損失精血等用。", "why": ["夢境不實，身體卻真的起了變化。所以「有作用」也不能證明有外境。", "The dream is unreal but the body really changes. So having an effect does not prove an outer object either."]}], "verse": "處時定如夢，身不定如鬼，同見膿河等，如夢損有用。", "close": ["對方拿四件事證明有外境：固定的地方、固定的時間、很多人共見、有作用。世親用夢和餓鬼說明，沒有外境，這四件事照樣成立（時間和地方同理，也是用夢來答）。", "The opponent offered four proofs of outer objects: fixed place, fixed time, shared seeing, and effects. With dreams and hungry ghosts, Vasubandhu shows that all four hold without them (time, like place, is answered by the dream)."]}, {"id": "esl-b", "who": "student", "t": ["地獄的獄卒，是真的眾生嗎？", "Are hell’s guardians real beings?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["地獄裡有獄卒在逼害罪人。會走會打，獄卒當然是真的眾生。", "Hell has guardians who torment those there. They walk and strike, so of course they are real beings."], "oq": "何緣不許獄卒等類是實有情？", "o": [{"t": ["獄卒如果真的生在地獄，也該受同樣的苦。", "If guardians were truly born in hell, they too would suffer its pain."]}, {"t": ["地獄雖然很苦，等到業報受完就會離開。", "Hell is full of pain, yet beings leave it once their karma is spent."], "re": ["那是罪人以後的事。獄卒為什麼不是眾生，你還沒有說。", "That is about the sufferers’ future. You have not said why guardians are not beings."]}, {"t": ["在地獄受苦的眾生，各自都造過很重的業。", "Each being who suffers in hell has done very heavy deeds."], "re": ["這點我同意。可是你說的是罪人，我問的是獄卒。", "I agree. But you are speaking of those who suffer; I asked about the guardians."]}], "q": "且此不應那落迦攝，不受如彼所受苦故。", "why": ["那落迦就是地獄眾生。獄卒不受地獄的苦，就不能算是生在地獄的眾生。這裡說的是在地獄裡逼害罪人的獄卒。", "Hell-beings are those who suffer hell. Guardians do not suffer it, so they cannot be counted as born there. This concerns the guardians who torment beings inside hell."]}, {"s": ["天上也有畜生呀。所以獄卒可以是投生到地獄的畜生和鬼。", "There are animals even in the heavens. So guardians could be animals and ghosts born in hell."], "oq": "如何天上現有傍生，地獄亦然，有傍生鬼為獄卒等。", "o": [{"t": ["天上的畜生享天上的樂，獄卒卻不受地獄的苦。", "Animals in heaven enjoy its pleasures; guardians do not suffer hell’s pain."]}, {"t": ["畜生、餓鬼和地獄，都是眾生受苦的惡道。", "Animals, hungry ghosts and hell are all unhappy destinies where beings suffer."], "re": ["都是惡道，那畜生和鬼到地獄去，不是很合理嗎？", "All unhappy destinies? Then animals and ghosts turning up in hell makes good sense."]}, {"t": ["天上的眾生，等到福報用完了也會離開。", "Beings in the heavens also leave once their merit has been used up."], "re": ["那是天人以後的事。我問的是：獄卒為什麼不能是畜生和鬼？", "That is about their future. I asked why guardians cannot be animals or ghosts."]}], "q": "生彼定受器所生樂，非獄卒等受地獄中器所生苦", "why": ["生到哪裡，就受那裡的苦樂。天上的畜生符合，獄卒不符合，這個比喻就不成立。", "Whoever is born in a place shares its pleasure or pain. Heaven’s animals do and guardians do not, so the comparison fails."]}, {"s": ["好，獄卒不是眾生。是罪人的業力，讓外面的地水火風變成獄卒的樣子。", "Very well, they are not beings. The sufferers’ karma makes outer earth, water, fire and wind take the shape of guardians."], "oq": "應許彼那落迦業增上力生異大種，起勝形顯量力差別", "o": [{"t": ["業的熏習留在識裡，果報也該在識裡。", "Karma’s habituation stays in consciousness, so its fruit should be there too."]}, {"t": ["地水火風是無常的，時時刻刻都在變。", "Earth, water, fire and wind are impermanent and change at every moment."], "re": ["對，正因為會變，才能變成獄卒的樣子呀。", "Yes, and because they change, they can take the shape of guardians."]}, {"t": ["地獄的種種苦，都是自己的業感來的。", "All the sufferings of hell are brought on by one’s own karma."], "re": ["我也是這樣說的呀：業力感來的，只是變在外面。", "That is what I am saying: karma brings it about, only it appears outside."]}], "q": "彼業熏習理應許在識相續中，不在餘處", "why": ["造業的影響留在識裡，結果卻跑到外面的地水火風，因和果就分家了。說是識自己變現，才說得通。", "If karma leaves its trace in consciousness but its fruit turns up in outer elements, cause and effect come apart. It makes sense only if consciousness itself transforms."]}], "verse": "業熏習餘處，執餘處有果，所熏識有果，不許有何因？", "close": ["對方退了兩次：先說獄卒是地獄眾生，再說是畜生和鬼，最後說是業力變的外物。世親抓住「業在識裡，果也該在識裡」，就不必在識外另立獄卒了。", "The opponent fell back twice: first hell-beings, then animals and ghosts, then outer matter shaped by karma. Vasubandhu holds to one point: karma is in consciousness, so its fruit should be too, and no guardians need be posited outside it."]}, {"id": "esl-c", "who": "scholar", "t": ["外面的世界，是極微組成的嗎？", "Is the outer world made of atoms?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["東西一直切，切到最小就是極微。極微一顆顆相合，就成了外面的世界。", "Keep dividing things and you reach atoms. Atoms join one to another and make up the outer world."], "oq": "如執實有眾多極微皆共和合和集為境。", "o": [{"t": ["六面各合一顆，極微就有六份，怎麼算最小？", "Joined on six sides, an atom has six parts. How is it the smallest?"]}, {"t": ["極微太小了，一顆一顆分開都看不見。", "Atoms are far too small to be seen one by one."], "re": ["一顆看不見沒關係，合起來就看得見了。", "One alone need not be visible. Joined together, they are."]}, {"t": ["凡是組合成的東西，都是無常、會散壞的。", "Whatever is put together is impermanent and falls apart."], "re": ["無常我同意。可是會散壞的東西，散壞以前還是有呀。", "Impermanent, yes. But what falls apart was still there before it did."]}], "q": "若一極微六方各與一極微合，應成六分", "why": ["東西要相合，就要有接觸的面。有六個面就有六份，還可以再分，就不是最小的了。", "To join, a thing needs sides that touch. Six sides make six parts, and what has parts can be divided further."]}, {"s": ["那我改一下：極微沒有方分，彼此不相合。相合的是極微聚成的東西。", "Then I will revise it: atoms have no sides and do not join. What joins is the masses they form."], "oq": "非諸極微有相合義，無方分故，離如前失；但諸聚色有相合理，有方分故。", "o": [{"t": ["離開極微沒有別的聚色，那是誰在相合？", "Apart from atoms there is no separate mass. So what is joining?"]}, {"t": ["聚色散開以後，就看不見原來的東西了。", "Once a mass has scattered, the thing we saw can no longer be seen."], "re": ["散開以後的事我不爭。我說的是，聚在一起時聚色能相合。", "I do not dispute what happens after it scatters. I say masses can join while together."]}, {"t": ["我們看成一個的東西，其實有很多部分。", "What we take to be one thing actually has many parts."], "re": ["對，有很多部分，所以聚色才能相合呀。", "Yes, it has many parts, and that is why masses can join."]}], "q": "既異極微無別聚色，極微無合聚合者誰？", "why": ["聚色就是一堆極微。極微都不相合，「聚色相合」就只是一句空話。", "A mass is just a heap of atoms. If no atom joins, “masses join” says nothing."]}, {"s": ["不管相不相合，極微就是沒有方分。沒有方分，才是真正的「一」。", "Whether or not atoms join, they simply have no sides. Having no sides is what makes them truly one."], "oq": "極微無合，無方分故。", "o": [{"t": ["沒有方分，日光一照怎麼會有一邊是影子？", "With no sides, how could sunlight leave a shadow on one side?"]}, {"t": ["極微如果有六面，就還可以再分成六份。", "If an atom had six sides, it could still be divided into six."], "re": ["所以我才說它沒有方分呀，你這是在幫我說話。", "That is exactly why I say it has no sides. You are making my case."]}, {"t": ["極微一顆顆分開時，誰也沒有看見過。", "Nobody has ever seen atoms separately, one by one."], "re": ["看不看得見是一回事。我說的是它沒有方分。", "Whether it can be seen is one matter. My point is that it has no sides."]}], "q": "若一極微無異方分，日輪纔舉光照觸時，云何餘邊得有影現？", "why": ["有影子，表示有照到的一邊和沒照到的一邊。沒有方分，就不會有影子，也擋不住別的東西。", "A shadow means one side is lit and another is not. With no sides there could be no shadow, and nothing could block anything else."]}], "verse": "極微有方分，理不應成一；無應影障無，聚不異無二。", "close": ["極微有方分，就不是最小的「一」；沒有方分，就沒有影子，也不能互相阻擋。兩邊都說不通，由極微組成的外境也就不能成立。", "With sides, an atom is not a smallest “one.” Without sides, it casts no shadow and blocks nothing. Neither works, so an outer world made of atoms cannot be established."]}, {"id": "esl-d", "who": "merchant", "t": ["我親眼看見的，怎麼會沒有？", "I saw it with my own eyes. How can it not be there?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["這個杯子，我現在清清楚楚看見。親眼看見，就是最好的證明。", "I see this cup quite clearly right now. Seeing it myself is the best proof there is."], "oq": "若無外境寧有此覺：我今現證如是境耶。", "o": [{"t": ["夢裡也覺得是親眼看見，那時並沒有外境。", "In a dream you also feel you see it yourself, yet no outer object is there."]}, {"t": ["佛在經裡說過，有眼處，也有相對的色處。", "In the sūtras the Buddha speaks of the eye and also of visible form."], "re": ["佛也說有色處，這不是在幫我說話嗎？", "So the Buddha speaks of form too. Doesn’t that support me?"]}, {"t": ["杯子也是很多因緣湊在一起，才會有的。", "A cup, too, comes to be only when many conditions come together."], "re": ["因緣湊成的，我同意。湊成了，我不就看見它了嗎？", "Made by conditions, I agree. And once it is made, don’t I see it?"]}], "q": "如夢等時雖無外境，而亦得有如是現覺", "why": ["「我親眼看見」這種感覺，夢裡一樣有。所以有這種感覺，不能證明外面真有東西。", "The feeling “I am seeing it myself” occurs in dreams too. So having it does not prove that something is out there."]}, {"s": ["以前沒有真的看見過，現在怎麼會記得？我記得，就證明真的有過。", "If I had never really seen it, how could I remember it? That I remember proves it was there."], "oq": "要曾現受意識能憶，是故決定有曾受境", "o": [{"t": ["先有像外境的識生起，後來記得的就是它。", "First a consciousness resembling an object arose; that is what is later recalled."]}, {"t": ["夢裡見過的事情，醒來以後也常常會忘記。", "Things seen in a dream are often forgotten once we wake up."], "re": ["忘記的先不談。我說的是記得的那些：沒有真的看見過，怎麼記得？", "Leave aside what is forgotten. I mean what I do remember: how could I, if I had never really seen it?"]}, {"t": ["過去的事已經過去，現在怎麼找也找不到。", "What is past is gone, and however we search we cannot find it now."], "re": ["對，現在找不到，所以我才說以前一定真的有過。", "Right, it cannot be found now. That is why I say it must have been there before."]}], "q": "雖無外境，而眼識等似外境現，從此後位與念相應，分別意識似前境現", "why": ["記憶需要的是「以前有過那個識」，不是「以前有過外境」。", "Memory requires that there was such a consciousness before, not that there was an outer object."]}, {"s": ["夢醒了，自己就知道夢是假的。我現在醒著，怎麼沒發現眼前是假的？", "When I wake, I know the dream was unreal. I am awake now, so why don’t I find what I see unreal?"], "oq": "如世自知夢境非有，覺時既爾，何不自知？", "o": [{"t": ["還在夢裡時不知道是夢，沒有真覺也是這樣。", "Inside a dream we do not know it is one; without true awakening it is the same."]}, {"t": ["夢裡的心被睡眠壓住，比醒著的時候弱。", "In a dream the mind is weighed down by sleep and weaker than when awake."], "re": ["那你是說夢和醒不一樣囉？我就是這個意思呀。", "So dreaming and waking are different? That is just what I mean."]}, {"t": ["夢裡的東西，也只在某個地方才看得到。", "Things in a dream are also seen only in one particular place."], "re": ["我問的不是在哪裡看到，是我為什麼不知道它是假的。", "I did not ask where it is seen. I asked why I don’t know it is unreal."]}], "q": "諸有所見皆非實有，未得真覺不能自知。", "why": ["不知道自己在做夢，不能證明那不是夢。得到無分別智才是真覺，之後生起的清淨智，會如實知道境不是真的。", "Not knowing that you are dreaming does not prove you are awake. True awakening is non-discriminating wisdom; the pure wisdom that follows it truly knows that objects are unreal."]}], "verse": "未覺不能知，夢所見非有。", "close": ["對方用親眼看見、記得、沒發現是假的，來證明有外境。世親說：夢裡也覺得親眼看見，也不知道是假的；記得的，是以前那個像外境的識。三件事都不能當作證明。", "The opponent argued from seeing, from memory, and from not noticing anything unreal. In dreams too we feel we see, and do not know it is unreal; what memory recalls is an earlier consciousness resembling an object. None of the three is proof."]}, {"id": "esl-e", "who": "brahman", "t": ["只有識，還有善惡果報嗎？", "If there is only consciousness, are there still good and evil results?"], "src": ["《唯識二十論》", "Twenty Verses on Consciousness Only"], "r": [{"s": ["沒有外境，就沒有善友惡友，也沒有正法邪法。那別人怎麼影響我？", "With no outer objects there are no good or bad friends and no true or false teachings. How could others affect me?"], "oq": "既無友教，此云何成？", "o": [{"t": ["別人的識和你的識，互相都是增上的助緣。", "Another’s consciousness and yours act on each other as supporting conditions."]}, {"t": ["善業和惡業，都是自己造的，也自己承受。", "Good and bad deeds are done by oneself, and one bears the result oneself."], "re": ["自己造、自己受，那別人就更影響不了我了，不是嗎？", "If I do it and I bear it, then others can affect me even less, can’t they?"]}, {"t": ["夢裡雖然沒有外境，也一樣會看見很多人。", "A dream has no outer objects, yet we still see many people in it."], "re": ["看見人，跟真的被人教好、教壞，是兩回事。", "Seeing people is one thing. Truly being led to good or bad by them is another."]}], "q": "以諸有情自他相續諸識展轉為增上緣，隨其所應二識決定", "why": ["說唯識，不是說只有我一個人。別人也有識，識和識之間可以互相影響。", "Consciousness-only does not mean that only I exist. Others have consciousness too, and one can influence another."]}, {"s": ["照你說，夢裡和醒著一樣沒有外境。那夢裡造惡，果報也該一樣重。", "You say dreaming and waking alike have no outer objects. Then evil done in a dream should bear equal fruit."], "oq": "何緣夢覺造善惡行，愛非愛果當受不同？", "o": [{"t": ["夢裡的心被睡眠損壞，力量弱，果報就不同。", "The dreaming mind is impaired by sleep and weak, so the result differs."]}, {"t": ["別人的識，也能成為我們造善造惡的助緣。", "Another’s consciousness can also be a condition for our good and evil deeds."], "re": ["這是上一個問題的答案。我現在問的是夢和醒的差別。", "That answered my last question. Now I am asking how dreaming and waking differ."]}, {"t": ["造過的業不會消失，等到因緣會合就受報。", "Deeds do not vanish; when conditions come together their result is felt."], "re": ["對，所以我才問：夢裡造的，為什麼受報不一樣？", "Yes, and so I ask why what is done in a dream bears a different result."]}], "q": "在夢位心，由睡眠壞，勢力羸劣。", "why": ["果報不同，是因為造業的心力強弱不同，跟有沒有外境無關。", "The results differ because the mind acting is stronger or weaker, not because of any outer object."]}, {"s": ["如果只有識，就沒有身體。羊是被誰殺的？屠夫又怎麼會有罪？", "If there is only consciousness, there is no body. Then who kills the sheep, and how is the butcher guilty?"], "oq": "若唯有識無身語等，羊等云何為他所殺？", "o": [{"t": ["屠夫的識起變化，使羊的命根斷了。", "A change in the butcher’s consciousness cuts off the sheep’s life."]}, {"t": ["羊也有自己的業，壽命長短不同。", "The sheep has its own karma too, and lifespans differ in length."], "re": ["那羊是因為自己的業死的，屠夫就沒有罪了？", "So the sheep died of its own karma, and the butcher is not guilty?"]}, {"t": ["夢裡的心力弱，夢中殺羊果報不同。", "The dreaming mind is weak, so killing a sheep in a dream bears a different result."], "re": ["這個屠夫可是醒著的。", "This butcher is wide awake."]}], "q": "如是由他識轉變故，令他違害命根事起。", "why": ["一方的識起變化，會讓另一方的生命相續斷掉，這就是殺。沒有外在的身體，殺業照樣成立。", "A change in one being’s consciousness can break the continuity of another’s life, and that is killing. Even without an outer body, the act of killing stands."]}], "verse": "由他識轉變，有殺害事業，如鬼等意力，令他失念等。", "close": ["對方擔心：說唯識，善惡因果就垮了。世親說明，識和識會互相影響，心力有強有弱，殺害也由識的變化而成立，因果一點也沒有少。", "The opponent fears that consciousness-only destroys good, evil and their results. Vasubandhu answers that minds affect one another, that their strength differs, and that killing comes about through a change in consciousness. Cause and effect remain intact."]}];
+const DEBATES = [{"id":"esl-a","t":["沒有外境，世界怎麼會這麼穩定？","Without outer objects, why is the world so stable?"],"src":["《唯識二十論》","Twenty Verses on Consciousness Only"],"foe":{"a":"ascetic"},"r":[{"s":["如果沒有外境，為什麼一座山只在這裡看得到，不是到處都看得到？","If there are no outer objects, why do I see a mountain only here and not everywhere?"],"oq":["何因此識有處得生，非一切處？","Why does this consciousness arise only in a certain place, and not everywhere?"],"o":[{"t":["夢裡也沒有外境，村園照樣只在某處才看見。","Dreams have no outer objects, yet a village still appears only in one place."]},{"t":["契經裡佛親口說過，三界都只是心。","The Buddha himself says in the sūtras that the three realms are only mind."],"re":["你引經，我尊重。可是我問的是道理：為什麼只在這裡看得到？","I respect the sūtra. But I asked for a reason: why only here?"]},{"t":["眼睛有病的人，會看見空中沒有的毛髮。","Someone with diseased eyes sees hairs in the air that are not there."],"re":["這說明人會看見沒有的東西。我問的是：為什麼固定在一個地方？","That shows people can see what is not there. I asked why it is fixed to one place."]}],"q":["謂如夢中雖無實境，而或有處見有村園男女等物，非一切處。","In a dream there are no real objects, yet things such as a village, a garden, men and women are seen in a certain place, not everywhere."],"why":["夢裡沒有外境，看見的東西仍然有固定的地方。所以「有固定的地方」不能證明有外境。","A dream has no outer objects, yet what appears still has its place. So having a fixed place does not prove an outer object."]},{"s":["夢是一個人做的。可是同一條河，站在那裡的人都看得到，不是只有我看到。","A dream belongs to one person. But everyone standing by a river sees the river, not just me."],"oq":["同一處時有多相續，何不決定隨一識生？","When many streams of consciousness are in the same place at the same time, why is this consciousness not confined to just one of them?"],"o":[{"t":["餓鬼的業報相同，聚在一起都看見膿河。","Hungry ghosts with the same karmic result gather and all see a river of pus."]},{"t":["夢裡的村園，也是有時看見、有時看不見。","A village in a dream is also seen at some times and not at others."],"re":["這答的是時間。我問的是：為什麼很多人會一起看到？","That answers the question of time. I asked why many people see it together."]},{"t":["夢醒的時候，才知道夢裡的東西不是真的。","Only on waking do we know that the things in a dream were not real."],"re":["這說的是夢是假的。我問的是：為什麼大家看到的一樣？","That says dreams are false. I asked why everyone sees the same thing."]}],"q":["謂如餓鬼同業異熟，多身共集皆見膿河，非於此中定唯一見。","Hungry ghosts, for example, whose karma has ripened alike, gather in great numbers and all see a river of pus. It is not that only one of them sees it."],"why":["業報相同，就會一起看見同樣的東西。很多人都看見，不必靠外面真有一條河。","Beings whose karma has ripened alike see alike. Many can see the same thing without a real river outside."]},{"s":["假的東西沒有作用。夢裡的飯吃不飽，真的飯才吃得飽，可見外境是真的。","Unreal things do nothing. Dream food never fills you and real food does, so outer objects are real."],"oq":["夢中所得飲食、刀杖、毒藥、衣等無飲等用","The food and drink, knives and clubs, poison, clothing and so on found in a dream do not work as real food, drink and the rest do."],"o":[{"t":["夢裡的境不是真的，仍會有損失精血等作用。","What a dream shows is unreal, yet it can have effects such as loss of semen or blood."]},{"t":["夢裡看見的村園，也只在某個地方才出現。","A village seen in a dream also appears only in one particular place."],"re":["地方的問題剛才談過了。我現在問的是：假的東西怎麼會有作用？","We have settled the question of place. Now I ask how something unreal can have an effect."]},{"t":["心、意、識、了，只是同一個心的不同名稱。","Mind, intent, consciousness and cognizing are just different names for one mind."],"re":["名稱怎麼叫，跟有沒有作用是兩回事。","What we call it has nothing to do with whether it has an effect."]}],"q":["又如夢中境雖無實，而有損失精血等用。","Again, in a dream the objects are unreal, yet there are effects such as the loss of semen or blood."],"why":["夢境不實，身體卻真的起了變化。所以「有作用」也不能證明有外境。","The dream is unreal but the body really changes. So having an effect does not prove an outer object either."]}],"end":{"verse":1,"t":["處時定如夢，身不定如鬼，同見膿河等，如夢損有用。","Place and time are fixed, as in a dream. / Not being limited to one person is as with hungry ghosts, / who together see the river of pus and the rest. / As with loss in a dream, there are effects."]},"close":["對方拿四件事證明有外境：固定的地方、固定的時間、很多人共見、有作用。世親用夢和餓鬼說明，沒有外境，這四件事照樣成立（時間和地方同理，也是用夢來答）。","The opponent offered four proofs of outer objects: fixed place, fixed time, shared seeing, and effects. With dreams and hungry ghosts, Vasubandhu shows that all four hold without them (time, like place, is answered by the dream)."],"g":["唯識","Consciousness-only"]},{"id":"esl-b","t":["地獄的獄卒，是真的眾生嗎？","Are hell’s guardians real beings?"],"src":["《唯識二十論》","Twenty Verses on Consciousness Only"],"foe":{"a":"youth"},"r":[{"s":["地獄裡有獄卒在逼害罪人。會走會打，獄卒當然是真的眾生。","Hell has guardians who torment those there. They walk and strike, so of course they are real beings."],"oq":["何緣不許獄卒等類是實有情？","Why not grant that the guardians of hell and others like them are real sentient beings?"],"o":[{"t":["獄卒如果真的生在地獄，也該受同樣的苦。","If guardians were truly born in hell, they too would suffer its pain."]},{"t":["地獄雖然很苦，等到業報受完就會離開。","Hell is full of pain, yet beings leave it once their karma is spent."],"re":["那是罪人以後的事。獄卒為什麼不是眾生，你還沒有說。","That is about the sufferers’ future. You have not said why guardians are not beings."]},{"t":["在地獄受苦的眾生，各自都造過很重的業。","Each being who suffers in hell has done very heavy deeds."],"re":["這點我同意。可是你說的是罪人，我問的是獄卒。","I agree. But you are speaking of those who suffer; I asked about the guardians."]}],"q":["且此不應那落迦攝，不受如彼所受苦故。","To begin with, they should not be counted among hell-beings, because they do not suffer what hell-beings suffer."],"why":["那落迦就是地獄眾生。獄卒不受地獄的苦，就不能算是生在地獄的眾生。這裡說的是在地獄裡逼害罪人的獄卒。","Hell-beings are those who suffer hell. Guardians do not suffer it, so they cannot be counted as born there. This concerns the guardians who torment beings inside hell."]},{"s":["天上也有畜生呀。所以獄卒可以是投生到地獄的畜生和鬼。","There are animals even in the heavens. So guardians could be animals and ghosts born in hell."],"oq":["如何天上現有傍生，地獄亦然，有傍生鬼為獄卒等。","There are animals even in the heavens, and hell is the same: animals and ghosts are there as guardians and the like."],"o":[{"t":["天上的畜生享天上的樂，獄卒卻不受地獄的苦。","Animals in heaven enjoy its pleasures; guardians do not suffer hell’s pain."]},{"t":["畜生、餓鬼和地獄，都是眾生受苦的惡道。","Animals, hungry ghosts and hell are all unhappy destinies where beings suffer."],"re":["都是惡道，那畜生和鬼到地獄去，不是很合理嗎？","All unhappy destinies? Then animals and ghosts turning up in hell makes good sense."]},{"t":["天上的眾生，等到福報用完了也會離開。","Beings in the heavens also leave once their merit has been used up."],"re":["那是天人以後的事。我問的是：獄卒為什麼不能是畜生和鬼？","That is about their future. I asked why guardians cannot be animals or ghosts."]}],"q":["生彼定受器所生樂，非獄卒等受地獄中器所生苦","Animals born in the heavens surely enjoy the pleasures of that world, but the guardians and the rest do not suffer the pains of the world of hell."],"why":["生到哪裡，就受那裡的苦樂。天上的畜生符合，獄卒不符合，這個比喻就不成立。","Whoever is born in a place shares its pleasure or pain. Heaven’s animals do and guardians do not, so the comparison fails."]},{"s":["好，獄卒不是眾生。是罪人的業力，讓外面的地水火風變成獄卒的樣子。","Very well, they are not beings. The sufferers’ karma makes outer earth, water, fire and wind take the shape of guardians."],"oq":["應許彼那落迦業增上力生異大種，起勝形顯量力差別","Then you should grant that the power of those hell-beings’ karma produces special material elements, which take on striking shapes, colors, sizes and strengths."],"o":[{"t":["業的熏習留在識裡，果報也該在識裡。","Karma’s habituation stays in consciousness, so its fruit should be there too."]},{"t":["地水火風是無常的，時時刻刻都在變。","Earth, water, fire and wind are impermanent and change at every moment."],"re":["對，正因為會變，才能變成獄卒的樣子呀。","Yes, and because they change, they can take the shape of guardians."]},{"t":["地獄的種種苦，都是自己的業感來的。","All the sufferings of hell are brought on by one’s own karma."],"re":["我也是這樣說的呀：業力感來的，只是變在外面。","That is what I am saying: karma brings it about, only it appears outside."]}],"q":["彼業熏習理應許在識相續中，不在餘處","By reason, you should grant that the traces left by that karma are in the stream of consciousness and nowhere else."],"why":["造業的影響留在識裡，結果卻跑到外面的地水火風，因和果就分家了。說是識自己變現，才說得通。","If karma leaves its trace in consciousness but its fruit turns up in outer elements, cause and effect come apart. It makes sense only if consciousness itself transforms."]}],"end":{"verse":1,"t":["業熏習餘處，執餘處有果，所熏識有果，不許有何因？","Karma leaves its traces in one place, / yet you hold that its fruit is in another. / That the consciousness bearing the traces has the fruit / you will not grant. For what reason?"]},"close":["對方退了兩次：先說獄卒是地獄眾生，再說是畜生和鬼，最後說是業力變的外物。世親抓住「業在識裡，果也該在識裡」，就不必在識外另立獄卒了。","The opponent fell back twice: first hell-beings, then animals and ghosts, then outer matter shaped by karma. Vasubandhu holds to one point: karma is in consciousness, so its fruit should be too, and no guardians need be posited outside it."],"g":["唯識","Consciousness-only"]},{"id":"esl-c","t":["外面的世界，是極微組成的嗎？","Is the outer world made of atoms?"],"src":["《唯識二十論》","Twenty Verses on Consciousness Only"],"foe":{"a":"scholar"},"r":[{"s":["東西一直切，切到最小就是極微。極微一顆顆相合，就成了外面的世界。","Keep dividing things and you reach atoms. Atoms join one to another and make up the outer world."],"oq":["如執實有眾多極微皆共和合和集為境。","Suppose someone holds that there really are many atoms, which together combine or aggregate to form the object."],"o":[{"t":["六面各合一顆，極微就有六份，怎麼算最小？","Joined on six sides, an atom has six parts. How is it the smallest?"]},{"t":["極微太小了，一顆一顆分開都看不見。","Atoms are far too small to be seen one by one."],"re":["一顆看不見沒關係，合起來就看得見了。","One alone need not be visible. Joined together, they are."]},{"t":["凡是組合成的東西，都是無常、會散壞的。","Whatever is put together is impermanent and falls apart."],"re":["無常我同意。可是會散壞的東西，散壞以前還是有呀。","Impermanent, yes. But what falls apart was still there before it did."]}],"q":["若一極微六方各與一極微合，應成六分","If one atom joins with another atom on each of its six sides, it must have six parts."],"why":["東西要相合，就要有接觸的面。有六個面就有六份，還可以再分，就不是最小的了。","To join, a thing needs sides that touch. Six sides make six parts, and what has parts can be divided further."]},{"s":["那我改一下：極微沒有方分，彼此不相合。相合的是極微聚成的東西。","Then I will revise it: atoms have no sides and do not join. What joins is the masses they form."],"oq":["非諸極微有相合義，無方分故，離如前失；但諸聚色有相合理，有方分故。","Atoms do not join, because they have no sides, so the fault you just raised does not apply. But masses of matter can join, because they do have sides."],"o":[{"t":["離開極微沒有別的聚色，那是誰在相合？","Apart from atoms there is no separate mass. So what is joining?"]},{"t":["聚色散開以後，就看不見原來的東西了。","Once a mass has scattered, the thing we saw can no longer be seen."],"re":["散開以後的事我不爭。我說的是，聚在一起時聚色能相合。","I do not dispute what happens after it scatters. I say masses can join while together."]},{"t":["我們看成一個的東西，其實有很多部分。","What we take to be one thing actually has many parts."],"re":["對，有很多部分，所以聚色才能相合呀。","Yes, it has many parts, and that is why masses can join."]}],"q":["既異極微無別聚色，極微無合聚合者誰？","There is no mass of matter apart from the atoms. If atoms do not join, then what is it that joins when masses do?"],"why":["聚色就是一堆極微。極微都不相合，「聚色相合」就只是一句空話。","A mass is just a heap of atoms. If no atom joins, “masses join” says nothing."]},{"s":["不管相不相合，極微就是沒有方分。沒有方分，才是真正的「一」。","Whether or not atoms join, they simply have no sides. Having no sides is what makes them truly one."],"oq":["極微無合，無方分故。","Atoms do not join, because they have no sides."],"o":[{"t":["沒有方分，日光一照怎麼會有一邊是影子？","With no sides, how could sunlight leave a shadow on one side?"]},{"t":["極微如果有六面，就還可以再分成六份。","If an atom had six sides, it could still be divided into six."],"re":["所以我才說它沒有方分呀，你這是在幫我說話。","That is exactly why I say it has no sides. You are making my case."]},{"t":["極微一顆顆分開時，誰也沒有看見過。","Nobody has ever seen atoms separately, one by one."],"re":["看不看得見是一回事。我說的是它沒有方分。","Whether it can be seen is one matter. My point is that it has no sides."]}],"q":["若一極微無異方分，日輪纔舉光照觸時，云何餘邊得有影現？","If a single atom has no distinct sides, then when the sun has just risen and its light strikes the atom, how can a shadow appear on the other side?"],"why":["有影子，表示有照到的一邊和沒照到的一邊。沒有方分，就不會有影子，也擋不住別的東西。","A shadow means one side is lit and another is not. With no sides there could be no shadow, and nothing could block anything else."]}],"end":{"verse":1,"t":["極微有方分，理不應成一；無應影障無，聚不異無二。","If an atom has sides, / it cannot reasonably be one. / If it has none, there should be no shadow and no blocking. / If a mass is no different from its atoms, it has neither of the two."]},"close":["極微有方分，就不是最小的「一」；沒有方分，就沒有影子，也不能互相阻擋。兩邊都說不通，由極微組成的外境也就不能成立。","With sides, an atom is not a smallest “one.” Without sides, it casts no shadow and blocks nothing. Neither works, so an outer world made of atoms cannot be established."],"g":["唯識","Consciousness-only"]},{"id":"esl-d","t":["我親眼看見的，怎麼會沒有？","I saw it with my own eyes. How can it not be there?"],"src":["《唯識二十論》","Twenty Verses on Consciousness Only"],"foe":{"a":"merchant"},"r":[{"s":["這個杯子，我現在清清楚楚看見。親眼看見，就是最好的證明。","I see this cup quite clearly right now. Seeing it myself is the best proof there is."],"oq":["若無外境寧有此覺：我今現證如是境耶。","If there were no outer objects, how could we have this awareness: “I am now directly perceiving such an object”?"],"o":[{"t":["夢裡也覺得是親眼看見，那時並沒有外境。","In a dream you also feel you see it yourself, yet no outer object is there."]},{"t":["佛在經裡說過，有眼處，也有相對的色處。","In the sūtras the Buddha speaks of the eye and also of visible form."],"re":["佛也說有色處，這不是在幫我說話嗎？","So the Buddha speaks of form too. Doesn’t that support me?"]},{"t":["杯子也是很多因緣湊在一起，才會有的。","A cup, too, comes to be only when many conditions come together."],"re":["因緣湊成的，我同意。湊成了，我不就看見它了嗎？","Made by conditions, I agree. And once it is made, don’t I see it?"]}],"q":["如夢等時雖無外境，而亦得有如是現覺","In dreams and similar states there are no outer objects, yet we still have this same sense of directly perceiving."],"why":["「我親眼看見」這種感覺，夢裡一樣有。所以有這種感覺，不能證明外面真有東西。","The feeling “I am seeing it myself” occurs in dreams too. So having it does not prove that something is out there."]},{"s":["以前沒有真的看見過，現在怎麼會記得？我記得，就證明真的有過。","If I had never really seen it, how could I remember it? That I remember proves it was there."],"oq":["要曾現受意識能憶，是故決定有曾受境","Only what has been directly experienced can be remembered by mental consciousness. So there must have been an object that was experienced."],"o":[{"t":["先有像外境的識生起，後來記得的就是它。","First a consciousness resembling an object arose; that is what is later recalled."]},{"t":["夢裡見過的事情，醒來以後也常常會忘記。","Things seen in a dream are often forgotten once we wake up."],"re":["忘記的先不談。我說的是記得的那些：沒有真的看見過，怎麼記得？","Leave aside what is forgotten. I mean what I do remember: how could I, if I had never really seen it?"]},{"t":["過去的事已經過去，現在怎麼找也找不到。","What is past is gone, and however we search we cannot find it now."],"re":["對，現在找不到，所以我才說以前一定真的有過。","Right, it cannot be found now. That is why I say it must have been there before."]}],"q":["雖無外境，而眼識等似外境現，從此後位與念相應，分別意識似前境現","Although there are no outer objects, eye-consciousness and the rest appear as if they were outer objects. Later, joined with memory, a discriminating mental consciousness appears resembling that earlier object."],"why":["記憶需要的是「以前有過那個識」，不是「以前有過外境」。","Memory requires that there was such a consciousness before, not that there was an outer object."]},{"s":["夢醒了，自己就知道夢是假的。我現在醒著，怎麼沒發現眼前是假的？","When I wake, I know the dream was unreal. I am awake now, so why don’t I find what I see unreal?"],"oq":["如世自知夢境非有，覺時既爾，何不自知？","People know for themselves that what they saw in a dream was not there. If waking is the same, why don’t they know it for themselves?"],"o":[{"t":["還在夢裡時不知道是夢，沒有真覺也是這樣。","Inside a dream we do not know it is one; without true awakening it is the same."]},{"t":["夢裡的心被睡眠壓住，比醒著的時候弱。","In a dream the mind is weighed down by sleep and weaker than when awake."],"re":["那你是說夢和醒不一樣囉？我就是這個意思呀。","So dreaming and waking are different? That is just what I mean."]},{"t":["夢裡的東西，也只在某個地方才看得到。","Things in a dream are also seen only in one particular place."],"re":["我問的不是在哪裡看到，是我為什麼不知道它是假的。","I did not ask where it is seen. I asked why I don’t know it is unreal."]}],"q":["諸有所見皆非實有，未得真覺不能自知。","Nothing that is seen is real, but those who have not reached true awakening cannot know this for themselves."],"why":["不知道自己在做夢，不能證明那不是夢。得到無分別智才是真覺，之後生起的清淨智，會如實知道境不是真的。","Not knowing that you are dreaming does not prove you are awake. True awakening is non-discriminating wisdom; the pure wisdom that follows it truly knows that objects are unreal."]}],"end":{"verse":1,"t":["未覺不能知，夢所見非有。","Those who have not yet awakened cannot know / that what they see in a dream is not there."]},"close":["對方用親眼看見、記得、沒發現是假的，來證明有外境。世親說：夢裡也覺得親眼看見，也不知道是假的；記得的，是以前那個像外境的識。三件事都不能當作證明。","The opponent argued from seeing, from memory, and from not noticing anything unreal. In dreams too we feel we see, and do not know it is unreal; what memory recalls is an earlier consciousness resembling an object. None of the three is proof."],"g":["唯識","Consciousness-only"]},{"id":"esl-e","t":["只有識，還有善惡果報嗎？","If there is only consciousness, are there still good and evil results?"],"src":["《唯識二十論》","Twenty Verses on Consciousness Only"],"foe":{"a":"brahmin"},"r":[{"s":["沒有外境，就沒有善友惡友，也沒有正法邪法。那別人怎麼影響我？","With no outer objects there are no good or bad friends and no true or false teachings. How could others affect me?"],"oq":["既無友教，此云何成？","If there are no friends and no teachings, how can this come about?"],"o":[{"t":["別人的識和你的識，互相都是增上的助緣。","Another’s consciousness and yours act on each other as supporting conditions."]},{"t":["善業和惡業，都是自己造的，也自己承受。","Good and bad deeds are done by oneself, and one bears the result oneself."],"re":["自己造、自己受，那別人就更影響不了我了，不是嗎？","If I do it and I bear it, then others can affect me even less, can’t they?"]},{"t":["夢裡雖然沒有外境，也一樣會看見很多人。","A dream has no outer objects, yet we still see many people in it."],"re":["看見人，跟真的被人教好、教壞，是兩回事。","Seeing people is one thing. Truly being led to good or bad by them is another."]}],"q":["以諸有情自他相續諸識展轉為增上緣，隨其所應二識決定","The consciousnesses in the separate streams of oneself and other beings act on one another as contributing conditions, so the consciousnesses on both sides are determined, each in its own way."],"why":["說唯識，不是說只有我一個人。別人也有識，識和識之間可以互相影響。","Consciousness-only does not mean that only I exist. Others have consciousness too, and one can influence another."]},{"s":["照你說，夢裡和醒著一樣沒有外境。那夢裡造惡，果報也該一樣重。","You say dreaming and waking alike have no outer objects. Then evil done in a dream should bear equal fruit."],"oq":["何緣夢覺造善惡行，愛非愛果當受不同？","When good and evil deeds are done in dreams and in waking life, why should the pleasant and unpleasant results be different?"],"o":[{"t":["夢裡的心被睡眠損壞，力量弱，果報就不同。","The dreaming mind is impaired by sleep and weak, so the result differs."]},{"t":["別人的識，也能成為我們造善造惡的助緣。","Another’s consciousness can also be a condition for our good and evil deeds."],"re":["這是上一個問題的答案。我現在問的是夢和醒的差別。","That answered my last question. Now I am asking how dreaming and waking differ."]},{"t":["造過的業不會消失，等到因緣會合就受報。","Deeds do not vanish; when conditions come together their result is felt."],"re":["對，所以我才問：夢裡造的，為什麼受報不一樣？","Yes, and so I ask why what is done in a dream bears a different result."]}],"q":["在夢位心，由睡眠壞，勢力羸劣。","In a dream the mind is impaired by sleep, and its power is weak."],"why":["果報不同，是因為造業的心力強弱不同，跟有沒有外境無關。","The results differ because the mind acting is stronger or weaker, not because of any outer object."]},{"s":["如果只有識，就沒有身體。羊是被誰殺的？屠夫又怎麼會有罪？","If there is only consciousness, there is no body. Then who kills the sheep, and how is the butcher guilty?"],"oq":["若唯有識無身語等，羊等云何為他所殺？","If there is only consciousness, with no body, speech and so on, how can sheep and other animals be killed by someone else?"],"o":[{"t":["屠夫的識起變化，使羊的命根斷了。","A change in the butcher’s consciousness cuts off the sheep’s life."]},{"t":["羊也有自己的業，壽命長短不同。","The sheep has its own karma too, and lifespans differ in length."],"re":["那羊是因為自己的業死的，屠夫就沒有罪了？","So the sheep died of its own karma, and the butcher is not guilty?"]},{"t":["夢裡的心力弱，夢中殺羊果報不同。","The dreaming mind is weak, so killing a sheep in a dream bears a different result."],"re":["這個屠夫可是醒著的。","This butcher is wide awake."]}],"q":["如是由他識轉變故，令他違害命根事起。","In the same way, a transformation in one being’s consciousness brings about an event that destroys another’s life-faculty."],"why":["一方的識起變化，會讓另一方的生命相續斷掉，這就是殺。沒有外在的身體，殺業照樣成立。","A change in one being’s consciousness can break the continuity of another’s life, and that is killing. Even without an outer body, the act of killing stands."]}],"end":{"verse":1,"t":["由他識轉變，有殺害事業，如鬼等意力，令他失念等。","Through a transformation in another’s consciousness, / the act of killing takes place, / just as the mental power of ghosts and others / makes someone lose their mindfulness, and the like."]},"close":["對方擔心：說唯識，善惡因果就垮了。世親說明，識和識會互相影響，心力有強有弱，殺害也由識的變化而成立，因果一點也沒有少。","The opponent fears that consciousness-only destroys good, evil and their results. Vasubandhu answers that minds affect one another, that their strength differs, and that killing comes about through a change in consciousness. Cause and effect remain intact."],"g":["唯識","Consciousness-only"]},{"id":"cwx-a","t":["沒有我，誰受報？","Without a self, who bears the results?"],"src":["《成唯識論》","Demonstration of Consciousness Only"],"foe":{"a":"ascetic","n":["主張有我的論者","One who asserts a real self"],"demo":1,"note":["論中只說是主張有「實我」的人，沒有寫是哪一派。","The treatise says only that they assert a real self; it names no school."]},"r":[{"s":["沒有真的我，過去的事怎麼會記得？學過的、背過的、對人的恩怨，又怎麼留得下來？","Without a real self, how could we remember the past? How could what we have learned and recited, and the kindness and harm between people, stay with us?"],"oq":["實我若無，云何得有憶、識、誦、習、恩、怨等事？","If there is no real self, how can there be such things as remembering, recognizing, reciting, practicing, kindness and enmity?"],"oqb":["對手","The opponent"],"o":[{"t":["每個有情都有本識，一直相續，保持著種子。","Each being has a root consciousness that continues without break and holds the seeds."]},{"t":["記得的事會慢慢變淡，有些後來就忘記了。","What we remember slowly fades, and some of it is later forgotten."],"re":["忘掉的先不談。還記得的那些，是怎麼留下來的？","Leave aside what is forgotten. How does what we still remember stay with us?"]},{"t":["恩和怨都是無常的，仇人也可能變成朋友。","Gratitude and resentment are impermanent; an enemy may become a friend."],"re":["會變，我同意。可是沒有我，當初那份恩怨是怎麼記住的？","They change, I agree. But without a self, how was the first feeling kept in mind?"]}],"q":["然諸有情，各有本識，一類相續，任持種子，與一切法更互為因，熏習力故，得有如是憶、識等事。","Each sentient being has a root consciousness, which continues as one uniform stream and holds the seeds. It and all dharmas are causes of one another, and through the power of habituation there can be such things as remembering and recognizing."],"qb":["論主","The treatise’s author"],"why":["經歷過的事熏習本識，成為種子；本識前後相續，後來就能記起來。這樣就說得通，不必另外立一個我。","Experience habituates the root consciousness and leaves seeds there. Because it continues, we can later remember. This accounts for memory without positing a self."]},{"s":["沒有真的我，善業惡業是誰造的？果報又是誰受的？","Without a real self, who does good and evil deeds? And who bears their results?"],"oq":["若無實我，誰能造業？誰受果耶？","If there is no real self, who can perform deeds? Who receives their results?"],"oqb":["對手","The opponent"],"o":[{"t":["心和心所相續不斷，造業和受報就說得通。","Mind and mental factors continue unbroken, so action and result make sense."]},{"t":["造善業得樂報，造惡業得苦報，不會錯亂。","Good deeds bring happiness and evil deeds bring pain; the two are never mixed up."],"re":["因果不亂，我也贊成。所以我才問：是誰造、誰受？","I agree that they are not mixed up. That is why I ask who acts and who bears the result."]},{"t":["業報有的這一世受，有的要到來世才受。","Some results are felt in this life, and some only in a later one."],"re":["早受晚受，總要有一個受的。那是誰？","Sooner or later, someone must bear it. Who is that?"]}],"q":["然諸有情心、心所法因緣力故，相續無斷，造業、受果，於理無違。","The mind and mental factors of sentient beings continue without a break through the power of causes and conditions. So performing deeds and receiving their results do not go against reason."],"qb":["論主","The treatise’s author"],"why":["心和心所靠因緣的力量相續不斷，前面造業、後面受報，道理上沒有衝突。反過來，論主也說：不變的我像虛空一樣，既不能造業，也不能受報。","Mind and mental factors continue unbroken through the force of conditions, so deeds done earlier can bear results later without contradiction. The author also says that an unchanging self, like empty space, could neither act nor bear results."]},{"s":["如果沒有我，是誰在生死裡輪迴？又是誰厭離苦、求涅槃？","If there is no self, who goes round in birth and death? And who tires of suffering and seeks nirvāṇa?"],"oq":["我若實無，誰於生死輪迴諸趣？誰復厭苦求趣涅槃？","If the self is really nonexistent, who goes round through the destinies in birth and death? And who tires of suffering and seeks to reach nirvāṇa?"],"oqb":["對手","The opponent"],"o":[{"t":["身心相續不斷，隨煩惱業力輪迴，也會厭苦。","Body and mind continue, driven round by afflictions and karma, and can tire of suffering."]},{"t":["輪迴有五趣，天上的快樂也會有結束的一天。","There are five destinies, and even the joys of the heavens come to an end."],"re":["五趣我知道。我問的是：在裡面轉來轉去的，是誰？","I know the five destinies. I asked who it is that goes round in them."]},{"t":["涅槃是苦的止息，證得了就不再受生死的苦。","Nirvāṇa is the ending of suffering; one who attains it is free of birth and death."],"re":["涅槃很好。可是沒有我，是誰去求、誰去證？","Nirvāṇa is good. But without a self, who seeks it, and who attains it?"]}],"q":["然有情類，身、心相續，煩惱、業力輪迴諸趣，厭患苦故，求趣涅槃。","Sentient beings are continuing streams of body and mind. Through the power of afflictions and karma they go round through the destinies, and because they tire of suffering they seek to reach nirvāṇa."],"qb":["論主","The treatise’s author"],"why":["輪迴的是一段接一段的身心，不是一個不變的主人。身心會感到苦，所以會厭苦、會求解脫；不變的我反而做不到。","What goes round is body and mind, one moment following another, with no unchanging owner. Body and mind feel suffering, so they can tire of it and seek freedom; an unchanging self could not."]}],"end":{"verse":0,"t":["由此故知定無實我，但有諸識無始時來前滅後生，因果相續，由妄熏習，似我相現，愚者於中妄執為我。","From this we know for certain that there is no real self. There are only the consciousnesses, which since beginningless time have been ceasing and arising, one moment after another, in a continuity of cause and effect. Through deluded habituation the semblance of a self appears, and the foolish mistakenly cling to it as a self."],"by":["論主","The treatise’s author"]},"close":["對方問了三件事：記憶、造業受報、輪迴和解脫，沒有我就說不通嗎？論主回答：正因為身心會變、又前後相續，這三件事才成立；不變的我反而一件也做不到。","The opponent asked whether memory, karma with its results, and rebirth and liberation make sense without a self. The author answers that all three hold because body and mind change and yet continue. An unchanging self could do none of them."],"books":["cwx.1"],"g":["唯識","Consciousness-only"]},{"id":"gsy-a","t":["眼識看到的是什麼？","What does eye-consciousness see?"],"src":["《觀所緣緣論》","Ālambanaparīkṣā"],"foe":{"a":"scholar","n":["主張有外境的論師","A defender of outer objects"],"demo":1,"note":["論中沒有寫名字，三種主張由同一位對手代為提出。窺基《成唯識論述記》注相應段落時，指極微說為毘婆沙師、和合說為經部師、和集說為眾賢。","The treatise gives no names; one opponent voices all three views. On the parallel passages in the Cheng weishi lun, Kuiji’s commentary assigns atoms to the Vaibhāṣikas, combination to the Sautrāntikas, and aggregation to Saṃghabhadra."]},"r":[{"s":["眼識的所緣是外面的極微。極微有實體，能讓眼識生起。","The object of eye-consciousness is the atoms outside. Atoms are real, and they can give rise to eye-consciousness."],"oq":["或執極微許有實體，能生識故","Some hold that the object is the atoms, granting that they have real substance, because they can give rise to consciousness."],"oqb":["對手（執極微的一家）","The opponent (those who hold to atoms)"],"o":[{"t":["極微就算能生識，識裡也沒有它的相。","Even if atoms do cause sight, no image of them appears in it."]},{"t":["眼識要有眼根、光線等等條件，才能夠生起。","Eye-consciousness arises only with conditions such as an eye-faculty and light."],"re":["對，極微也是一個條件。我說的就是：它能生眼識。","Yes, and atoms are one of those conditions. My point is just that they produce it."]},{"t":["眼識只了別顏色，要聽聲音，得靠耳識才行。","Eye-consciousness knows only color; to hear sounds takes ear-consciousness."],"re":["各識有各識的境，我同意。我說的是：眼識的境就是極微。","Each has its own object, I agree. I say that the eye’s object is atoms."]}],"q":["極微於五識，設緣非所緣，彼相識無故，猶如眼根等。","For the five consciousnesses, atoms / may be a condition but are not the object, / because no image of them is in the consciousness, / just as with the eye-faculty and the rest."],"qb":["論主（陳那）","The author, Dignāga"],"why":["所緣緣要合兩個條件：能讓識生起，識裡又有它的相。極微就算能生識，識裡也沒有極微的相，和眼根一樣，所以不是所緣。","An objective support must meet two conditions: it gives rise to consciousness, and its image appears there. Even if atoms do the first, no image of them appears. Like the eye-faculty, they are not the object."]},{"s":["那麼，所緣就是極微和合起來的樣子。眼識生起時，帶著的正是和合的相。","Then the object is atoms in combination. When eye-consciousness arises, what it bears is the image of the combination."],"oq":["或執和合，以識生時帶彼相故","Some hold that the object is the combination, because consciousness bears its image when it arises."],"oqb":["對手（執和合的一家）","The opponent (those who hold to combination)"],"o":[{"t":["和合沒有實體，像第二月，不能生起識。","A combination is unreal, like a second moon; it cannot produce sight."]},{"t":["一顆一顆的極微，都不會在眼識裡現出樣子。","Single atoms, taken one by one, never show their image in eye-consciousness."],"re":["所以我才改說和合。和合的相，眼識裡是有的。","That is why I now say combination. Its image does appear in eye-consciousness."]},{"t":["眼識生起的時候，本來就會帶著所緣境的相。","Whenever eye-consciousness arises, it bears the image of the object it takes."],"re":["我就是這個意思：它帶著的，就是和合的相。","That is just what I mean: what it bears is the image of the combination."]}],"q":["如眼錯亂見第二月，彼無實體不能生故，如是和合於眼等識無有緣義。","When faulty eyes see a second moon, that moon has no real substance and so cannot give rise to consciousness. In the same way, a combination cannot be a condition for eye-consciousness and the rest."],"qb":["論主（陳那）","The author, Dignāga"],"why":["這一次識裡有相，和合卻沒有實體，不能讓識生起。極微缺「有相」，和合缺「能生」，各少一個條件。第二月，是眼睛有毛病時多看見的那個月亮。","This time there is an image, but a combination has no real substance and cannot give rise to consciousness. Atoms lack the image and combinations lack the power to produce; each misses one condition. The second moon is the extra moon seen by faulty eyes."]},{"s":["極微聚在一起互相幫助，每一顆都現出一種「和集相」。這個相真有，又能生起帶著它的識，兩個條件都合了。","When atoms gather and support one another, each takes on an “aggregation-characteristic.” It is real, and it produces a consciousness bearing its image, so both conditions are met."],"oq":["有執色等各有多相，於中一分是現量境，故諸極微相資各有一和集相。此相實有，各能發生似己相識，故與五識作所緣緣。","Some hold that color and the other sense objects each have many characteristics, and that one part of these is the object of direct perception. So atoms, supporting one another, each have an aggregation-characteristic. This characteristic is real, and each can produce a consciousness that resembles it. So it serves as the objective support for the five consciousnesses."],"oqb":["對手（依《成唯識論述記》指認為眾賢）","The opponent (Saṃghabhadra, according to Kuiji’s commentary on the Cheng weishi lun)"],"o":[{"t":["堅硬也真有，眼識裡卻沒有相；這也一樣。","Hardness is real too, yet sight shows no image of it; this is the same."]},{"t":["和合是假的，離開了極微，就沒有另外的實體。","A combination is not real; apart from the atoms, it has no substance of its own."],"re":["那是剛才的說法。我現在說的相，是每一顆極微真有的。","That was the last view. The characteristic I mean now really belongs to each atom."]},{"t":["當所緣緣要合乎兩個條件，少了一個都不行。","An objective support must meet two conditions, and it cannot lack either one."],"re":["我知道，所以才說和集相：它真有，識裡又有它的相。","I know. That is why I propose this one: it is real, and its image is in consciousness."]}],"q":["如堅等相雖是實有，於眼等識容有緣義，而非所緣，眼等識上無彼相故。色等極微諸和集相理亦應爾，彼俱執為極微相故。","Characteristics such as hardness are real and may be a condition for eye-consciousness and the rest. But they are not its object, because no image of them is in eye-consciousness and the rest. The same should hold for the aggregation-characteristics of atoms of color and so on, because both are held to be characteristics of atoms."],"qb":["論主（陳那）","The author, Dignāga"],"why":["對方也承認，堅硬是極微真有的相，眼識裡卻現不出來。和集相同樣是極微上的相，道理也一樣，所以還是少了「識裡有相」這個條件。","The opponent grants that hardness really belongs to atoms, yet no image of it appears in eye-consciousness. The aggregation-characteristic also belongs to atoms, so the same holds: the image is still missing."]}],"end":{"verse":1,"t":["內色如外現，為識所緣緣，許彼相在識，及能生識故。","Inner form that appears as if it were outside / is the objective support of consciousness, / because we grant that its image is in consciousness / and that it can give rise to consciousness."],"by":["論主（陳那）","The author, Dignāga"]},"close":["極微、和合、和集相，三種外境都湊不齊兩個條件。陳那說，真正的所緣緣是識裡的色，看起來像在外面：它的相就在識裡，也能讓識生起。","Atoms, combinations and the aggregation-characteristic: none of these outer objects meets both conditions. Dignāga says the true objective support is form within consciousness that appears as if outside. Its image is in consciousness, and it can also give rise to consciousness."],"books":["gsy"],"g":["唯識","Consciousness-only"]},{"id":"kosha-a","t":["過去和未來，真的有嗎？","Do the past and future really exist?"],"src":["《阿毘達磨俱舍論》","Abhidharmakośa"],"foe":{"a":"scholar","n":["毘婆沙師","A Vaibhāṣika master"],"demo":1,"note":["論中明白寫出「毘婆沙師定立去來二世實有」。","The treatise states that the Vaibhāṣika masters hold past and future to be real."],"keep":1},"r":[{"s":["識生起的時候，一定要有境。我們想得到過去、未來，可見過去、未來都真的有。","When consciousness arises, there must be an object. We can think of the past and future, so both must really exist."],"oq":["以識起時必有境故。謂必有境，識乃得生，無則不生，其理決定。","Because whenever consciousness arises there must be an object. Only when there is an object can consciousness arise; without one it does not arise. This principle is certain."],"oqb":["對手（毘婆沙師）","The opponent, a Vaibhāṣika master"],"o":[{"t":["識也能緣沒有的境，像想起已經消失的東西。","Consciousness can also take what is not, as when recalling what is gone."]},{"t":["佛說識由二緣生起，像眼識要靠眼和色。","The Buddha says consciousness arises from two conditions, as with the eye and form."],"re":["正是這樣。少了境這個緣，識就不生，所以過去的境一定有。","Exactly. Without an object as condition it cannot arise, so past objects must exist."]},{"t":["過去的已經滅了，未來的現在還沒有生起。","What is past has already ceased, and what is future has not yet arisen."],"re":["滅了、還沒生，我也這樣說。可是境如果沒有，識怎麼生起？","Ceased and not yet arisen: I say so too. But if there is no object, how does consciousness arise?"]}],"q":["故識通緣有非有境。","So consciousness can take as its object both what exists and what does not exist."],"qb":["論主（世親）","The author, Vasubandhu"],"why":["想起過去，是想起它「曾經有」的樣子，和現在親眼看見不同。所以「想得到」，不能證明它現在還實有。","To recall the past is to recall it as something that once was, which differs from seeing it now. So being able to think of it does not prove that it still really exists."]},{"s":["過去造的業，將來會有果報。過去的業如果已經沒有了，果報從哪裡來？","Past karma bears fruit in the future. If past karma no longer exists, where does the fruit come from?"],"oq":["又已謝業有當果故，謂若實無過去體者，善惡二業當果應無","Also, because karma that has passed away has a future fruit. If the past had no real existence, good and evil karma should have no future fruit."],"oqb":["對手（毘婆沙師）","The opponent, a Vaibhāṣika master"],"o":[{"t":["業引起一段相續，一路轉變，最後才生出果。","Karma starts a continuum, which keeps changing until in the end it produces the fruit."]},{"t":["業有善有惡，得到的果報也就有樂有苦。","Karma may be good or evil, and so its fruit may be pleasant or painful."],"re":["對，所以過去的業一定還在，才能得到果報。","Yes, and so the past karma must still be there for the fruit to come."]},{"t":["業成熟的時間不一樣，有的早，有的很晚。","Karma does not all ripen at one time; some ripens early and some very late."],"re":["等的這段時間，業如果已經沒有了，靠什麼來結果？","If the karma no longer exists during that wait, what produces the fruit?"]}],"q":["非經部師作如是說，即過去業能生當果，然業為先所引相續，轉變差別令當果生。","The Sautrāntika masters do not say that past karma itself can produce the future fruit. Rather, karma first sets a continuum going, and a particular transformation of that continuum causes the future fruit to arise."],"qb":["論主（世親，用經部師的說法）","The author, Vasubandhu, using the Sautrāntika account"],"why":["世親用經部師的說法回答：業滅了，它引起的相續（前後不斷的身心）還在一步步轉變，到了特別的階段就生出果。不需要過去的業一直實有。","Vasubandhu answers with the Sautrāntika account: the karma has ceased, but the continuum it set going (the unbroken stream of body and mind) keeps transforming and at a particular point yields the fruit. Past karma need not go on really existing."]},{"s":["三世的法體都有，差別在作用：還沒有作用叫未來，正有作用叫現在，作用滅了叫過去。","A dharma’s essence exists in all three times. The difference is activity: not yet active is future, active is present, no longer active is past."],"oq":["彼謂諸法作用未有名為未來，有作用時名為現在，作用已滅名為過去，非體有殊。","They say that dharmas whose activity has not yet occurred are called future, those whose activity is occurring are called present, and those whose activity has ceased are called past. Their essence does not differ."],"oqb":["對手（世友的說法，毘婆沙師所取）","The opponent (Vasumitra’s account, which the Vaibhāṣikas adopt)"],"o":[{"t":["法體一直有，作用怎麼不是一直都有？","If the essence is always there, why is its activity not always there?"]},{"t":["有為法剎那生滅，沒有哪一個能停留不動。","Conditioned things arise and cease moment by moment; not one of them stays."],"re":["生滅說的是作用。我說的是：法體三世都有。","Arising and ceasing concern activity. My claim is that the essence exists in all three times."]},{"t":["過去、現在、未來，都是就有為法來說的。","Past, present and future are all spoken of with regard to conditioned things."],"re":["我也是這樣說。就有為法的作用來分三世，有什麼不對？","I say so too. What is wrong with dividing the three times by the activity of conditioned things?"]}],"q":["若法自體恒有，應一切時能起作用，以何礙力令此法體所起作用時有時無？","If the essence of a dharma always exists, it should be able to be active at all times. What force obstructs it, so that the activity of this essence is sometimes there and sometimes not?"],"qb":["論主（世親）","The author, Vasubandhu"],"why":["法體如果三世都有，就說不出作用為什麼時有時無。說是在等因緣也不行，因為照對方的說法，因緣也是一直都有。","If the essence exists in all three times, there is no explaining why its activity comes and goes. Waiting for conditions does not help, since on this view the conditions always exist too."]}],"end":{"verse":0,"t":["謂過去世曾有名有，未來當有，有果因故。依如是義說有去來，非謂去來如現實有。","The past is said to exist because it once existed, and the future because it will exist, since there are effects and causes. In this sense we say that past and future exist. We do not say that they really exist as the present does."],"by":["論主（世親）","The author, Vasubandhu"]},"close":["毘婆沙師立三世實有，有經證也有理證。這一場取兩個理證：識要有境、業要有果；再看他們怎麼用作用區分三世。世親也說有過去未來，意思是「曾經有」和「將會有」，不是像現在這樣實有。論中最後，毘婆沙師仍然保留自己的主張。","The Vaibhāṣikas argue from scripture and from reason. This debate takes their two arguments from reason, that consciousness needs an object and karma must have its fruit, then looks at how they use activity to tell the three times apart. Vasubandhu also speaks of past and future, meaning “once was” and “will be,” not real in the way the present is. In the treatise, the Vaibhāṣikas keep their own position to the end."],"g":["俱舍","Abhidharmakośa"]},{"id":"sem-a","t":["苦是自在天造的嗎？","Is suffering made by Īśvara?"],"src":["《十二門論》","Twelve Gate Treatise"],"foe":{"a":"brahmin","n":["發問的論者","A questioner"],"demo":1,"note":["三回合的對手不是同一人：第二回合是替自在天辯護的人，第三回合是小乘論者。論中都沒有寫名字。","The opponents differ: round two is a defender of Īśvara, round three a Hīnayāna debater. None is named."]},"r":[{"s":["苦不是自己造的，那就是「他」造的。種種因緣就是「他」，苦由因緣造，不就是他造的嗎？","If suffering does not make itself, something other makes it. Conditions are that “other,” so isn’t it made by another?"],"oq":["眾緣名為他，眾緣作苦故名為他作，云何言不從他作？","Conditions are what we call “other.” Since conditions make suffering, it is said to be made by another. Why do you say it is not made by another?"],"oqb":["對手","The opponent"],"o":[{"t":["因緣也要靠別的因緣，自己做不了主。","Conditions depend on conditions too and have no power of their own."]},{"t":["苦是無常的，時時在變，不會停住。","Suffering is impermanent; it keeps changing and never stands still."],"re":["會變，我同意。我問的是：它是誰造的？","It changes, I agree. I asked who makes it."]},{"t":["造了惡業的人，將來要自己承受苦果。","Whoever does evil will have to bear the painful result in the future."],"re":["這說的是誰來受苦。我問的是：苦算不算因緣這個「他」造的？","That tells me who suffers. I asked whether conditions, as an “other,” make the suffering."]}],"q":["果從眾緣生，是緣不自在；若緣不自在，云何緣生果？","An effect arises from conditions, / but these conditions have no independent power. / If conditions have no independent power, / how can they give rise to an effect?"],"qb":["論主（引《中論》的頌）","The author, quoting a verse of the Middle Treatise"],"why":["因緣自己也是靠別的因緣才有，做不了主。既然如此，就不能說有一個獨立的「他」把苦造了出來。","Conditions exist only through other conditions and have no independent power. So there is no independent “other” that makes suffering."]},{"s":["眾生是自在天生的，苦和樂也都是祂給的。因為眾生不懂得樂的因，祂才給他們苦。","Beings are born from Īśvara, and pain and joy both come from him. They do not know the cause of joy, so he gives them pain."],"oq":["眾生從自在天生，苦樂亦從自在所生，以不識樂因，故與其苦。","Beings are born from Īśvara, and pain and joy also come from Īśvara. Because beings do not know the cause of joy, he gives them pain."],"oqb":["為自在天辯護的人","A defender of Īśvara"],"o":[{"t":["既是祂的孩子，就該用樂遮苦，不該給苦。","If they are his children, he should give joy to ward off pain."]},{"t":["人有時受苦、有時受樂，兩樣都不長久。","People feel pain at times and joy at times, and neither of them lasts."],"re":["不長久沒關係。先來的苦、後來的樂，都是自在天給的呀。","That is no problem. First the pain, then the joy: both are given by Īśvara."]},{"t":["人知道了苦，才會想要離苦、開始修行。","Only when people know suffering do they wish to leave it and begin to practice."],"re":["那祂給苦就更有道理了，你不是在幫我說話嗎？","Then he has all the more reason to give it. Aren’t you making my case?"]}],"q":["若眾生是自在天子者，唯應以樂遮苦，不應與苦。","If beings are Īśvara’s children, he should only use joy to keep pain away. He should not give them pain."],"qb":["論中的小乘論者（吉藏說：實是大乘人破，寄小乘人口說出）","The Hīnayāna speaker in the treatise (Jizang: really a Mahāyāna refutation, voiced through him)"],"why":["照對方的說法，眾生是自在天的孩子。做父親的會用樂替孩子擋苦；反過來給苦，就和這個身分合不起來。","On the opponent’s own account, beings are Īśvara’s children. A father would use joy to keep pain away; giving pain does not fit that role."]},{"s":["在那部經裡，有人問苦是自作、他作、共作，還是無因作，佛都沒有回答。那只是破四種錯誤的看法，並沒有說苦是空。","In that sūtra the Buddha gives no answer when asked whether suffering is made by self, other, both, or no cause. That only refutes four wrong views; it does not say suffering is empty."],"oq":["是故此經但破四種邪見，不說苦為空。","So this sūtra only refutes four kinds of wrong view. It does not say that suffering is empty."],"oqb":["小乘論者","The Hīnayāna debater"],"o":[{"t":["從因緣生就沒有自性，沒有自性就是空。","What arises from conditions has no nature of its own; that is empty."]},{"t":["佛在別的經裡，也說過五蘊和十二處是空。","In other sūtras, the Buddha also says the aggregates and sense fields are empty."],"re":["別的經另外再談。我問的是這一部：它哪裡說了苦是空？","Leave other sūtras aside. I asked about this one: where does it say suffering is empty?"]},{"t":["佛說法會看對象，對不同的人有不同說法。","The Buddha looks at who is listening and teaches different people differently."],"re":["我也這樣想：這部經是對裸形迦葉說的，只為破他的邪見。","I think so too: this sūtra was spoken to the naked ascetic Kāśyapa, only to refute his wrong views."]}],"q":["若從眾因緣生，則無自性，無自性即是空。","If something arises from causes and conditions, it has no nature of its own. Having no nature of its own is exactly what emptiness is."],"qb":["論主","The treatise’s author"],"why":["四種作者都破了，留下的是「苦從因緣生」。從因緣生就沒有自性，也就是空，所以這部經已經說了空。","With the four kinds of maker refuted, what stands is that suffering arises from conditions. That means it has no nature of its own, so the sūtra has already taught emptiness."]}],"end":{"verse":1,"t":["自作及他作，共作無因作，如是不可得，是則無有苦。","Made by itself, made by another, / made by both, or made without a cause: / none of these can be found, / and so there is no suffering."],"by":["論主","The treatise’s author"]},"close":["三回合各有人發問：第一位說苦是「他」造的，第二位替自在天辯護，第三位小乘論者說經裡沒有講空。論中的回答合起來是：苦只是因緣和合而生，找不到作者，也沒有自性。頌裡的「無有苦」，是說沒有實在自性的苦，不是說人不會痛。","Each round has its own speaker: one says an “other” makes suffering, one defends Īśvara, and a Hīnayāna debater says the sūtra does not teach emptiness. Taken together, the treatise’s replies say that suffering arises from conditions, with no maker and no nature of its own. “There is no suffering” in the verse means no suffering with a real nature; it does not mean that nobody hurts."],"books":["sem"],"g":["中觀、三論","Madhyamaka"]},{"id":"slx-a","t":["萬物從哪裡來？","Where do all things come from?"],"src":["《三論玄義》","Profound Meaning of the Three Treatises"],"foe":{"a":"ascetic","n":["古印度的論者","A debater of ancient India"],"demo":1,"note":["三種主張都由吉藏在論中轉述，原來是不同的人說的。","Jizang reports all three positions in the treatise; they were held by different people."]},"r":[{"s":["萬物是大自在天生出來的，滅了以後，也回到祂那裡去。","The great god Maheśvara brings forth all things, and when they perish they return to him."],"oq":["大自在天能生萬物。萬物若滅。還歸本天。","The great god Maheśvara can bring forth all things. When things perish, they return to that god."],"oqb":["對手（吉藏轉述）","The opponent, as reported by Jizang"],"o":[{"t":["人生的像人，物生的像物；萬物哪裡像天？","Humans bear humans. How do all things resemble a god?"]},{"t":["天上的眾生福報再大，用完了也會離開。","However great their merit, beings in the heavens leave once it is used up."],"re":["你說的是一般的天人。我說的是生出萬物的大自在天。","You mean ordinary heavenly beings. I mean Maheśvara, who brings forth all things."]},{"t":["萬物都是無常的，有生起就一定會有壞滅。","All things are impermanent; whatever arises is bound to perish."],"re":["對，壞滅以後就回到自在天。我說的是它從哪裡來。","Yes, and then it returns to Maheśvara. I am speaking of where it comes from."]}],"q":["人類生人則人還似人。物類生物物還似物。","Humans give birth to humans, so what is born still resembles a human. Other creatures give birth to their own kind, so what is born still resembles its kind."],"qb":["論主吉藏","Jizang, the author"],"why":["生出來的東西，和生它的是同一類。一個天卻生出千差萬別的萬物，因和果就對不上了。","What is born is of the same kind as what bears it. If one god bore things of every different kind, cause and effect would not match."]},{"s":["我一直往上追，追不到萬物是從哪裡來的。所以果是有的，卻沒有因。","I have traced things back as far as I can and found nothing they come from. So there are effects, but no cause."],"oq":["窮推萬物。無所由籍。故謂無因。","I have traced all things back as far as possible and found nothing that they come from. So I say there is no cause."],"oqb":["對手（吉藏轉述）","The opponent, as reported by Jizang"],"o":[{"t":["因果像長和短，有這一個，就有那一個。","Cause and effect are like long and short: where there is one, there is the other."]},{"t":["果報有時來得很慢，要隔很久才看得見。","Results are sometimes slow to come and may not be seen for a long time."],"re":["來得慢，也要先有因才行。可是我就是追不到那個因。","Slow or not, there must first be a cause, and that is what I cannot find."]},{"t":["萬物一直在變，今天的和昨天的已經不同。","Things keep changing; what is here today already differs from yesterday."],"re":["它會變，我也看見了。我說的是：找不到它的因。","I see that they change. My point is that I cannot find their cause."]}],"q":["因果相生猶長短相形。既其有果。何得無因。如其無因。何獨有果。","Cause and effect give rise to each other, just as long and short take shape against each other. If there is an effect, how can there be no cause? If there is no cause, how can there be an effect by itself?"],"qb":["論主吉藏","Jizang, the author"],"why":["「果」是對著「因」說的，就像「長」是對著「短」說的。承認有果，就已經承認有因。","“Effect” is said in relation to “cause,” just as “long” is said in relation to “short.” To grant an effect is to grant a cause."]},{"s":["人只有這一世，像草木一樣，枯了就沒有了，哪裡還有來生？","We have only this one life. Like grass and trees, once we wither we are gone. What next life could there be?"],"oq":["唯有現在更無後世。類如草木盡在一期。","There is only the present life and no life to come. We are like grass and trees, which end after a single span."],"oqb":["對手（吉藏轉述）","The opponent, as reported by Jizang"],"o":[{"t":["柴燒完了，火會傳下去；身壞了，識還相續。","The body decays but consciousness continues, like fire to a new log."]},{"t":["人身很難得，這一世有機會，就要好好修行。","A human body is hard to obtain, so we should practice well while we have this life."],"re":["正因為只有這一世，才更要珍惜，這和我說的不衝突。","With only this one life, we should value it all the more. That fits what I say."]},{"t":["人人都會老、會死，沒有誰能一直活下去。","Everyone grows old and dies; nobody is able to go on living forever."],"re":["對，我也這樣說。我問的是：死了以後，還有沒有？","Yes, I say so too. I asked whether there is anything after death."]}],"q":["不得見形朽於一生。便謂識神俱喪。火窮於一木。乃曰終期都盡矣。","You cannot see a body decay after one lifetime and then say that the conscious spirit perishes with it, or see a fire burn out on one piece of wood and then say that the time has come when all fire is ended."],"qb":["論主吉藏引慧遠法師的話","Jizang, quoting Master Huiyuan"],"why":["這是引慧遠法師的比喻，用來破「死了什麼都沒有」。慧遠的原話是「神」由這個身體傳到下一個身體。本題用「心識前後相續」來說明，這是編者的解釋，不是慧遠的原話；也不要理解成有一個不變的我。","This comparison, quoted from Master Huiyuan, refutes the view that death ends everything. Huiyuan’s own words speak of the “spirit” passing from one body to the next. Reading this as a continuity of consciousness is the editors’ explanation, not his wording; it should not be taken as an unchanging self."]}],"end":{"verse":0,"t":["夫善招樂報。惡感苦果。","Good brings joy as its reward. Evil brings suffering as its result."],"by":["論主吉藏","Jizang, the author"]},"close":["對方說過三種看法：萬物由一個天生出來、萬物沒有因、死了就什麼都沒有。吉藏的回答都回到因果：果和因要相應，有果就有因，這一世的因也會有後來的果。","Three views were put forward: one god brings forth all things, things have no cause, and death ends everything. Jizang’s answers all return to cause and effect: the two must match, an effect implies a cause, and what is done in this life has results to come."],"books":["slx"],"g":["中觀、三論","Madhyamaka"]},{"id":"zd-a","t":["真的有十方佛嗎？","Are there really Buddhas in the ten directions?"],"src":["《大智度論》","Mahāprajñāpāramitā-upadeśa"],"foe":{"a":"scholar","n":["主張只有一佛的論者","One who holds there is only one Buddha"],"demo":1,"note":["論中的「問曰」一方，沒有寫出名字。","The questioner in the treatise, who is not named."]},"r":[{"s":["只有釋迦牟尼一位佛。佛只出在我們這個世界，別的世界沒有佛。","There is only one Buddha, Śākyamuni. A Buddha appears only in our world; the others have none."],"oq":["唯有釋迦牟尼一佛，無十方佛。","There is only one Buddha, Śākyamuni. There are no Buddhas of the ten directions."],"oqb":["對手","The opponent"],"o":[{"t":["別的世界也有老病死，就有佛出世的因緣。","Other worlds have old age, illness and death too, so Buddhas have cause to appear there."]},{"t":["釋迦佛有神通，能變化出許多佛到十方去。","Through his powers, Śākyamuni can send forth many transformed Buddhas everywhere."],"re":["我也這樣說：十方看到的，都是這一位佛變化的。","That is what I say: those seen in the ten directions are all transformations of this one Buddha."]},{"t":["佛出世很難得，遇到了就要好好聽法修行。","A Buddha seldom appears, so when we meet one we should listen well and practice."],"re":["這麼難得，不正好說明只有這一位嗎？","If it is so rare, doesn’t that show there is only this one?"]}],"q":["如是十方世界皆有佛出因緣，何以故獨言「此間有佛，餘處無」耶？","So the worlds of the ten directions all have the causes and conditions for a Buddha to appear. Why do you say that only this place has a Buddha and other places have none?"],"qb":["論主","The treatise’s author"],"why":["佛出世，是為了度有老病死苦的眾生。別的世界一樣有這些苦，就沒有理由說只有這裡才有佛。","A Buddha appears in order to free beings from old age, illness and death. Other worlds have the same suffering, so there is no reason to say that only this one has a Buddha."]},{"s":["經裡佛說過：九十一劫中只有三個劫有佛，其他的劫都沒有佛，很可憐。如果有十方佛，怎麼會這樣說？","In a sūtra the Buddha says that of ninety-one eons only three had Buddhas, and the rest, sadly, had none. Why say that if there are Buddhas in all directions?"],"oq":["若有十方佛，何以故言「餘劫無佛，甚可憐愍」？","If there are Buddhas of the ten directions, why did the Buddha say, “The other eons have no Buddha, and this is most pitiable”?"],"oqb":["對手","The opponent"],"o":[{"t":["那是說這一個佛世界，不是說其他的世界。","That was said about this one Buddha-world, not about all the others."]},{"t":["劫的時間很長，不是用年月能算得清的。","An eon is so long that it cannot be counted in years or months."],"re":["劫很長，我承認。我問的是：經上為什麼說那些劫沒有佛？","Long, I agree. I asked why the sūtra says those eons had no Buddha."]},{"t":["過去有無量的佛，未來也會有無量的佛。","There were countless Buddhas in the past, and there will be countless more."],"re":["過去未來我不爭。我問的是：經上為什麼說那些劫沒有佛？","I do not dispute past or future. I asked why the sūtra says those eons had no Buddha."]}],"q":["為一佛世界故，不為一切餘諸世界。","That was said about the world of one Buddha, not about all the other worlds."],"qb":["論主","The treatise’s author"],"why":["佛說「那些劫沒有佛」，範圍是一位佛教化的這個世界。拿來說別的世界也沒有佛，就超出經文的意思了。","When the Buddha said those eons had no Buddha, he meant this world, the field of one Buddha’s teaching. To apply it to other worlds goes beyond what the sūtra says."]},{"s":["如果十方真有無量的佛和菩薩，現在這麼多眾生墮在三惡道，祂們為什麼不來？","If there really are countless Buddhas and bodhisattvas, and so many beings now fall into the three evil destinies, why don’t they come?"],"oq":["若有十方無量諸佛及諸菩薩，今此眾生多墮三惡道中，何以不來？","If there are countless Buddhas and bodhisattvas in the ten directions, why don’t they come, now that so many beings are falling into the three evil destinies?"],"oqb":["對手","The opponent"],"o":[{"t":["佛菩薩來了，只是眾生罪障重，看不見。","They do come, but beings’ grave offenses keep them from seeing."]},{"t":["三惡道的苦，是眾生自己的惡業感來的。","The pain of the three evil destinies comes from beings’ own evil deeds."],"re":["業是自己造的，我同意。可是佛菩薩有慈悲，怎麼不來呢？","The deeds are their own, I agree. But Buddhas and bodhisattvas are compassionate, so why don’t they come?"]},{"t":["佛有大慈悲心，對一切眾生都平等看待。","The Buddhas have great compassion and look on all beings equally."],"re":["既然慈悲又平等，就更應該來了，怎麼沒有看見？","Compassionate and impartial? Then they should surely come. Why don’t we see them?"]}],"q":["眾生罪重故，諸佛菩薩雖來不見。","Because beings’ offenses are heavy, they do not see the Buddhas and bodhisattvas even when they come."],"qb":["論主","The treatise’s author"],"why":["論裡打了比方：太陽出來，盲人看不見；打雷了，聾人聽不到。看不見佛，不能證明佛沒有來。","The treatise compares it to a blind person when the sun is out, or a deaf person when thunder rolls. Not seeing the Buddhas does not prove that they have not come."]}],"end":{"verse":0,"t":["如是眾生心清淨則見佛；若心不淨則不見佛。","In the same way, when beings’ minds are pure, they see the Buddha. If their minds are not pure, they do not see the Buddha."],"by":["論主","The treatise’s author"]},"close":["對方用「只有一佛」、經文說「無佛」、沒有看見佛來，懷疑十方佛。論主說明：各處眾生都有苦，經文講的是一個佛世界，看不見是因為心不清淨。","The opponent doubts the Buddhas of the ten directions because he holds there is one Buddha, because a sūtra says “no Buddha,” and because none is seen to come. The author answers that beings suffer everywhere, that the sūtra speaks of one Buddha-world, and that an impure mind does not see."],"books":["zd.9"],"g":["中觀、三論","Madhyamaka"]},{"id":"bl-a","t":["泥土裡，早就有瓶子了嗎？","Is the pot already in the clay?"],"src":["《百論》","Hundred Treatise"],"foe":{"a":"brahmin","n":["數論派論者","A Sāṃkhya debater"],"demo":1,"note":["論中這一品只寫「外曰」；吉藏《百論疏》說，主張因中有果的是僧佉，也就是數論派。","This chapter says only “the outsider.” Jizang’s commentary attributes the view that the effect is in the cause to the Sāṃkhya school."]},"r":[{"s":["泥裡本來就有瓶。要是泥裡先前沒有瓶，泥就不能當瓶的因了。","The pot is already in the clay. If it were not there beforehand, clay could not be the cause of a pot."],"oq":["因中先有果，因有故","The effect is already in the cause, because there is a cause."],"oqb":["對手（外曰）","The opponent (“the outsider says”)"],"o":[{"t":["瓶破了，果沒有了，那也該說因中無果。","The pot breaks and the effect is gone, so the clay should contain none."]},{"t":["要有泥、有水、有陶師，才做得成瓶子。","It takes clay and water, and a potter as well, before a pot can be made."],"re":["要有助緣，我不反對。可是瓶還是從泥裡出來的。","Other conditions help, I agree. But the pot still comes out of the clay."]},{"t":["瓶子燒好了，就可以拿來裝水、裝油。","Once a pot has been fired, it can be used to hold water or oil."],"re":["瓶有什麼用先不談。我說的是：它早就在泥裡了。","Leave its uses aside. I say it was already in the clay."]}],"q":["若因先有果故有果，果無故因無果","If there is an effect because it was already in the cause, then when the effect is gone, there is no effect in the cause."],"qb":["論主（提婆）","The author, Āryadeva"],"why":["對方看見瓶從泥出來，就說瓶先在泥裡。照這個推法，瓶破了、沒有了，也該說泥裡沒有瓶。","The opponent sees a pot come from clay and says it was in the clay beforehand. By the same reasoning, once the pot is broken and gone, the clay should be said to contain no pot."]},{"s":["泥和瓶本來就是一個東西，只是樣子變了。所以瓶破了，也不能說因中沒有果。","Clay and pot are one thing; only the shape changes. So even when the pot breaks, you cannot say the effect is not in the cause."],"oq":["因果一故","Because cause and effect are one."],"oqb":["對手（外曰）","The opponent (“the outsider says”)"],"o":[{"t":["泥就是瓶，瓶便不在未來，三世就亂了。","If clay is the pot, no pot lies in the future, and time breaks down."]},{"t":["泥和瓶都是因緣和合的，沒有一個長久。","Clay and pot both come about through conditions, and neither one lasts forever."],"re":["會壞，我同意。可是壞來壞去，還是同一個東西在變。","They break, I agree. But through all that, it is one and the same thing changing."]},{"t":["同樣的泥，手藝不同，做的瓶也不一樣。","From the same clay, potters with different skills make different pots."],"re":["瓶做得好不好是一回事。做成怎樣，它都還是泥。","How well it is made is another matter. However it turns out, it is still clay."]}],"q":["若因果一，無未來","If cause and effect are one, there is no future."],"qb":["論主（提婆）","The author, Āryadeva"],"why":["泥在現在，瓶在未來。兩個如果是一個，瓶現在就有了，便沒有未來；沒有未來，也就談不上現在和過去。","The clay is present and the pot is future. If they were one, the pot would exist now and there would be no future; without a future, there is no present or past to speak of."]},{"s":["你不許因中有果，那就是因中沒有果。因滅了，果接不上，這不是落入斷滅了嗎？","You deny that the effect is in the cause, so the cause must have none. When the cause ends, nothing carries on. Isn’t that annihilation?"],"oq":["汝破有果故有斷過","You deny that the effect exists in the cause, so you commit the fault of annihilation."],"oqb":["對手（外曰）","The opponent (“the outsider says”)"],"o":[{"t":["種子生芽，所以不斷；種子壞了，所以不常。","Seed leads on to sprout, so nothing is cut off; the seed perishes, so it is not permanent."]},{"t":["果如果已經在因裡，就不必再生出來一次了。","If the effect is already in the cause, it has no need to arise all over again."],"re":["這是在破「有」。破了「有」，不正好落到「無」那一邊嗎？","That refutes “existing.” Having refuted it, haven’t you landed on the side of “not existing”?"]},{"t":["斷見和常見都偏在一邊，佛法兩個都不贊成。","Annihilation and permanence are both extremes, and the Buddha accepts neither."],"re":["你不贊成斷見，我知道。我問的是：你的說法怎麼避得開？","I know you reject annihilation. I asked how your own position avoids it."]}],"q":["續故不斷，壞故不常","Because there is continuity, it is not cut off. Because the cause perishes, it is not permanent."],"qb":["論主（提婆）","The author, Āryadeva"],"why":["從種子到芽，前後接續，所以不是斷；種子自己壞了，沒有原樣留下，所以不是常。破「因中有果」，不必改說「因中無果」。","From seed to sprout there is continuity, so nothing is cut off. The seed itself perishes, so nothing stays the same. To refute “the effect is in the cause” is not to assert “the cause has no effect.”"]}],"end":{"verse":0,"t":["諸佛說十二分因緣生法，離因中有果、無果故不著斷常，行中道入涅槃。","The Buddhas teach that things arise through the twelve links of dependent arising. They leave behind both “the effect is in the cause” and “the effect is not in the cause,” so they do not cling to annihilation or permanence. They walk the Middle Way and enter nirvāṇa."],"by":["釋論（婆藪開士）","The commentary, by Vasu"]},"close":["對方先說瓶在泥裡，再說泥和瓶是一個，最後擔心不這樣說就會落入斷滅。提婆的回答：因緣前後相續，不必先有果，也不會斷。","The opponent says the pot is in the clay, then that the two are one, and finally fears that anything else means annihilation. Āryadeva answers that causes and conditions continue one after another: the effect need not exist beforehand, and nothing is cut off."],"books":["bl"],"g":["中觀、三論","Madhyamaka"]},{"id":"bxl-a","t":["說空，為何又說佛性？","If all is empty, why teach buddha-nature?"],"src":["《究竟一乘寶性論》","Ratnagotravibhāga"],"foe":{"a":"youth","n":["請問的學子","A student with questions"],"demo":1,"note":["論中的「問曰」一方，是來請教的，沒有寫出名字。","The questioner in the treatise comes to learn and is not named."],"asks":1},"r":[{"s":["想請問您：怎麼知道一切眾生都有如來藏呢？","May I ask you: how do we know that all beings have the tathāgatagarbha?"],"oq":["云何得知一切眾生有如來藏？","How do we know that all beings have the tathāgatagarbha?"],"oqb":["請問者","The questioner"],"o":[{"t":["眾生不離佛的智慧，清淨的體性沒有兩樣。","Never apart from the Buddhas’ wisdom, beings share one pure nature."]},{"t":["眾生還有很多煩惱，要修行才能斷除乾淨。","Beings still have many afflictions and must practice to remove them all."],"re":["這我明白。正因為眼前都是煩惱，才想請問：怎麼知道裡面有如來藏？","I understand. Seeing so many afflictions is why I ask: how do we know the tathāgatagarbha is within?"]},{"t":["佛出世說法，是為了讓一切眾生得到利益。","A Buddha appears and teaches in order to benefit every living being."],"re":["佛的慈悲，我很感念。只是想知道：眾生自己本來就有嗎？","I am grateful for that compassion. I only wish to know whether beings have it in themselves."]}],"q":["一切眾生界，不離諸佛智，以彼淨無垢，性體不二故。","The whole realm of beings / is never apart from the wisdom of the Buddhas, / because that realm is pure and without stain, / and its nature is not two."],"qb":["論主","The treatise’s author"],"why":["佛的智慧遍及一切眾生，眾生的體性本來清淨，和佛沒有兩樣。煩惱是後來蓋上的，沒有改變這個體性。","The Buddhas’ wisdom is never apart from any being, and the nature of beings is originally pure, not different from the Buddhas’. Afflictions cover it but do not change it."]},{"s":["別的經都說一切皆空，像雲、像夢、像幻。為什麼這裡卻說有真如佛性呢？","Other sūtras say that all is empty, like clouds, dreams and illusions. Why does this text say there is suchness, buddha-nature?"],"oq":["餘修多羅中皆說一切空，此中何故說有真如佛性？","The other sūtras all say that everything is empty. Why does this text say that there is suchness, buddha-nature?"],"oqb":["請問者","The questioner"],"o":[{"t":["為了讓人不怯弱、不輕慢，離開五種過失。","So that people let go of timidity, contempt for others, and the rest of five faults."]},{"t":["有為法像夢、像幻，是因緣生的，不實在。","Conditioned things are like dreams and illusions, born of conditions and unreal."],"re":["是的，別的經也這樣教。那麼這裡為什麼又要說「有」呢？","Yes, other sūtras teach this too. Then why does this text say that something “is”?"]},{"t":["佛性被煩惱蓋住，像黃金掉進髒東西裡。","Buddha-nature is covered by afflictions, like gold that has fallen into filth."],"re":["這個比喻我記下了。只是既然說空，為什麼還要說有佛性呢？","I will remember that comparison. But if all is empty, why speak of buddha-nature at all?"]}],"q":["以有怯弱心，輕慢諸眾生，執著虛妄法，謗真如實性，計身有神我，為令如是等，遠離五種過，故說有佛性。","Some have timid minds, / some look down on other beings, / some cling to false and unreal things, / some slander the true nature of suchness, / and some suppose there is a self in the body. / To help people like these / leave the five faults far behind, / it is taught that there is buddha-nature."],"qb":["論主","The treatise’s author"],"why":["不知道有佛性，有人覺得自己做不到，有人看不起別人。說佛性，是要人離開五種過失；其中一種正是「計身有神我」，所以佛性不是在說有一個我。","Not knowing of buddha-nature, some think they cannot succeed and others look down on people. It is taught to remove five faults. One of the five is believing in a self in the body, so buddha-nature does not mean such a self."]},{"s":["佛不生不滅，是無為法。無為法不造作，怎麼能自然不停地教化眾生呢？","The Buddha neither arises nor ceases and is unconditioned. The unconditioned does not act, so how can he teach beings naturally and without rest?"],"oq":["無為法者不修行業。云何自然不休息常教化眾生事？","What is unconditioned does not engage in action. How then can he teach and transform beings always, naturally and without rest?"],"oqb":["請問者","The questioner"],"o":[{"t":["像天鼓自己會響，佛不必用力也能利益眾生。","As a heavenly drum sounds by itself, the Buddha helps beings without any effort."]},{"t":["佛的法身不是造作出來的，所以不生不滅。","The Buddha’s Dharma body is not made by anything, so it neither arises nor ceases."],"re":["我也是這樣了解的。正因為不造作，才不明白怎麼教化。","I understand it so too. It is because nothing is done that I do not see how he teaches."]},{"t":["涅槃也是無為法，離開了一切的苦。","Nirvāṇa is unconditioned too, and it is free from every kind of suffering."],"re":["涅槃離苦，我也相信。我不明白的是：不造作，怎麼能教化呢？","I trust that it is. What I do not see is how he can teach without acting."]}],"q":["帝釋妙鼓雲，梵天日摩尼，響及虛空地，如來身亦爾。","Indra, the wondrous drum, the clouds, / Brahmā, the sun, the maṇi jewel, / an echo, empty space and the earth: / the Tathāgata’s body is also like these."],"qb":["論主","The treatise’s author"],"why":["論主舉了九個比喻，像天鼓、雲雨、太陽、摩尼寶珠、大地。它們不必刻意用力，各自都有作用；佛教化眾生也是這樣，自然而不停。","The author gives nine comparisons, among them the heavenly drum, rain clouds, the sun, the maṇi jewel and the earth. None of them strives, yet each has its effect. The Buddha teaches beings in the same way, naturally and without rest."]}],"end":{"verse":1,"t":["依一切諸佛，平等法性身，知一切眾生，皆有如來藏。","Because of the body of Dharma-nature, / in which all Buddhas are equal, / we know that all beings / have the tathāgatagarbha."],"by":["論主","The treatise’s author"]},"close":["這一場是請教。三個問題問到：如來藏從哪裡知道、說空為什麼又說有、不造作怎麼度眾生。說空，是說煩惱、業這些有為法虛妄不實；說佛性，是讓人有信心，也不看輕別人。","This was a request for teaching. The student asked how the tathāgatagarbha is known, why buddha-nature is taught alongside emptiness, and how beings are helped without striving. Emptiness means that conditioned things such as afflictions and karma are unreal; buddha-nature gives people confidence and keeps them from looking down on others."],"books":["bxl"],"g":["佛性、如來藏","Buddha-nature"]},{"id":"fxl-a","t":["有人永遠不能成佛嗎？","Are there people who can never become Buddhas?"],"src":["《佛性論》","Treatise on Buddha Nature"],"foe":{"a":"scholar","n":["有部論師","A Sarvāstivāda master"],"demo":1,"note":["論中寫作「毘曇薩婆多等諸部」，也就是說一切有部等。","The treatise names “the Abhidharma Sarvāstivādins and other schools.”"]},"r":[{"s":["眾生有的粗劣、有的殊勝，差別這麼多。可見有的有佛性，有的沒有佛性。","Some beings are coarse and some are fine, in so many ways. So some must have buddha-nature and some must not."],"oq":["眾生既有種種麁妙不同，故知理有有性、無性。","Since beings differ in so many ways, some coarse and some fine, we know that some must have buddha-nature and some must not."],"oqb":["對手（執無性的一方）","The opponent, who holds that some lack buddha-nature"],"o":[{"t":["照這樣推，不也該有六根全無的眾生嗎？","By that reasoning, shouldn’t there also be beings with no sense faculties at all?"]},{"t":["眾生根機不同，佛就用不同的方法來教。","Beings differ in capacity, so the Buddha teaches them in different ways."],"re":["根機為什麼不同？我說，就是因為有的有佛性、有的沒有。","And why do they differ? Because, I say, some have buddha-nature and some do not."]},{"t":["不管眾生是好是壞，佛都用慈悲心對待。","Whether beings are good or bad, the Buddha treats them all with compassion."],"re":["佛的慈悲平等，我同意。可是眾生自己的性，不一定一樣。","The Buddha’s compassion is equal, I agree. But the natures of beings may still differ."]}],"q":["汝信有眾生種種麁妙等界，即令信有無性眾生者，亦應信有無根眾生耶？","You believe that beings are of many kinds, coarse and fine, and so you believe that some beings have no buddha-nature. Shouldn’t you then also believe that some beings have no sense faculties?"],"qb":["論主一方（論中作「明有佛性者」）","The author’s side (in the text, “one who explains that buddha-nature exists”)"],"why":["對方從「有差別」推到「有人沒有佛性」。用同一個推法，也會推出有完全沒有六根的眾生，這是對方自己不肯接受的。","The opponent argues from “beings differ” to “some lack buddha-nature.” The same reasoning would yield beings with no sense faculties at all, which he himself will not accept."]},{"s":["這不能比。說有無根的眾生，有兩種過失。一是太過：沒有六根還叫眾生，草木也成了眾生。二是不及：眾生本來是就六根說的，沒有六根，誰是眾生？所以我不信。","You cannot compare them. Beings without faculties involve two faults. It proves too much: grass and trees would be beings. It leaves too little: a being is defined by its six faculties, so without them, what is the being? So I reject them."],"oq":["汝以有根無根例我有性無性，是義不然。","You compare having or lacking sense faculties with my view of having or lacking buddha-nature. That argument is not right."],"oqb":["對手（執無性的一方）","The opponent, who holds that some lack buddha-nature"],"o":[{"t":["說有人無佛性，也有太過、不及兩種過失。","To say some lack buddha-nature also proves too much and leaves too little."]},{"t":["六根不全的人也是眾生，佛一樣會度他們。","People with impaired faculties are beings too, and the Buddha liberates them as well."],"re":["六根不全，還是有根。我說的是完全沒有六根。","Impaired faculties are still faculties. I am speaking of having none at all."]},{"t":["六根是無常的，會老也會壞，不能當依靠。","The six faculties are impermanent; they age and fail, and we cannot rely on them."],"re":["六根會壞，我同意。可是這和有沒有無性眾生，是兩回事。","They fail, I agree. But that has nothing to do with whether some lack buddha-nature."]}],"q":["汝既不信有無根眾生，那忽信有無性眾生？以二失同故。","You do not believe that there are beings without sense faculties. How then can you believe that there are beings without buddha-nature? The same two faults apply to both."],"qb":["論主一方（論中作「明有佛性者」）","The author’s side (in the text, “one who explains that buddha-nature exists”)"],"why":["論主一方說，立無性眾生也有這兩種過失。太過：只有聖人變凡夫，沒有凡夫能成聖。不及：沒有佛性，也就沒有空性；沒有空性就沒有無明，沒有無明就沒有業報，也就沒有眾生可說。同樣的過失，不能只拿來否定無根眾生。","The author’s side says that positing beings without buddha-nature brings the same two faults. Too much: sages could become ordinary, but no ordinary person could become a sage. Too little: without buddha-nature there is no emptiness, without emptiness no ignorance, without ignorance no karma and result, and so no beings at all. He cannot use these faults against one view only."]},{"s":["如果人人都有佛性，佛為什麼在經裡說，有的眾生不住於性，永遠不入涅槃？","If all have buddha-nature, why does the Buddha say in a sūtra that some beings do not abide in the nature and never enter nirvāṇa?"],"oq":["若爾，云何佛說眾生不住於性、永無般涅槃耶？","If so, why does the Buddha say that some beings do not abide in the nature and never enter nirvāṇa?"],"oqb":["對手（執無性的一方）","The opponent, who holds that some lack buddha-nature"],"o":[{"t":["佛這樣說，是要人放下對大乘的憎惡和背棄。","The Buddha meant to turn people from hating and rejecting the Mahāyāna."]},{"t":["佛說的話是真實的，佛弟子都應當要信受。","The Buddha’s words are true, and his disciples should trust and accept them."],"re":["我正是信受佛的話，才說有人永遠不入涅槃。","I do trust them. That is why I say some never enter nirvāṇa."]},{"t":["眾生都想要離苦得樂，只是不一定懂得方法。","All beings want to leave pain and find joy, though they may not know the way."],"re":["想離苦是一回事。經上那句話，你怎麼解釋？","Wanting to is one thing. How do you explain that line in the sūtra?"]}],"q":["若憎背大乘者。此法是一闡提因，為令眾生捨此法故。若隨一闡提因，於長時中輪轉不滅。以是義故，經作是說。","Hating and rejecting the Mahāyāna is the cause of being an icchantika. The Buddha said this so that beings would give it up. Those who follow this cause keep circling in birth and death for a long time without a break. That is why the sūtra speaks in this way."],"qb":["論主","The treatise’s author"],"why":["憎背大乘，會讓人長久在生死裡輪轉。論中說，憎背大乘是成為一闡提（斷善根、不信正法的人）的因；佛用重話勸人捨掉它。「永無」說的是時間很長，不是說這個人沒有佛性。","Hating and rejecting the Mahāyāna keeps a person circling in birth and death for a very long time. The treatise calls such rejection the cause of being an icchantika, one cut off from good roots and faith; the Buddha used strong words so people would give it up. “Never” points to the great length of time, not to a lack of buddha-nature."]}],"end":{"verse":0,"t":["若依道理，一切眾生皆悉本有清淨佛性，若永不得般涅槃者，無有是處。","According to reason, all beings originally have pure buddha-nature. That any of them could never attain nirvāṇa is impossible."],"by":["論主","The treatise’s author"]},"close":["對方從眾生的差別和佛說過的話，主張有人沒有佛性。論主一方用「無根眾生」反問，指出同樣的推法會推出他不接受的結果，再說明佛那句話的用意：是勸人回頭，不是把誰排除在外。","The opponent argues from differences among beings and from the Buddha’s own words. The author’s side counters with beings without faculties, showing that the same reasoning leads where he will not go, then explains why the Buddha spoke so: to turn people back, not to shut anyone out."],"books":["fxl"],"g":["佛性、如來藏","Buddha-nature"]}];
 const DB_PT = 1, DB_PT_FIRST = 1, DB_PT_ALL = 5, DB_N = 3;
 let dbS = null; // { d, at, order: [[選項順序]×3], miss: [[選錯過的]×3], last, won }
+let dbFold = null; // 清單上打開的那幾部；null＝還沒動過
 const dbBest = id => ((S.dbt || {})[id] || 0) - 1; // -1＝還沒辯過
-const dbWho = d => ({ k: d.who, v: jfHash(d.id) });
-const dbOn = () => view === 'judge' && !!dbS;
+const DB_FACE = { ascetic: 'debater', youth: 'student', scholar: 'scholar', merchant: 'merchant', brahmin: 'brahman' }; // 對手圖 → 沒有圖時的 SVG 頭像
+const dbWho = d => ({ k: DB_FACE[d.foe.a], v: jfHash(d.id) });
+const dbName = d => T(...(d.foe.n || ARN_FOES[d.foe.a]));
+const DB_BAR0 = .4, DB_BAR_FIRST = .2, DB_BAR_LATE = .12; // 推進條：開場、一次答到、追問後才答到；三回合都一次答到剛好推滿
 
 function dbStart(id) {
   const d = DEBATES.find(x => x.id === id); if (!d) return;
-  jz = null;
-  dbS = { d, at: 0, order: d.r.map(r => shuffle(r.o.map((_, i) => i))), miss: d.r.map(() => []), last: null, won: false };
+  jz = null; arnReset(); arnWarm();
+  dbS = { d, at: 0, order: d.r.map(dbOrder), miss: d.r.map(() => []), last: null, won: false };
   dbPage(); scrollTo(0, 0);
 }
+const dbOrder = r => shuffle(r.o.map((_, i) => i));
 function dbPick(i) {
-  if (!dbOn() || dbS.won || dbS.at >= DB_N || dbS.miss[dbS.at].includes(i)) return;
+  if (view !== 'judge' || !dbS || dbS.won || dbS.at >= DB_N || dbS.miss[dbS.at].includes(i)) return;
   if (i === 0) { dbS = { ...dbS, won: true, last: null }; meritChime(); dbPage(); scrollTo(0, 0); return; }
   dbS = { ...dbS, last: i, miss: dbS.miss.map((m, k) => (k === dbS.at ? [...m, i] : m)) };
   dbPage(); scrollTo(0, 0);
@@ -8622,71 +9045,232 @@ function dbNext() {
 }
 const dbLeave = () => { dbS = null; judgePage(); scrollTo(0, 0); };
 
-// 「辯論」頁上的五場清單
+// 清單：分組在 debates.py 的 GROUPS；先打開還沒辯過的第一組
 const dbStatus = id => { const b = dbBest(id); return b < 0 ? T('還沒辯過', 'Not yet tried') : b === DB_N ? T('三回合都一次答到', 'All three on the first try') : !b ? T('辯過了，還沒一次答到', 'Done; none on the first try yet') : T(`最好：一次答到 ${b} 回合`, `Best: ${b} of ${DB_N} on the first try`); };
-const dbListHtml = () => `<p class="h2">${T('三回合攻防', 'Three-round debates')}</p>
+const dbGroups = () => Object.entries(DEBATES.reduce((m, d) => ({ ...m, [d.g[0]]: [...(m[d.g[0]] || []), d] }), {}));
+function dbListHtml() {
+  const groups = dbGroups(), next = DEBATES.find(d => dbBest(d.id) < 0) || DEBATES[0], open = dbFold || [next.g[0]];
+  const row = d => `<li><button data-db="${d.id}">${arnBust(d.foe.a, jfFig(dbWho(d), 'say'))}<span class="agt"><b>${esc(T(...d.t))}</b><small>${esc(T(...d.src))}・${dbStatus(d.id)}</small></span><span class="go" aria-hidden="true">›</span></button></li>`;
+  return `<p class="h2">${T('三回合攻防', 'Three-round debates')}</p>
     <p class="note">${T('對方提出理由，你選一個回應。三個選項說的都對，但只有一個答到他的問題。', 'Your opponent gives a reason and you choose a reply. All three replies are true, but only one answers the point.')}</p>
-    <ul class="agl dbl">${DEBATES.map(d => `<li><button data-db="${d.id}">${jfFig(dbWho(d), 'say')}<span class="agt"><b>${esc(T(...d.t))}</b><small>${esc(T(...d.src))}・${dbStatus(d.id)}</small></span><span class="go" aria-hidden="true">›</span></button></li>`).join('')}</ul>`;
+    ${groups.map(([key, ds]) => { const n = ds.filter(d => dbBest(d.id) >= 0).length; return `<details class="dbg" data-dbg="${esc(key)}"${open.includes(key) ? ' open' : ''}><summary><b>${esc(T(...ds[0].g))}</b><small>${T(`${ds.length} 場・辯過 ${n}`, `${n} of ${ds.length} done`)}</small></summary><ul class="agl dbl">${ds.map(row).join('')}</ul></details>`; }).join('')}`;
+}
+function dbListBind() {
+  app.querySelectorAll('[data-db]').forEach(b => b.onclick = () => dbStart(b.dataset.db));
+  const all = [...app.querySelectorAll('[data-dbg]')];
+  all.forEach(g => g.querySelector('summary').onclick = () => { dbFold = all.filter(x => x.open !== (x === g)).map(x => x.dataset.dbg); });   // 按下時還沒翻面
+}
 
-function dbTalk(mood, inner) {
-  const w = dbWho(dbS.d);
-  return `<div class="jzd"><div class="jzw">${jfFig(w, mood)}<small>${esc(jfName(w))}</small></div><div class="jzs" role="status">${inner}</div></div>`;
+// 論場：人物、進度點、推進條。done＝答到幾回合
+const dbFoe = (d, mood, end) => ({ art: d.foe.a, name: dbName(d), demo: d.foe.demo, yield: end && !d.foe.keep, svg: jfFig(dbWho(d), mood) });
+const dbBar = (miss, done) => miss.slice(0, done).reduce((v, m) => v + (m.length ? DB_BAR_LATE : DB_BAR_FIRST), DB_BAR0);
+const dbSteps = (miss, done, won) => miss.map((m, k) => ({ s: k < done ? (m.length ? 'miss' : 'done') : k === done && !won ? 'now' : '' }));
+function dbArena(o) {
+  arnDraw({ scene: 'debate', bar: dbBar(o.miss, o.done), steps: dbSteps(o.miss, o.done, !o.fit), leave: dbLeave, ...o });
 }
-function dbAsk(r) {
-  const miss = dbS.miss[dbS.at], again = dbS.last !== null;
-  return `<section class="qcard dbc"><div class="qkind">${T(`第 ${dbS.at + 1} 回合`, `Round ${dbS.at + 1}`)}</div>
-      ${again ? `<p class="dbq"><b>${T('他的問題', 'The question')}</b>${esc(T(...r.s))}</p>${dbTalk('sad', `<p>${esc(T(...r.o[dbS.last].re))}</p>`)}` : dbTalk('say', `<p>${esc(T(...r.s))}</p>`)}</section>
-    <p class="recall-hint">${again ? T('這句話沒有錯，只是沒答到他。換一個。', 'That is true, but it misses the point. Try another.') : T('哪一句真的回答了他？', 'Which reply really answers the point?')}</p>
-    <div class="opts">${dbS.order[dbS.at].map((i, k) => `<button class="opt" data-o="${i}"${miss.includes(i) ? ' disabled' : ''}>${KEYCAP(k + 1)}${esc(T(...r.o[i].t))}</button>`).join('')}</div>`;
+/* 一回合的兩種畫面，回傳 arnDraw 要的 hero、foe、bubble、title、panel。不碰 dbS，闖關也用。
+   dbAsk  出題或追問。q：{ order 選項順序, miss 選錯過的, last 剛選錯的，沒有＝null }
+   dbWon  說明。q：{ end 這一場最後一回合, lost 追問又錯, more 接在原文後面, next 按鈕文字 } */
+function dbAsk(d, r, { order, miss, last }) {
+  const again = last !== null;
+  return { fit: true, hero: again ? ['speak', 'miss'] : ['claim', 'think'], title: esc(T(...d.t)), foe: dbFoe(d, again ? 'sad' : 'say', false),
+    bubble: arnBubble(again ? `<p class="arnq"><b>${T('他的問題', 'The question')}</b>${esc(T(...r.s))}</p><p>${esc(T(...r.o[last].re))}</p>` : `<p>${esc(T(...r.s))}</p>`),
+    panel: `<p class="recall-hint">${again ? T('這句話沒有錯，只是沒答到他。換一個。', 'That is true, but it misses the point. Try another.') : T('哪一句真的回答了他？', 'Which reply really answers the point?')}</p>
+    <div class="opts">${order.map((i, k) => `<button class="opt" data-o="${i}"${miss.includes(i) ? ' disabled' : ''}>${KEYCAP(k + 1)}${esc(T(...r.o[i].t))}</button>`).join('')}</div>` };
 }
-function dbWon(r) {
-  const end = dbS.at + 1 >= DB_N;
-  return `${dbTalk(end ? 'joy' : 'oops', `<p>${end ? T('我沒有話說了，受教了。', 'I have nothing more to say. Thank you for teaching me.') : T('嗯，這一點你說得通。可是……', 'Hm, I grant you that. But…')}</p>`)}
-    <section class="jzr ok"><b>${T('你答到了', 'You answered the point')}</b><p class="jzq">${esc(T(...r.o[0].t))}</p><p>${esc(T(...r.why))}</p></section>
-    <section class="dbs"><p class="h2">${T('論裡是這樣問答的', 'How the treatise puts it')}</p>
-      <dl lang="zh-Hant"><dt>${T('問', 'Q')}</dt><dd>${esc(r.oq)}</dd><dt>${T('答', 'A')}</dt><dd>${esc(r.q)}</dd></dl><cite>${esc(T(...dbS.d.src))}</cite></section>
-    <div class="next"><button class="big" id="dbn">${end ? T('看論主的頌', 'See the verse') : T('聽他反擊', 'Hear the reply')}${KEYCAP('Enter')}</button></div>`;
+const dbYield = f => (f.keep ? T('我還是這樣主張。不過，你的問難我聽清楚了。', 'I still hold my position. But I have heard your objection clearly.') : f.asks ? T('原來如此，我明白了。', 'I see. Now I understand.') : T('我沒有話說了，受教了。', 'I have nothing more to say. Thank you for teaching me.'));
+const dbLang = () => (isEn() ? 'en' : 'zh-Hant');   // 引文 [中文原文, 英譯]：英文版只顯示英譯
+const dbQuote = (tag, t, by) => (by ? `<div class="dbq"><small>${esc(T(...by))}</small><p lang="${dbLang()}">${esc(T(...t))}</p></div>` : `<div class="dbq old"><b>${tag}</b><p lang="${dbLang()}">${esc(T(...t))}</p></div>`);
+const dbNote = d => (d.foe.note ? `<p class="dbn"><b>${T('對手示意', 'Illustrative opponent')}</b>${esc(T(...d.foe.note))}</p>` : '');
+function dbWon(d, r, { end, lost, more = '', next }) {
+  const line = lost ? T('這一點，你還是沒有答到。', 'You still have not answered my point.') : end ? dbYield(d.foe) : T('嗯，這一點你說得通。可是……', 'Hm, I grant you that. But…');
+  return { fit: false, hero: lost ? ['speak', 'miss'] : ['speak', 'refute'], foe: dbFoe(d, lost ? 'say' : end ? 'joy' : 'oops', end && !lost), bubble: arnBubble(`<p>${line}</p>`),
+    panel: `<section class="jzr dbw ${lost ? 'bad' : 'ok'}" role="status"><b>${lost ? T('這一回合沒有答到，可以這樣回答', 'Not answered. A reply that works') : T('你答到了', 'You answered the point')}</b><p class="jzq">${esc(T(...r.o[0].t))}</p><p>${esc(T(...r.why))}</p></section>
+    <section class="dbs"><p class="h2">${r.qb ? T('原文是這樣寫的', 'What the text says (our translation)') : T('論裡是這樣問答的', 'How the treatise puts it (our translation)')}</p>
+      ${dbQuote(T('問', 'Q'), r.oq, r.oqb)}${dbQuote(T('答', 'A'), r.q, r.qb)}<cite>${esc(T(...d.src))}</cite></section>${more}
+    <div class="next"><button class="big" id="dbn">${next}${KEYCAP('Enter')}</button></div>` };
 }
+// 結語：頌一行兩句，論文整段排
+function dbEndHtml(d) {
+  if (!d.end) return '';
+  const han = s => s.replace(/[^\u4e00-\u9fff]/g, '').length;
+  const [zh, en] = d.end.t, lines = isEn() ? en.split(' / ') : d.end.verse ? zh.split(/(?<=[，。？；])/).reduce((a, p) => (a.length && han(a[a.length - 1]) < 10 ? [...a.slice(0, -1), a[a.length - 1] + p] : [...a, p]), []) : [zh];
+  return `<figure class="dbv${d.end.verse ? '' : ' prose'}"><blockquote lang="${dbLang()}">${lines.map(p => `<span>${esc(p)}</span>`).join('')}</blockquote><cite>${d.end.by ? `${esc(T(...d.end.by))}<br>` : ''}${esc(T(...d.src))}</cite></figure>
+    ${d.close ? `<p class="h2">${T('這一場在辯什麼', 'What this debate was about')}</p><p class="dbz">${esc(T(...d.close))}</p>` : ''}`;
+}
+const dbBooks = d => { const list = (d.books || []).filter(id => bookById[id]); return list.length ? `<p class="h2">${T('相關書冊', 'Related books')}</p><div class="dbk">${list.map(id => `<button data-dbk="${id}">${esc(bFull(bookById[id]))}<span aria-hidden="true"> ›</span></button>`).join('')}</div>` : ''; };
+
 function dbPage() {
-  const r = dbS.d.r[dbS.at], done = dbS.at + (dbS.won ? 1 : 0);
+  const { d, at, order, miss, last, won } = dbS, r = d.r[at], end = at + 1 >= DB_N;
   syncTabs();
-  app.innerHTML = `<div class="top"><button class="x" id="dbx" aria-label="${T('離開', 'Leave')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="prog"><i style="width:${done / DB_N * 100}%"></i></div><span class="cnt">${done}/${DB_N}</span><button class="langbtn" id="dbl" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>
-    ${dbS.won ? dbWon(r) : dbAsk(r)}`;
-  app.querySelector('#dbx').onclick = dbLeave;
-  app.querySelector('#dbl').onclick = () => { toggleLang(); dbPage(); };
-  app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => dbPick(+b.dataset.o));
-  const nx = app.querySelector('#dbn'); if (nx) { nx.onclick = dbNext; nx.focus({ preventScroll: true }); }
+  dbArena({ ...(won ? dbWon(d, r, { end, next: end ? T('看結語', 'See the ending') : T('聽他反擊', 'Hear the reply') }) : dbAsk(d, r, { order: order[at], miss: miss[at], last })), miss, done: at + (won ? 1 : 0), key: `${d.id}:${at}:${miss[at].length}:${won}`,
+    tally: T(`第 ${at + 1}／${DB_N} 回合`, `Round ${at + 1} of ${DB_N}`), lang: () => { toggleLang(); dbPage(); } });
+  dbBind(dbPick, dbNext);
+}
+function dbBind(pick, next) {
+  app.querySelectorAll('[data-o]').forEach(b => b.onclick = e => { if (arnReady(e)) pick(+b.dataset.o); });
+  const nx = app.querySelector('#dbn'); if (nx) { nx.onclick = e => { if (arnReady(e)) next(); }; nx.focus({ preventScroll: true }); }
 }
 function dbDone() {
-  const { d } = dbS, first = dbS.miss.filter(m => !m.length).length, all = first === DB_N && dbBest(d.id) < DB_N, s = shopS();
+  const { d, miss } = dbS, first = dbS.miss.filter(m => !m.length).length, all = first === DB_N && dbBest(d.id) < DB_N, s = shopS();
   const gain = DB_N * DB_PT + first * DB_PT_FIRST + (all ? DB_PT_ALL : 0);
   s.study = (s.study || 0) + gain; s.seenE = (s.seenE || 0) + gain;
   S.dbt = { ...(S.dbt || {}), [d.id]: Math.max((S.dbt || {})[d.id] || 0, first + 1) }; save();
+  dbS = null; dbFold = null; syncTabs(); dbEnd({ d, miss, first, gain }); scrollTo(0, 0);
+}
+function dbEnd({ d, miss, first, gain }) {
   const rest = DEBATES.filter(x => x.id !== d.id), next = rest.find(x => dbBest(x.id) < 0);
-  const verse = d.verse.split(/(?<=[，。？])/).reduce((a, p, i) => (i % 2 ? [...a.slice(0, -1), a[a.length - 1] + p] : [...a, p]), []);
-  dbS = null; syncTabs();
-  app.innerHTML = `<section class="done"><div class="seal">辯</div><h1>${T('三回合辯完了', 'Debate complete')}</h1>
+  dbArena({ fit: false, hero: 'joy', foe: dbFoe(d, 'joy', true), miss, done: DB_N, key: `${d.id}:end`, lang: () => { toggleLang(); syncTabs(); dbEnd({ d, miss, first, gain }); }, tally: T(`福報 +${gain}`, `Merit +${gain}`),
+    bubble: arnBubble(`<p>${d.foe.keep ? T('今天先論到這裡，改天再談。', 'Let us stop here today and talk again.') : T('多謝指教，改天再來請益。', 'Thank you. I will come again to learn from you.')}</p>`),
+    panel: `<section class="done"><div class="seal">辯</div><h1>${T('三回合辯完了', 'Debate complete')}</h1>
       <p class="lead">${first === DB_N ? T('三回合都一次就答到。', 'You answered every round on the first try.') : T(`${DB_N} 回合裡，有 ${first} 回合一次就答到。`, `You answered ${first} of ${DB_N} rounds on the first try.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
-    <figure class="dbv"><blockquote lang="zh-Hant">${verse.map(p => `<span>${esc(p)}</span>`).join('')}</blockquote><cite>${esc(T(...d.src))}</cite></figure>
-    <p class="h2">${T('這一場在辯什麼', 'What this debate was about')}</p><p class="dbz">${esc(T(...d.close))}</p>
-    ${next ? `<button class="big" id="dbm">${T('下一場：', 'Next: ')}${esc(T(...next.t))}</button>` : ''}<button class="more" id="dba">${T('這場再辯一次', 'Debate this again')}</button><button class="more" id="dbb">${T('回辯論', 'Back to debates')}</button>`;
+    ${dbEndHtml(d)}${dbNote(d)}${dbBooks(d)}
+    ${next ? `<button class="big" id="dbm">${T('下一場：', 'Next: ')}${esc(T(...next.t))}</button>` : ''}<button class="more" id="dba">${T('這場再辯一次', 'Debate this again')}</button><button class="more" id="dbb">${T('回辯論', 'Back to debates')}</button>` });
   if (next) app.querySelector('#dbm').onclick = () => dbStart(next.id);
+  app.querySelectorAll('[data-dbk]').forEach(b => b.onclick = () => bookSheet(b.dataset.dbk));
   app.querySelector('#dba').onclick = () => dbStart(d.id);
   app.querySelector('#dbb').onclick = dbLeave;
 }
 document.addEventListener('keydown', e => {
-  if (!dbOn() || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-  const b = /^[1-3]$/.test(e.key) && app.querySelectorAll('[data-o]')[e.key - 1];
+  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  const b = /^[1-3]$/.test(e.key) && app.querySelectorAll('.arn [data-o]')[e.key - 1];
   if (b && !b.disabled) { e.preventDefault(); b.click(); }
 });
 document.head.insertAdjacentHTML('beforeend', `<style>
-.dbl{margin-top:10px}.dbl li{padding:0}.dbl button{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border:0;background:none;color:inherit;text-align:start;cursor:pointer}.dbl .jff{flex:0 0 52px;width:52px;height:52px}.dbl .jfh{animation:none}.dbl .agt b{font-size:17px}.dbl .go{color:var(--muted);font-size:22px}.dbl button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.dbc .jzd{margin-top:12px}.dbc{margin-bottom:14px}.dbq{margin:10px 0 0;text-align:start;font:15px/1.6 var(--serif);color:var(--ink-2)}.dbq b{display:block;font:700 12.5px var(--sans);color:var(--muted)}
-.dbs dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:0;font:17px/1.7 var(--serif)}.dbs dt{font-weight:700;color:var(--accent)}.dbs dd{margin:0}.dbs cite,.dbv cite{display:block;margin-top:8px;font-style:normal;font-size:13px;color:var(--muted);text-align:right}
-.dbv{margin:18px 0;padding:18px;border-radius:16px;background:var(--surface);text-align:center}.dbv blockquote{margin:0;font:600 20px/1.9 var(--serif)}.dbv span{display:block}.dbz{margin:0 0 18px;font-size:16px;line-height:1.75}
+.dbl{margin-top:10px}.dbl li{padding:0}.dbl button{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border:0;background:none;color:inherit;text-align:start;cursor:pointer}.dbl .jff{width:60px;height:60px}.dbl .jfh{animation:none}.dbl .agt b{font-size:17px}.dbl .go{color:var(--muted);font-size:22px}.dbl button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.jzfr>summary{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer;list-style:none;font:700 20px/1.4 var(--serif)}.jzfr>summary::-webkit-details-marker{display:none}.jzfr>summary::after{content:'';width:9px;height:9px;margin-left:auto;margin-right:6px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .16s}.jzfr[open]>summary::after{transform:rotate(-135deg)}.jzfr>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dbg{border-top:1px solid var(--line)}.dbg:last-of-type{border-bottom:1px solid var(--line)}.dbg summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;list-style:none}.dbg summary::-webkit-details-marker{display:none}.dbg summary::before{content:'';flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .16s}.dbg[open]>summary::before{transform:rotate(45deg)}.dbg summary b{flex:1;font:600 17px/1.4 var(--serif)}.dbg summary small{flex:none;font-size:13px;color:var(--muted)}.dbg .dbl{margin:0 0 6px}.dbg summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dbq{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line)}.dbq small{display:block;margin-bottom:2px;font-size:13.5px;line-height:1.5;color:var(--accent)}.dbq p{margin:0;font:17.5px/1.8 var(--serif)}.dbq.old{display:flex;gap:12px;padding:0;border:0}.dbq.old b{flex:none;font:700 17px/1.8 var(--serif);color:var(--accent)}
+.dbw{padding:16px 18px}.dbw p{font-size:16.5px;line-height:1.85}.dbw .jzq{font-size:18px;line-height:1.65}
+.dbv.prose{text-align:start}.dbv.prose blockquote{font:500 18px/1.9 var(--serif)}
+.dbn{margin:0 0 18px;font-size:14.5px;line-height:1.75;color:var(--muted)}.dbn b{display:block;color:var(--accent)}
+.dbk{display:grid;gap:8px;margin:0 0 18px}.dbk button{min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:600 16px/1.4 var(--serif);text-align:start;cursor:pointer}
+.dbs cite,.dbv cite{display:block;margin-top:8px;font-style:normal;font-size:13px;color:var(--muted);text-align:right}
+.dbv{margin:18px 0;padding:18px;border-radius:16px;background:var(--surface);text-align:center}.dbv blockquote{margin:0;font:600 20px/1.9 var(--serif)}.dbv span{display:block}.dbz{margin:0 0 18px;font-size:16.5px;line-height:1.85}
 .opt[data-o]:disabled{opacity:.45;text-decoration:line-through}
+@media(prefers-reduced-motion:reduce){.dbg summary::before,.jzfr>summary::after{transition:none}}
 </style>`);
+
+/* ---------- 論場出一題（12-25）----------
+   給別的檔案呼叫：闖關（road.js 的 env.stage）、錯題複習。畫面沿用 arena.js、debate.js、judge.js 同一套，這裡只管「一題從出現到答完」。
+   不寫 S.dbt、S.cards、福報、命；結果用 judged(how) 交回去，由呼叫的人記。
+
+   arnStage(it, o)  整頁換成這一題
+     it  { k, id, n, who, part }
+           k 'j' 糾錯：id 題號（那一冊要先下載好）；n -1＝他說對的，其他＝第 n % 錯答數 個錯答
+             'd' 一段攻防：id 場次、n 第幾回合（0 起）
+             'g' 守關：id 場次、part 第幾段（0–2）；三段各叫一次，第三段的說明後面接結語
+           who 選填。'j:<JF 的鍵>' 或 'd:<ARN_FOES 的鍵>'；不寫就照卡片的書架、那一場的對手
+     o   { steps, hp, cap, chain, scene, tally, next, judged(how), done(how), leave() }
+           steps 進度點（同 arnDraw，現在這一題標 now）；hp、cap 不寫就不畫命；scene 見 ARN_SCENE；tally、next 不寫就用現成的字
+     how  'ok' 一次答到／'late' 追問才答到（只有攻防）／'miss' 糾錯判錯，或追問又錯（這時已經給他看過正解）
+     judged(how) 選填：對錯一出來就叫，只叫一次，那時說明還沒畫。要記帳、存檔的寫在這裡，之後按返回、重新整理都躲不掉
+     done(how, leaving)：看過說明、按「繼續」才叫，只管換畫面。已經答完卻按 ✕：先 done(how, true) 再 leave()，這時不要再出下一題。沒答完按 ✕：只叫 leave()
+     hp、tally、next 可以寫成 getter，每次重畫都會重讀
+     切換語言自己重畫，不重出題。回傳 false＝沒有這一題（題目或場次不在這一版），什麼都不畫
+   arnCan(it)       這一題現在出不出得了（糾錯題要那一冊下載好才算得準）
+   arnBody(who, bow)  全身圖的網址，沒有就 null；bow＝要被說服的那張（沒有就給平常的）
+   arnName(who)     他的稱呼
+   arnReview(ids, { hp, cap, answer(id, ok), leave(), end({ n, ok }) })
+     錯題複習：ids 是題號，或攻防的「場次#第幾段」；出不了的跳過。每答完一題叫 answer，答完最後一題叫 end。
+     hp 可以給函式，每題重問一次。追問才答到也算 ok */
+let stg = null;   // { it, o, d, r, card, q: { order, miss, last }, how }
+const arnScene = id => DEBATES.find(d => d.id === id) || (window.MX_SCENES || []).find(d => d.id === id);
+const arnRound = it => (it.k === 'g' ? it.part || 0 : it.n);
+const arnCan = it => (it.k === 'j' ? !!byId[it.id] && jzUsable(byId[it.id]) : !!(arnScene(it.id) || { r: [] }).r[arnRound(it)]);
+const arnArtOf = who => (who[0] === 'd' ? who.slice(2) : JF_ART[who.slice(2)] || who.slice(2));
+const arnBody = (who, bow) => (bow && wkArt(`debate/${arnKey(arnArtOf(who))}_yield`)) || wkArt(`debate/${arnKey(arnArtOf(who))}`) || null;
+const arnName = who => T(...(who[0] === 'd' ? ARN_FOES[who.slice(2)] : (JF[who.slice(2)] || JF.layman).n));
+
+function arnStage(it, o) {
+  if (!arnCan(it)) return false;
+  const at = o.steps ? o.steps.findIndex(x => x.s === 'now') : 0;
+  if (at < 1 && !it.part) arnReset();   // 新的一輪：推進條從頭來
+  arnWarm();
+  stg = { it, o, how: null, id: (stg ? stg.id : 0) + 1 };
+  if (it.k === 'j') {
+    const c = byId[it.id], n = jzWrongs(c, false).length, key = (it.who || '').slice(2);
+    stg = { ...stg, card: jzMake(c, it.n < 0 ? -1 : it.n % n, JF[key] ? { ...jfWho(c), k: key } : undefined) };
+  } else {
+    const d = arnScene(it.id), r = d.r[arnRound(it)], other = it.who && it.who[0] === 'd' && it.who.slice(2) !== d.foe.a;   // 同一張圖撞到了，闖關會換人代打
+    stg = { ...stg, r, d: other ? { ...d, foe: { ...d.foe, a: it.who.slice(2), n: null } } : d, q: { order: dbOrder(r), miss: [], last: null } };
+  }
+  stgPage(); scrollTo(0, 0); return true;
+}
+function stgPick(i) {
+  if (!stg || stg.how || stg.q.miss.includes(i)) return;
+  const { miss } = stg.q;
+  if (i === 0) { stg = { ...stg, how: miss.length ? 'late' : 'ok' }; meritChime(); }
+  else stg = { ...stg, how: miss.length ? 'miss' : null, q: { ...stg.q, last: i, miss: [...miss, i] } };
+  stgJudged();
+  stgPage(); scrollTo(0, 0);
+}
+function stgCard(patch) {
+  if (!stg || stg.how) return;
+  const card = { ...stg.card, ...patch }, how = jzStage(card) !== 'end' ? null : jzOk(card) ? 'ok' : 'miss';
+  if (how === 'ok') meritChime();
+  stg = { ...stg, card, how }; stgJudged(); stgPage(); scrollTo(0, 0);
+}
+function stgJudged() { if (stg.how && stg.o.judged) stg.o.judged(stg.how); }   // 上面兩個函式在 how 有值以後就不再進來，所以一題只會叫一次
+function stgEnd(leave) {
+  const { o, how } = stg; stg = null;
+  if (how) o.done(how, !!leave);
+  if (leave) o.leave();
+}
+function stgView() {
+  const { it, o, d, r, card, q, how } = stg, next = o.next || T('繼續走', 'Continue');
+  if (it.k === 'j') return { ask: jzAsk, pick: jzChoose, end: jzResult }[jzStage(card)](card, next);
+  if (!how) return dbAsk(d, r, q);
+  const last = it.k === 'd' || arnRound(it) === d.r.length - 1;
+  return dbWon(d, r, { end: last, lost: how === 'miss', next: last ? next : T('聽他反擊', 'Hear the reply'), more: last ? `${it.k === 'g' ? dbEndHtml(d) : ''}${dbNote(d)}` : '' });
+}
+function stgPage() {
+  const { it, o, how, card, q } = stg, steps = o.steps || [{ s: 'now' }], at = Math.max(0, steps.findIndex(x => x.s === 'now')), part = it.k === 'g' ? arnRound(it) : 0, whole = it.k !== 'g' || part === DB_N - 1;
+  const gain = !how || (it.k === 'j' && how === 'miss') ? 0 : it.k === 'g' ? 1 / DB_N : 1, tally = o.tally || (it.k === 'g' ? T(`守關 ${part + 1}／${DB_N}`, `Guard ${part + 1}/${DB_N}`) : o.chain === undefined ? T(`第 ${at + 1}／${steps.length} 題`, `${at + 1}/${steps.length}`) : T(`連擊 ${o.chain}`, `Streak ${o.chain}`));
+  const id = stg.id, mine = f => v => { if (stg && stg.id === id) f(v); };
+  syncTabs(); tabbar.classList.add('hide');
+  arnDraw({ scene: o.scene, ...stgView(), key: `st:${id}:${card ? jzStage(card) : `${q.miss.length}${how}`}`, bar: Math.max(.04, (at + part / DB_N + gain) / steps.length),
+    steps: steps.map((x, i) => (i === at && how && whole ? { s: how === 'ok' ? 'done' : 'miss' } : x)), tally, hp: o.hp === undefined ? null : { n: o.hp, cap: o.cap }, leave: mine(() => stgEnd(true)), lang: mine(() => { toggleLang(); stgPage(); }) });
+  if (it.k === 'j') jzBind(mine(said => stgCard({ said })), mine(pick => stgCard({ pick })), mine(() => stgEnd(false)));
+  else dbBind(mine(stgPick), mine(() => stgEnd(false)));
+}
+
+function arnReview(ids, o) {
+  const list = ids.map(id => { const [scene, r] = id.split('#'); return { id, it: r === undefined ? { k: 'j', id } : { k: 'd', id: scene, n: +r } }; }).filter(({ it }) => (it.k === 'j' ? !!byId[it.id] : arnCan(it)));
+  const here = view, step = (at, res) => {   // res：true 答對、false 答錯、null 出不了
+    if (at >= list.length) { const got = res.filter(x => x !== null); o.end({ n: got.length, ok: got.filter(Boolean).length }); return; }
+    const { it, id } = list[at], skip = () => { if (view === here) step(at + 1, [...res, null]); };
+    const show = () => {
+      if (view !== here) return;
+      const c = it.k === 'j' && byId[id]; if (!arnCan(it)) { skip(); return; }
+      arnStage(c ? { ...it, n: Math.random() < .5 ? -1 : jzPickWrong(c) } : it, { steps: list.map((_, i) => ({ s: i < at ? { true: 'done', false: 'miss' }[res[i]] || '' : i === at ? 'now' : '' })), hp: typeof o.hp === 'function' ? o.hp() : o.hp, cap: o.cap,
+        next: at + 1 < list.length ? T('下一題', 'Next') : T('看結果', 'See results'), leave: o.leave, judged: how => o.answer(id, how !== 'miss'), done: (how, leaving) => { if (!leaving && view === here) step(at + 1, [...res, how !== 'miss']); } });
+    };
+    if (it.k === 'j') bkEnsure([bkOf(byId[id])]).then(show, skip); else show();
+  };
+  step(0, []);
+}
+
+/* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
+const ROAD_SRC = "art/road-b5f3c1db2a.js", roadStage = arnStage;
+let roadTo = 'play', roadJob;
+const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
+}).then(() => MX_ROAD({ app, T, isEn, esc, save, today, toggleLang, syncTabs, tabbar, go, wkArt, WK_LOOK, arnWho, label, startDrill, badgeOf, medalSvg, meritBal, meritSpend, bkEnsure, BOOKS, byBook, byId, bookById, bFull, JF, ARN_FOES, stage: roadStage, review: arnReview,
+  meritAdd: n => { const s = shopS(); s.study = (s.study || 0) + n; s.seenE = (s.seenE || 0) + n; save(); }, state: () => S, on: () => view === 'road' })));
+function roadPage() {
+  const ask = (p, bad) => { app.innerHTML = `<p class="empty" role="${bad ? 'alert' : 'status'}">${p}</p>${bad ? `<button class="big">${T('再試一次', 'Try again')}</button>` : ''}<button class="more">${T('返回', 'Back')}</button>`; app.querySelector('.more').onclick = () => go('judge'); if (bad) app.querySelector('.big').onclick = roadPage; };
+  const run = () => { const to = roadTo; roadTo = 'play'; MX_ROAD[to](); };
+  if (window.MX_ROAD && MX_ROAD.play) return run();
+  ask(T('正在下載…', 'Downloading…')); roadLoad().then(() => view === 'road' && run(), () => view === 'road' && ask(T('還沒下載，請確認網路。', 'Not downloaded yet. Check your connection.'), 1));
+}
+// 辯論頁最上面的大按鈕：檔案到了就換成寫明哪本書第幾層的那一版，還沒到也能按
+function roadEntry(box) {
+  const to = x => { roadTo = x; go('road'); }, p = S.debate_progress;
+  box.innerHTML = `<button class="big" style="width:100%;min-height:60px;margin:14px 0 110px">${p ? T('繼續', 'Continue') : T('開始', 'Start')}</button>`; box.firstChild.onclick = () => to('play');
+  roadLoad().then(() => box.isConnected && MX_ROAD.entry(box, to), () => {});
+}
+if (ROAD_SRC) { VIEWS.road = roadPage; SUBVIEWS.push('road'); }
 
 /* ---------- 好友（12-06 站主）：「信箱」改名「好友」，分三欄：好友聊天｜通知（好友邀請、隨喜）｜信件（管理者寫給大家的信）
    加好友：在排行榜點開對方主頁，隨喜過對方 3 次以上才能送邀請（鼓勵隨喜讚歎）。成為好友後可以聊天。
