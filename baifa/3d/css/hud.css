@@ -160,6 +160,13 @@
   backdrop-filter: blur(4px);
 }
 #interact-hint b { color: var(--gold-bright); font-weight: 600; }
+#interact-hint { cursor: pointer; }
+#interact-hint:active { background: rgba(232, 182, 76, 0.3); border-color: var(--gold); }
+/* 觸控裝置：藏鍵帽字、加大可點範圍 */
+@media (pointer: coarse) {
+  #interact-hint { padding: 12px 26px; font-size: 15px; bottom: 36%; }
+  #interact-hint b { display: none; }
+}
 
 /* ===== 對話框 ===== */
 #dialogue { position: fixed; inset: 0; z-index: 40; }

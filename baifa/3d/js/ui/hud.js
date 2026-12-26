@@ -10,6 +10,12 @@ export function createHud({ save, player, combat, landmarks, input }) {
   const mm = $('minimap');
   const mmCtx = mm.getContext('2d');
   const hint = $('interact-hint');
+  // 手機沒有 E 鍵：點提示本身＝互動
+  hint.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    input.state.actions.interact = true;
+  });
   const skillbar = $('skillbar');
 
   // 頭像：畫一個簡筆小居士
@@ -188,11 +194,10 @@ export function createHud({ save, player, combat, landmarks, input }) {
       const [mx2, mz2] = toMap(mp.x, mp.z);
       mmCtx.beginPath(); mmCtx.arc(mx2, mz2, 3, 0, Math.PI * 2); mmCtx.fill();
     }
-    // 玩家箭頭＋視野錐（中心）
+    // 玩家箭頭＋視野錐（中心）——光錐跟主角面向走，走哪邊照哪邊
     mmCtx.save();
     mmCtx.translate(C, C);
-    const yawMap = Math.PI - camYaw;
-    mmCtx.rotate(yawMap);
+    mmCtx.rotate(Math.PI - player.heading);
     const cone = mmCtx.createRadialGradient(0, 0, 2, 0, 0, 26);
     cone.addColorStop(0, 'rgba(255,255,255,0.3)');
     cone.addColorStop(1, 'rgba(255,255,255,0)');
@@ -201,10 +206,6 @@ export function createHud({ save, player, combat, landmarks, input }) {
     mmCtx.moveTo(0, 0);
     mmCtx.arc(0, 0, 26, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55);
     mmCtx.fill();
-    mmCtx.restore();
-    mmCtx.save();
-    mmCtx.translate(C, C);
-    mmCtx.rotate(Math.PI - player.heading);
     mmCtx.fillStyle = '#ffffff';
     mmCtx.beginPath();
     mmCtx.moveTo(0, -6); mmCtx.lineTo(4.4, 5); mmCtx.lineTo(0, 2.6); mmCtx.lineTo(-4.4, 5);
