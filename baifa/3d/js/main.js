@@ -11,6 +11,7 @@ import { createPlayer } from './actors/player.js';
 import { createFollowCamera } from './actors/camera.js';
 import { createNPCs } from './actors/npcs.js';
 import { createMonkey } from './combat/monkey.js';
+import { createSettings } from './ui/settings.js';
 import { createFx } from './combat/fx.js';
 import { createProjectiles } from './combat/projectiles.js';
 import { createCombat } from './combat/combat.js';
@@ -52,8 +53,12 @@ async function boot() {
   player.setSectColor(SECTS[save.skills.sect || '禪'].robe);
   const cam = createFollowCamera(engine.camera, player);
   const npcs = createNPCs(engine.scene);
-  const monkey = createMonkey(engine.scene);
-  const monkeys = [monkey];
+  // 村外心猿三隻（南野散開，各有家、各自歸巢）
+  const monkeys = [
+    createMonkey(engine.scene),
+    createMonkey(engine.scene, { x: -10, z: 67 }),
+    createMonkey(engine.scene, { x: 16, z: 72 }),
+  ];
   const fx = createFx(engine.scene);
   const projectiles = createProjectiles(engine.scene);
 
@@ -107,8 +112,10 @@ async function boot() {
 
   hud.feed('歡迎來到蓮池村（3D 試作）', true);
 
+  createSettings({ fx });
+
   // 除錯把手（僅本機 QA 用）
-  window.G = { player, save, cam, monkey, combat };
+  window.G = { player, save, cam, monkey: monkeys[0], monkeys, combat };
 
   // ── 遊戲循環 ──
   const clock = new THREE.Clock();
@@ -129,7 +136,7 @@ async function boot() {
     combat.update(rawDt, blocked || frozen);
     player.update(dt, input, cam.yaw, blocked);
     if (!frozen) {
-      monkey.update(dt, player.pos(), (dmg) => game.onPlayerHurt(dmg), t);
+      for (const mo of monkeys) mo.update(dt, player.pos(), (dmg) => game.onPlayerHurt(dmg), t);
       npcs.update(blocked ? 0 : dt, t);
       projectiles.update(dt, fx);
     }

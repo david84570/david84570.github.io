@@ -164,5 +164,16 @@ export function createFx(scene) {
     }
   }
 
-  return { burst, petals, beam, palmPrint, ascend, update };
+  // 特效總開關（驗收要能關特效單測動畫；關閉時全部 no-op）
+  let fxOn = true;
+  const offBeam = { remove() {} };
+  return {
+    setEnabled(v) { fxOn = v; },
+    burst: (...a) => { if (fxOn) burst(...a); },
+    petals: (...a) => { if (fxOn) petals(...a); },
+    beam: (...a) => (fxOn ? beam(...a) : offBeam),
+    palmPrint: (...a) => { if (fxOn) palmPrint(...a); },
+    ascend: (...a) => { if (fxOn) ascend(...a); },
+    update,
+  };
 }
