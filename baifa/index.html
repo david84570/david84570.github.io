@@ -3842,42 +3842,142 @@ const _mapOxq=drawMinimap;drawMinimap=function(){_mapOxq();if(S.map!=="jetavana"
   const sx=mm.width/W.w,sy=mm.height/W.h;for(const s of oxqSpots()){mmx.beginPath();mmx.arc(s.x*sx,s.y*sy,5,0,7);
     mmx.fillStyle="#F0D08A";mmx.fill();mmx.strokeStyle="rgba(0,0,0,.6)";mmx.lineWidth=1.4;mmx.stroke();}};
 const _updOxq=update;update=function(dt){_updOxq(dt);if(S.mode==="play")oxqTick(dt);};
+/* ===== 走路：把立繪拆成雙腿、衣裙、手臂，算出一圈步伐 =====
+   純陣列運算（不碰 canvas），可在 node 單獨檢查。立繪一律面朝左。 */
+const GAIT_N=16,GAIT_PAD=60,GAIT_TOP=14;
+const gClamp=(v,a,b)=>v<a?a:v>b?b:v,gEase=t=>{t=gClamp(t,0,1);return t*t*(3-2*t);};
+/* 量出下襬曲線、左腳範圍。腳所在的欄位看不到下襬，用兩側的下襬補 */
+const GAIT_FIX={jingtu_f:{hemMid:525,mid:90,fl:37,fr:87,r0:91,r1:123,s0:56,s1:76,srcRow:525,arm:.3}};/* 兩腳靠太近、自動量不準的 */
+function gaitRig(src,w,h,key){const fix=GAIT_FIX[key];
+  const low=new Int16Array(w).fill(-1);
+  for(let x=0;x<w;x++)for(let y=h-1;y>h*.6;y--)if(src[(y*w+x)*4+3]>120){low[x]=y;break;}
+  /* 兩腿之間最高的空隙，就是中央下襬 */
+  let mid=0,hemMid=h;for(let x=Math.round(w*.36);x<w*.66;x++)if(low[x]>0&&low[x]<hemMid){hemMid=low[x];mid=x;}
+  const foot=x=>low[x]>hemMid+h*.012;
+  let fr=mid;while(fr>0&&!foot(fr))fr--;let fl=fr;while(fl>0&&foot(fl))fl--;
+  let r0=mid;while(r0<w-1&&!foot(r0))r0++;let r1=r0;while(r1<w-1&&foot(r1))r1++;
+  if(fix)({hemMid,mid,fl,fr,r0,r1}=fix);
+  const hem=new Float32Array(w),left=low[Math.max(0,fl-2)]>h*.7?low[Math.max(0,fl-2)]:hemMid-h*.02,right=low[Math.min(w-1,r1+2)]>h*.7?low[Math.min(w-1,r1+2)]:hemMid-h*.02;
+  for(let x=0;x<w;x++){
+    if(x<=fl)hem[x]=low[x]<0?left:Math.min(low[x],hemMid+2);
+    else if(x<=fr){const t=(x-fl)/(fr-fl);hem[x]=Math.min(left,hemMid)+(hemMid-Math.min(left,hemMid))*gEase(t*1.5);}
+    else if(x<r0)hem[x]=low[x];
+    else if(x<=r1){const t=(x-r0)/(r1-r0);hem[x]=hemMid+(Math.min(right,hemMid)-hemMid)*gEase(t*1.5-.5);}
+    else hem[x]=low[x]<0?right:low[x];}
+  /* 小腿：下襬下方那一列的左右界 */
+  const yy=Math.round(hemMid+h*.012);let s0=fr,s1=fl;for(let x=fl;x<=fr+2;x++)if(src[(yy*w+x)*4+3]>160){s0=Math.min(s0,x);s1=Math.max(s1,x);}
+  if(fix){s0=fix.s0;s1=fix.s1;}
+  let soleY=0;for(let x=fl;x<=Math.min(fr,r0-4);x++)soleY=Math.max(soleY,low[x]);
+  return{drop:Math.max(0,h-h*.012-soleY),srcRow:fix?fix.srcRow:Math.round(hemMid+h*.014),arm:fix?fix.arm:1,hem,hemMid,fl,fr,r0,r1,s0,s1,cx:Math.max((fl+r1)/2,w*.46),mid};}
+function gaitSample(src,w,h,x,y,o){
+  const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0;let r=0,g=0,b=0,a=0;
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++){const X=x0+i,Y=y0+j;if(X<0||Y<0||X>=w||Y>=h)continue;
+    const p=(Y*w+X)*4,k=(i?fx:1-fx)*(j?fy:1-fy)*src[p+3];r+=src[p]*k;g+=src[p+1]*k;b+=src[p+2]*k;a+=k;}
+  o[0]=a?r/a:0;o[1]=a?g/a:0;o[2]=a?b/a:0;o[3]=a;}
+/* 一格：th 是步伐的角度（0～2π），amt 是幅度（1＝走路） */
+function gaitFrame(src,w,h,rig,th,amt){
+  const P=GAIT_PAD,W=w+P*2,T=GAIT_TOP,out=new Uint8ClampedArray(W*(h+T)*4),o=[0,0,0,0],TAU=Math.PI*2;
+  const{hem,hemMid,fl,fr,s0,s1,cx}=rig,A=h*.115*amt,LIFT=h*.05*amt,hipY=h*.5;
+  const put=(p,shade)=>{const a=o[3]/255;if(a<=.004)return;const ia=1-a,oa=out[p+3]/255,na=a+oa*ia;
+    for(let c=0;c<3;c++)out[p+c]=(o[c]*shade*a+out[p+c]*oa*ia)/na;out[p+3]=na*255;};
+  const bob=-Math.abs(Math.sin(th))*h*.014*amt;
+  /* 腿：遠的先畫、暗一點。兩隻都用朝前的那隻腳 */
+  const ankX=(s0+s1)/2,shinW=(s1-s0)/2,sole=h-3,srcRow=rig.srcRow;
+  for(const far of[1,0]){
+    const q=th+(far?Math.PI:0),fx=-Math.cos(q)*A,air=Math.max(0,-Math.sin(q)),up=air*LIFT;
+    const bx=cx+(far?h*.012:-h*.012)+fx,lean=Math.atan2(fx,sole-hipY);
+    /* 離地時腳跟先起，落地前腳尖翹 */
+    const pitch=air*(Math.cos(q)<0?-.55:.12)*amt+(Math.sin(q)>=0&&Math.cos(q)<-.6?-.18*amt:0)+(Math.cos(q)>.8?.12*amt:0);
+    const ang=pitch,ca=Math.cos(-ang),sa=Math.sin(-ang),ankY=h*.945;
+    const footX=bx,footY=rig.drop-up-(far?h*.012:0);
+    const x0=Math.max(0,Math.floor(footX-fr+fl-30)+P-20),x1=Math.min(W,Math.ceil(footX+90)+P);
+    for(let y=Math.round(hemMid-h*.04);y<h;y++)for(let X=x0;X<x1;X++){const x=X-P;
+      /* 小腿往上接到裙裡，順著腿的斜度 */
+      const Y=y-footY,above=Math.max(0,ankY-Y),lx=x-footX+Math.tan(lean)*above;
+      let sx=lx,sy=Y-ankY;const k=gEase((Y-(ankY-h*.05))/(h*.05));
+      const rx=lx*ca-sy*sa,ry=lx*sa+sy*ca;sx=lx+(rx-lx)*k;sy=sy+(ry-sy)*k;
+      sx+=ankX;sy+=ankY;
+      if(sy<srcRow){if(Math.abs(sx-ankX)>shinW+1)continue;sy=srcRow;}
+      if(sx<fl-1||sx>fr+(rig.arm<1?0:3))continue;
+      if(sy<hem[gClamp(Math.round(sx),0,w-1)]+2)sy=Math.max(sy,srcRow);
+      gaitSample(src,w,h,sx,sy,o);put(((y+T)*W+X)*4,far?.72:1);}}
+  /* 衣裙與上身 */
+  const open=Math.abs(Math.cos(th)),wy=h*.42,sway=Math.sin(th-.7),arm=Math.cos(th)*h*.034*amt*rig.arm;
+  for(let y=-T;y<h;y++)for(let X=0;X<W;X++){const x=X-P,Y=y-bob;
+    const v=gClamp((Y-wy)/(hemMid-wy),0,1.05),vv=v*Math.sqrt(v),u=gClamp((x-cx)/(w*.5),-1.25,1.25);
+    let D=0,E=0;
+    D+=vv*(u*h*(-.026+.05*open)*amt+sway*h*.012*amt);
+    D+=vv*h*.0075*amt*Math.sin(x*.06+Y*.012-th*2);
+    /* 前腳把裙面頂出去 */
+    const knee=Math.exp(-Math.pow((v-.62)/.26,2));D-=knee*h*.02*open*amt*gEase((-u+.35)/1.1);
+    E-=vv*vv*h*.012*open*amt*(1-Math.abs(u)*.4);
+    /* 手臂：從肩往下越擺越多，過了手掌收回來 */
+    const ay=gEase((Y-h*.2)/(h*.32))*(1-gEase((Y-h*.60)/(h*.12)));
+    if(ay>0){const L=gEase((w*.27-x)/(w*.15)),R=gEase((x-w*.73)/(w*.15));D+=ay*(L*arm-R*arm*.75);E-=ay*(L+R)*Math.abs(arm)*.18;}
+    /* 髮尾 */
+    const hr=gEase((x-w*.55)/(w*.14))*gEase((Y-h*.05)/(h*.1))*(1-gEase((Y-h*.15)/(h*.06)));D+=hr*h*.007*amt*Math.sin(th*2-1);
+    const sx=x-D,sy=Y-E;if(sx<-1||sx>w||sy<-1||sy>h)continue;
+    const hm=hem[gClamp(Math.round(sx),0,w-1)];if(sy>hm+.5)continue;
+    gaitSample(src,w,h,sx,sy,o);if(sy>hm-.5)o[3]*=gClamp(hm+.5-sy,0,1);
+    put(((y+T)*W+X)*4,1);}
+  return out;}
+
+/* 站著：腳不動，衣襬和袖子輕輕晃 */
+function gaitIdle(src,w,h,rig,th){
+  const P=GAIT_PAD,W=w+P*2,T=GAIT_TOP,out=new Uint8ClampedArray(W*(h+T)*4),o=[0,0,0,0],{hem,hemMid,cx}=rig,wy=h*.36;
+  for(let y=0;y<h;y++)for(let X=0;X<W;X++){const x=X-P,p=((y+T)*W+X)*4,v=gClamp((y-wy)/(hemMid-wy),0,1);
+    const breath=gEase((y-h*.12)/(h*.12))*(1-gEase((y-h*.3)/(h*.12)))*h*.0025*Math.sin(th);
+    const D=v*v*h*(.007*Math.sin(th-1)+.004*Math.sin(th*2+x*.05)),sx=x-D,sy=y+breath;
+    if(sx>=-1&&sx<=w&&sy<=hem[gClamp(Math.round(sx),0,w-1)]){gaitSample(src,w,h,sx,sy,o);if(o[3]>=254){for(let c=0;c<4;c++)out[p+c]=o[c];continue;}}
+    else o[3]=0;
+    if(x>=0&&x<w&&y>hem[x]-3){const q=(y*w+x)*4,a=o[3]/255,b=src[q+3]/255*(1-a),n=a+b;if(n>0){for(let c=0;c<3;c++)out[p+c]=(o[c]*a+src[q+c]*b)/n;out[p+3]=n*255;}}
+    else for(let c=0;c<4;c++)out[p+c]=o[c];}
+  return out;}
 /* ===== 紙娃娃：地圖上的主角直接用 Gemini 立繪 =====
-   站立呼吸、走路擺動、出掌前傾、施法後仰、受擊後倒、歡喜小跳、騎乘取上半身。
-   沒有該宗立繪（法相、華嚴還缺圖）時退回程式繪。 */
+   走路十六格（gait.js 算步伐）、站著衣襬輕晃、出掌跨步、施法後仰、受擊後倒、歡喜小跳、騎乘取上半身。
+   立繪都面朝左，往右走時才翻面。
+   沒有該宗立繪時退回程式繪。 */
 const DOLL_POSE={stand:1,walk:1,palm:1,cast:1,hurt:1,joy:1,sit:1};
 const HERO_EL={},DOLL_SIT={};
-function dollSit(ak,el){let c=DOLL_SIT[ak];if(c)return c;
-  const iw=el.naturalWidth,cut=Math.round(el.naturalHeight*.56);
-  c=document.createElement("canvas");c.width=iw;c.height=cut;
-  const g=c.getContext("2d");g.drawImage(el,0,0,iw,cut,0,0,iw,cut);
-  const gr=g.createLinearGradient(0,cut*.8,0,cut);gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(0,0,0,1)");
-  g.globalCompositeOperation="destination-out";g.fillStyle=gr;g.fillRect(0,cut*.78,iw,cut*.22+2);
+/* 坐姿：手以上照原圖，大腿那段折短，腳垂在牛側 */
+const SIT_FOLD=.58,SIT_THIGH=.3,SIT_SCALE=1.12,SIT_DY=-3;
+function dollSit(ak,el,hemMid){let c=DOLL_SIT[ak];if(c)return c;
+  const w=el.naturalWidth,h=el.naturalHeight,top=Math.round(h*SIT_FOLD),hem=Math.round(hemMid-h*.03),mid=Math.round((hem-top)*SIT_THIGH);
+  c=document.createElement("canvas");c.width=w;c.height=top+mid+h-hem;const g=c.getContext("2d");g.imageSmoothingQuality="high";
+  g.drawImage(el,0,hem,w,h-hem,0,top+mid,w,h-hem);g.drawImage(el,0,top,w,hem-top,0,top,w,mid+1);g.drawImage(el,0,0,w,top+1,0,0,w,top+1);
   DOLL_SIT[ak]=c;return c;}
 function heroDollEl(){if(typeof HERO_IMG==="undefined")return null;
   const h=S.hero||{};const ak=(h.sect||"jingtu")+"_"+(h.sex||"m");const src=HERO_IMG[ak];if(!src)return null;
   let el=HERO_EL[ak];if(!el){el=new Image();el.src=src;HERO_EL[ak]=el;}
   return el.complete&&el.naturalWidth?el:null;}
+const GAIT_IDLE_N=12,PALM_TIME=.26,BAKE_GAP=24,GAIT_BANK={};
+function gaitBank(ak,el){let b=GAIT_BANK[ak];if(b)return b;
+  const w=el.naturalWidth,h=el.naturalHeight,c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(el,0,0);const src=g.getImageData(0,0,w,h).data;
+  b={w,h,src,rig:gaitRig(src,w,h,ak),walk:[],idle:[]};GAIT_BANK[ak]=b;gaitWarm(b);return b;}
+function gaitGet(b,kind,n){const list=b[kind];if(list[n])return list[n];
+  const W=b.w+GAIT_PAD*2,H=b.h+GAIT_TOP,px=kind==="walk"?gaitFrame(b.src,b.w,b.h,b.rig,n/GAIT_N*Math.PI*2,1):gaitIdle(b.src,b.w,b.h,b.rig,n/GAIT_IDLE_N*Math.PI*2);
+  const c=document.createElement("canvas");c.width=W;c.height=H;c.getContext("2d").putImageData(new ImageData(px,W,H),0,0);list[n]=c;return c;}
+/* 先把每一格算好，一次一格，不卡畫面 */
+function gaitWarm(b){let n=0;const step=()=>{if(n<GAIT_N)gaitGet(b,"walk",n);else gaitGet(b,"idle",n-GAIT_N);if(++n<GAIT_N+GAIT_IDLE_N)setTimeout(step,BAKE_GAP);};setTimeout(step,BAKE_GAP);}
+const heroKey=()=>{const h=S.hero||{};return(h.sect||"jingtu")+"_"+(h.sex||"m");};
 const _dhpDoll=drawHeroPose;
 drawHeroPose=function(pose,x,y,h,flip,i,back,alpha){
   const el=DOLL_POSE[pose]?heroDollEl():null;
   if(!el){_dhpDoll(pose,x,y,h,flip,i,back,alpha);return;}
-  h=h||152;const t=S.time,iw=el.naturalWidth,ih=el.naturalHeight;
-  let dx=0,dy=0,rot=0,sx=1,sy=1,clip=0;
-  if(pose==="walk"){const ph=(i||0)/8;dy=-Math.abs(Math.sin(ph*Math.PI*2))*h*.028;rot=Math.sin(ph*Math.PI*2)*.05;}
-  else if(pose==="stand"){sy=1+(CALM?0:Math.sin(t*2)*.008);}
-  else if(pose==="palm"){rot=.14;dx=h*.06;}
-  else if(pose==="cast"){rot=-.06;sx=sy=1.05;}
-  else if(pose==="hurt"){rot=-.17;dx=-h*.05;}
-  else if(pose==="joy"){dy=-Math.abs(Math.sin(t*6))*h*.05;}
-  else if(pose==="sit"){clip=.44;dx=h*.10;}
-  const sc=h/ih;
+  h=h||152;const t=S.time,ih=el.naturalHeight,dir=flip?-1:1,ak=heroKey(),bank=gaitBank(ak,el);
+  let dx=0,dy=0,rot=0,k=1,img=null;
+  if(pose==="walk"){const turn=alpha===undefined?player.walk/(Math.PI*2):(i||0)/8;img=gaitGet(bank,"walk",Math.floor((turn%1)*GAIT_N)%GAIT_N);rot=.035;}
+  else if(pose==="palm"){const p=Math.min(1,Math.max(0,player.swing/PALM_TIME)),hit=Math.sin(p*Math.PI);img=gaitGet(bank,"walk",0);rot=.05+.13*hit;dx=h*.09*hit;}
+  else if(pose==="sit"){img=dollSit(ak,el,bank.rig.hemMid);k=SIT_SCALE;dy=SIT_DY;}
+  else{img=gaitGet(bank,"idle",CALM?0:Math.floor(t*6)%GAIT_IDLE_N);
+    if(pose==="cast"){rot=-.06;k=1.05;}
+    else if(pose==="hurt"){rot=-.17;dx=-h*.05;}
+    else if(pose==="joy")dy=-Math.abs(Math.sin(t*6))*h*.05;}
+  const sc=h/ih*k;
   ctx.save();if(alpha!==undefined)ctx.globalAlpha=alpha;
-  ctx.translate(x+(flip?-dx:dx),y+dy);
-  ctx.rotate(flip?-rot:rot);
-  ctx.scale(flip?-sc*sx:sc*sx,sc*sy);
-  if(clip){const h2=S.hero||{};const c=dollSit((h2.sect||"jingtu")+"_"+(h2.sex||"m"),el);ctx.drawImage(c,-iw/2,-c.height);}
-  else ctx.drawImage(el,-iw/2,-ih,iw,ih);
+  ctx.translate(x+dir*dx,y+dy);ctx.rotate(dir*rot);ctx.scale(-dir*sc,sc);
+  ctx.drawImage(img,-img.width/2,-img.height);
   ctx.restore();};
 
 
