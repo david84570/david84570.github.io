@@ -147,6 +147,8 @@ function merge(remote) {
     l.own = [...new Set([...(l.own || []), ...(r.own || [])])];
     for (const k of ['spent', 'ded', 'seenE', 'lamp']) l[k] = Math.max(l[k] || 0, r[k] || 0);
   }
+  // 爬塔慶祝過的段（road.js 的 rdfx）：兩邊聯集，任一邊記過就算記過；一邊沒有這欄就用另一邊
+  if (remote.rdfx && typeof remote.rdfx === 'object' && !Array.isArray(remote.rdfx)) { const l = S.rdfx = (S.rdfx && typeof S.rdfx === 'object' && !Array.isArray(S.rdfx)) ? S.rdfx : {}; for (const k of Object.keys(remote.rdfx)) if (remote.rdfx[k]) l[k] = 1; }
   if (remote.goal && (!S.goal || remote.goal.n > S.goal.n)) S.goal = remote.goal;
   if (remote.hall) { // 禮佛：天數多的為準；讚佛、懺悔各取多的
     const a = S.hall || {}, b = remote.hall, more = k => Math.max(a[k] || 0, b[k] || 0);
@@ -155,9 +157,10 @@ function merge(remote) {
   mergeMore(remote, newer); // 贈點、供養、牌位、稱號等（backup.js）
   if (newer) { S.decks = remote.decks || S.decks; S.books = remote.books; S.seenB = remote.seenB; S.daily = remote.daily ?? S.daily; S.dailyV = remote.dailyV; S.learnCards = remote.learnCards ?? S.learnCards; S.hintHard = remote.hintHard || S.hintHard; S.lcNo = remote.lcNo ?? S.lcNo; S.seen = remote.seen; S.onboarded = remote.onboarded ?? true; adoptNewDecks(); upgradeDaily(); }
 }
+let saveBad = 0;
 function save() {
   S.updated = Date.now();
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveBad = 0; } catch (e) { if (!saveBad++) try { document.body.insertAdjacentHTML('beforeend', `<div class="svwarn" role="alert">${T('進度存不進去（空間不夠或私密視窗）。請到「進度」頁備份一份。', 'Progress could not be saved (storage full or private window). Please back up from the Progress page.')}</div>`); setTimeout(() => document.querySelector('.svwarn')?.remove(), 9000); } catch (_) {} }
   dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(push, 2500);
 }
 async function push() {
@@ -421,7 +424,7 @@ function makeQ(card) {
 
 /* ---------- 視圖 ---------- */
 let view = 'home', sess = null, dictDeck = 'all', dictQ = '', openEntry = null;
-function go(v) { view = v; if (v !== 'study') sess = null; location.hash = v === 'home' ? '' : v; render(); scrollTo(0, 0); }
+function go(v) { view = v; if (v !== 'study') sess = null; location.hash = v === 'home' ? '' : v; render(); scrollTo(0, 0); app.classList.remove('vin'); void app.offsetWidth; app.classList.add('vin'); }
 
 function deckBar(deck, book) {
   const cs = DATA.cards.filter(c => (book ? bkOf(c) === book : c.d === deck)); const n = cs.length || 1;
@@ -441,17 +444,19 @@ const BK_PAR = 4, BK_TRY = 30000, BK_WAIT = 25000, BK_ROW = 3; // 背景同時�
 const bkFile = id => `book/${id}-${DATA.bf[id][0]}.json`;
 const bkLack = ids => [...new Set(ids)].filter(id => DATA.bf && DATA.bf[id] && !bkDone.has(id));
 const cardLack = ids => bkLack(ids.map(id => byId[id]).filter(c => c && c._).map(bkOf));
-const bkDone = new Set(), bkJobs = {}, bkFail = {};
+const bkDone = new Set(), bkGone = new Set(), bkJobs = {}, bkFail = {};
+// 404＝索引指的檔名已經不在了（多半是這頁還是舊版）：這次開啟不再重試這本，bkFail 設 Infinity 讓各處的「隔 30 秒再試」都略過；重新整理拿到新索引就會好
 function bkFetch(id) {
+  if (bkGone.has(id)) { bkFail[id] = Infinity; return Promise.reject(new Error(`${bkFile(id)} 404`)); }
   return bkJobs[id] ||= (async () => {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), BK_WAIT);
     try {
       const res = await fetch(bkFile(id), { signal: ctl.signal });
-      if (!res.ok) throw new Error(`${bkFile(id)} ${res.status}`);
+      if (!res.ok) { if (res.status === 404) bkGone.add(id); throw new Error(`${bkFile(id)} ${res.status}`); }
       const rows = await res.json();
       rows.forEach(r => { if (byId[r.id]) Object.assign(byId[r.id], r, { _: 0 }); });
       bkDone.add(id); delete bkFail[id];
-    } catch (e) { bkFail[id] = Date.now(); throw e; } finally { clearTimeout(timer); delete bkJobs[id]; }
+    } catch (e) { bkFail[id] = bkGone.has(id) ? Infinity : Date.now(); throw e; } finally { clearTimeout(timer); delete bkJobs[id]; }
   })();
 }
 const bkEnsure = ids => Promise.all(bkLack(ids).map(bkFetch));
@@ -597,8 +602,8 @@ function home() {
     ${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}
     <div class="hacts three">
       <button class="glass" id="learn" ${rl || p.fresh.length || goalHit ? '' : 'disabled'}><span>${rl ? T('接著學', 'Resume') : goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${rl ? roundTxt(rl) : goalHit ? T(`${S.daily} 題`, `${S.daily} done`) + ' ' + gl('check') : p.fresh.length}</b></button>
-      <button class="glass" id="review" ${rr || p.due.length ? '' : 'disabled'}><span>${rr ? T('接著複習', 'Review') : rv.met ? T('再複習', 'More review') : T('複習', 'Review')}</span><b>${rr ? roundTxt(rr) : rv.met ? T(`${REVIEW_DAY} 題`, `${REVIEW_DAY} done`) + ' ' + gl('check') : rv.now}</b></button>
-      <button class="glass" id="godebate"><span>${T('辯論', 'Debate')}</span><b>${T('三回合', '3 rounds')}</b></button>
+      <button class="glass${!rr && !rv.met && rv.now ? ' urge' : ''}" id="review" ${rr || p.due.length ? '' : 'disabled'}><span>${rr ? T('接著複習', 'Review') : rv.met ? T('再複習', 'More review') : T('複習', 'Review')}</span><b>${rr ? roundTxt(rr) : rv.met ? T(`${REVIEW_DAY} 題`, `${REVIEW_DAY} done`) + ' ' + gl('check') : rv.now}</b></button>
+      <button class="glass" id="godebate"><span>${T('辯論', 'Debate')}</span><b>${T('爬塔', 'Climb')}</b></button>
     </div>
     <nav class="hdock" aria-label="${T('更多', 'More')}">${dock.map(([v, n]) => `<button data-go="${v}"${v === 'home' ? ' class="on" aria-current="page"' : ''}>${ICON[v]}<span>${n}</span></button>`).join('')}</nav>
   </div></section>`;
@@ -1597,7 +1602,7 @@ function againPage() {
 const plusEntries = () => `<p class="h2">${T('再看一次', 'See again')}</p><div class="plus2">
   <button class="wentry" data-plus="fav"><span><b>${T('收藏的卡', 'Favourites')}</b><small>${T(`${favIds().length} 張`, `${favIds().length} cards`)}</small></span><span class="go" aria-hidden="true">›</span></button>
   <button class="wentry" data-plus="again"><span><b>${T('重溫學過的', 'Revisit')}</b><small>${T('依書翻閱、考一考', 'Browse or quiz by book')}</small></span><span class="go" aria-hidden="true">›</span></button>
-  <button class="wentry" data-plus="judge" style="grid-column:1/-1"><span><b>${T('辯論', 'Debate')}</b><small>${T('三回合攻防，還有法師糾錯', 'Three-round debates, and spot the error')}</small></span><span class="go" aria-hidden="true">›</span></button></div>`;
+  <button class="wentry" data-plus="judge" style="grid-column:1/-1"><span><b>${T('辯論', 'Debate')}</b><small>${T('走進那爛陀寺，一層一層往上論', 'Walk into Nālandā and debate your way up')}</small></span><span class="go" aria-hidden="true">›</span></button></div>`;
 
 /* 今天的目標學完了（12-08 站主）：問他要不要改成不限量，再繼續學 */
 function goalDialog() {
@@ -1978,7 +1983,7 @@ const ZUSHI = [
   { id: 'asvaghosa', g: 'in', n: '馬鳴菩薩', ne: 'Aśvaghoṣa', a: '', ae: '', y: '約一至二世紀', s: '大乘論師', se: 'Mahāyāna poet and master',
     b: '中印度人，原是外道論師，後來歸依佛法。善於用詩文弘法，《佛所行讚》以詩體記述佛陀一生。',
     be: 'From central India, at first a non-Buddhist debater who later took refuge. He taught through poetry; the Buddhacarita tells the Buddha’s life in verse.',
-    w: [['佛所行讚', 'Buddhacarita', null], ['大乘起信論', 'Awakening of Faith', 'dqx', '傳']] },
+    w: [['佛所行讚', 'Buddhacarita', null], ['大乘起信論', 'Awakening of Faith', 'dqx', '傳']] }, /* qxl.1–5 暫下：二審中，恢復時把五冊加回 w（2026-12-26） */
   { id: 'maitreya', g: 'in', n: '彌勒菩薩', ne: 'Maitreya', a: '慈氏、阿逸多', ae: 'Ajita', y: '', s: '瑜伽行派（唯識）', se: 'Yogācāra',
     b: '一生補處菩薩，現居兜率內院，當來下生成佛。漢傳相傳無著菩薩上兜率天，請彌勒菩薩說《瑜伽師地論》，是唯識宗的根本論。',
     be: 'The bodhisattva one life from buddhahood, now in Tuṣita heaven. Chinese tradition holds that Asaṅga ascended to Tuṣita and Maitreya spoke the Yogācārabhūmi, the root treatise of Yogācāra.',
@@ -2222,14 +2227,14 @@ function tourSteps() {
   // 12-10 縮成四步：學習／複習、下方功能列、上方列、開始。細節留給各頁自己說明
   const s = [
     ['.hacts', '學習、複習、辯論', 'Learn, review, debate',
-      '「學習」學新的名相，數字是今天還剩幾個；「複習」複習到期的。答錯的同一回合會再出現，之後間隔越拉越長，記得越牢。「辯論」是對方提出理由，你從三句話裡選出真正答到他的那一句，共三回合。',
-      '“Learn” brings new terms; the number is how many are left today. “Review” brings back the ones that are due. A missed term returns in the same round, then at growing intervals. In “Debate” an opponent gives a reason, and over three rounds you pick the reply that really answers it.'],
+      '「學習」學新的名相，數字是今天還剩幾個；「複習」複習到期的。答錯的同一回合會再出現，之後間隔越拉越長，記得越牢。「辯論」是走進那爛陀寺，一位一位論過去；讀完那一層的題，就能往上一層。',
+      '“Learn” brings new terms; the number is how many are left today. “Review” brings back the ones that are due. A missed term returns in the same round, then at growing intervals. In “Debate” you walk into Nālandā and meet one debater after another; finish a floor’s cards to go up.'],
     ['.hdock', '下方功能列', 'The bottom bar',
       '萬佛殿可以禮佛供養；「我的書」加書、改每天目標；詞典查名相；「進度」看熟了多少，也在那裡備份（進度只存在這個瀏覽器）。',
       'Bow and make offerings in the Hall; add books and set your daily goal in My books; look up terms in the Dictionary; see how far you have got in Progress, and back up there (progress lives only in this browser).'],
     ['.htop', '上方', 'The top bar',
-      '左上頭像是個人檔案：徽章、好友、切換中文／English，也能重看這個導覽。右上是福報商店。',
-      'Your avatar opens your profile: badges, friends, switching between English and 中文, and this tour again. The merit shop is on the right.'],
+      `左上頭像是個人檔案：徽章、${PROFILE.board ? '好友、' : ''}切換中文／English，也能重看這個導覽。右上是福報商店。`,
+      `Your avatar opens your profile: badges, ${PROFILE.board ? 'friends, ' : ''}switching between English and 中文, and this tour again. The merit shop is on the right.`],
     [null, '準備好了', 'You are ready',
       '從「學習」開始吧。一天幾分鐘，名相會慢慢熟起來。', 'Start with Learn. A few minutes a day and the terms will become familiar.'],
   ];
@@ -5436,6 +5441,9 @@ void main(){vec2 c=v*2.-1.;float r=length(c);
 
 const A3_FPS = 32, A3_TR = 1.7, A3_CHT = 1.25, A3_KIND = { beam: 1, fire: 2, wind: 3 };
 const a3Reduce = matchMedia('(prefers-reduced-motion:reduce)');
+a3Reduce.addEventListener?.('change', e => { if (e.matches) a3Off(); });   // 中途打開「減少動態」也要停
+let a3Vis = true;   // 英雄區捲出畫面就停著色，捲回來再動
+const a3IO = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => { a3Vis = es.some(x => x.isIntersecting); if (a3Vis && a3G && !a3Run) { a3Run = true; requestAnimationFrame(a3Loop); } }) : null;
 /* 一塊畫布一套工具；同一塊重複用，首頁重畫時搬過去 */
 function a3Ctx(cls) {
   const cv = document.createElement('canvas'); cv.className = cls;
@@ -5492,6 +5500,7 @@ const a3Lz = o => (o.f ? [o.L * o.L * (3 - 2 * o.L), ...o.at] : [-1, 0, 1]);
 function a3Mount() {
   if (a3Dead || a3Reduce.matches) return; const s = app.querySelector('.hero .scene.a3 .a3s'), key = sceneKey(); if (!s || s.dataset.gl) return;
   const im = s.querySelector('.a3f .a3i.on'); s.dataset.gl = 1;
+  if (a3IO) { a3IO.disconnect(); a3IO.observe(s); a3Vis = true; }
   (im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; })).then(() => im.decode()).then(() => {
     if (!s.isConnected || a3Dead) return;
     if (!a3BG) { a3BG = a3Ctx('a3gl'); if (!a3BG) return a3Off(); a3BG.main = a3BG.prog(A3_FS_BG); a3BG.map = new Map(); }
@@ -5500,7 +5509,8 @@ function a3Mount() {
     a3G.fx = [...s.querySelectorAll('.a3beam,.a3fire,.a3wind')].map(el => ({ el, k: A3_KIND[/a3(beam|fire|wind)/.exec(el.className)[1]], o: 0, back: el.classList.contains('a3beam') }));
     a3G.sp = [...s.querySelectorAll('.a3sp')].map(el => ({ el, im: el.firstChild, d: A3_SPIN[el.dataset.k], t: 0, on: false }));
     a3Show(im); a3Tick(0); s.classList.add('gl'); if (!a3Run) { a3Run = true; requestAnimationFrame(a3Loop); }
-  }).catch(e => { console.warn(e); a3Off(); });
+  }, () => { delete s.dataset.gl; })   // 圖讀不到（例如離線缺圖）：這幕先用原本的 <img>，不設永久旗標，下次換幕或重畫首頁再試
+    .catch(e => { console.warn(e); a3Off(); });   // 走到這裡是 WebGL 建置本身出錯（著色器編譯等），才永久退場
 }
 let a3Run = false;
 function a3Show(im) {   // 換到這張圖
@@ -5562,7 +5572,8 @@ function a3Tick(dt) {
   }
 }
 function a3Loop(now) {
-  const g = a3G; if (!g || !g.s.isConnected) { a3Run = false; a3G = null; return; }
+  const g = a3G; if (!g || !g.s.isConnected) { a3Run = false; a3G = null; a3IO?.disconnect(); return; }
+  if (!a3Vis) { a3Run = false; return; }
   requestAnimationFrame(a3Loop); const ms = now - g.last; if (ms < 1000 / A3_FPS - 3) return;
   g.last = now; try { a3Tick(Math.min(.1, ms / 1000)); } catch (e) { console.warn(e); return a3Off(); }
   if (ms > 400) return; g.sum += ms;   // 太慢先降畫質，還是慢就退回原圖
@@ -5759,7 +5770,9 @@ function addBonus(extra = ROUND) {
   save(); startSession(lastMode === 'review' ? 'mix' : lastMode);
 }
 const goalMsg = () => T(`今天的 ${S.daily} 題已經學完了，做得很好！想再學，按「繼續學」改成不限量。`, `You have finished today’s ${S.daily} new terms. Well done! To learn more, tap “Keep going” and switch to no limit.`);
+let sessFrom = 'home'; // 答題從哪一頁進來，結束就回那一頁
 function startSession(mode = 'mix') {
+  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict'].includes(view) ? view : 'home';
   const old = roundOf(mode); // 上次沒走完的這一輪：接著走
   if (old) { sess = old; view = 'study'; location.hash = 'study'; nextQ(); return; }
   const p = plan();
@@ -5853,9 +5866,10 @@ function studyView() {
   app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="${T('結束這回合', 'End round')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     ${histBtn()}<div class="prog"><i class="seen" style="width:${sess.total ? Math.min(100, new Set([...sess.learned, ...sess.wrong].filter(id => sess.queue.includes(id))).size / sess.total * 100 + pct) : 0}%"></i><i style="width:${pct}%"></i></div><span class="cnt">${sess.done}/${sess.total}</span><button class="langbtn" id="slang" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${body}`;
   swipeInit(app);
-  app.querySelector('#quit').onclick = () => go('home');
+  app.querySelector('#quit').onclick = () => go(sessFrom);
   app.querySelector('#prev')?.addEventListener('click', peekCards);
-  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); studyView(); };
+  // 未翻開、未答完：照舊重出同一張卡的題；已翻開或已答完：不重出題、不重洗選項，只把文字換成另一語言
+  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); else qSwapLang(sess.cur); studyView(); };
   if (learn) {
     const g = app.querySelector('#gotit'); g.onclick = learnedIt; g.focus({ preventScroll: true });
     // 關掉學習卡模式：這張卡馬上改成直接考
@@ -5876,6 +5890,39 @@ function studyView() {
     const n = app.querySelector('#next'); n.onclick = () => { histPush(sess.cur.id); sess.queue.shift(); scrollTo(0, 0); if (!askLearn()) nextQ(); }; n.focus({ preventScroll: true });
   }
 }
+// 已翻開或已答完時切語言：題型、選項順序都不動，只把答案卡與選項文字換成目前語言；
+// 答完的題連使用者選的那一項一起換，ok/bad 比對才會跟著對上。查不到對應譯文的字串（梵巴文、
+// 填缺字的字詞、帶「也譯作」的合成選項等）保留原文，標記不受影響
+function qSwapLang(cur) {
+  const { q, card } = cur, toEn = isEn(); // toggleLang 之後才呼叫：isEn() 已是切換後的語言
+  const tr = v => {
+    if (typeof v !== 'string') return v;
+    if (card.type === 'qa') { // 問答題：正解、錯答都在同一張卡上，照位置對換
+      const zh = [card.ans, ...(card.x || [])], en = [card.ans_en, ...(card.x_en || [])];
+      const i = (toEn ? zh : en).indexOf(v); return i >= 0 ? ((toEn ? en : zh)[i] ?? v) : v;
+    }
+    const n = v.match(toEn ? /^第(\d+)頌$/ : /^Verse (\d+)$/); // 第幾頌
+    if (n) return toEn ? `Verse ${n[1]}` : `第${n[1]}頌`;
+    if (toEn) { if (gEn[v]) return gEn[v]; } // 品名、分類名
+    else { const g = Object.keys(gEn).find(k => gEn[k] === v); if (g) return g; }
+    for (const c of DATA.cards) { // 名相、解釋、偈句：到全部卡片裡找同一個欄位的另一語言
+      if (toEn) {
+        if (c.t === v && c.e) return c.e;
+        if (c.m === v && c.m_en) return c.m_en;
+        if (c.lines && c.en) { const j = c.lines.indexOf(v); if (j >= 0) { const L = c.en.split(' / '); if (L[j]) return L[j]; } }
+      } else {
+        if (c.e === v && c.t) return c.t;
+        if (c.m_en === v && c.m) return c.m;
+        if (c.lines && c.en) { const j = c.en.split(' / ').indexOf(v); if (j >= 0 && c.lines[j]) return c.lines[j]; }
+      }
+    }
+    return v;
+  };
+  q.answer = tr(q.answer);
+  if (q.opts) q.opts = q.opts.map(tr);
+  if (typeof cur.choice === 'string' && cur.choice !== '\u0000') cur.choice = tr(cur.choice);
+  if ('en' in q) q.en = toEn; // 偈句選項的直排／橫排樣式跟語言走
+}
 function answer(choice) {
   const ok = choice === sess.cur.q.answer;
   grade(ok, choice);
@@ -5884,7 +5931,8 @@ function answer(choice) {
 // 記分：答對升一格、拉長間隔；答錯回到 box 1，同回合三題後再出一次
 function grade(ok, choice) {
   const { id } = sess.cur; const t = today();
-  const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: t }, S.cards[id]);
+  // first＝第一次學的日子：只有真正新建的卡記今天；舊卡缺這欄的補 0，複習才不會被算成今天新學
+  const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: S.cards[id] ? 0 : t }, S.cards[id]);
   const firstTry = !sess.wrong.has(id);
   if (ok) {
     meritChime(); reviewCount(S.cards[id], t);
@@ -5940,7 +5988,7 @@ function detail(c, verdict, choice) {
     ${plainWrap(c, quiz, `${also}${enq ? `<blockquote class="quote en">${esc(c.q)}</blockquote>` : ''}${btq(c)}${cite}
     ${c.p ? '' : `<p class="plain"><b>Meaning:</b> ${esc(c.m_en)}</p>`}<p class="plain">${lx('b_en')}</p>${whyList(c)}`)}</section>`;
   return `<section class="det">${favBtn(c)}${head}<div class="dt">${esc(c.t)}</div>
-    <div class="tri">${c.s ? `<span><i>${pl ? '巴' : '梵'}</i> ${esc(c.s)}</span>` : ''}${c.e ? `<span><i>英</i> ${esc(c.e)}</span>` : ''}<span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramsOf(c, true).join('')}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
+    <div class="tri">${c.s ? `<span><i>${pl ? T('巴', 'Pā') : T('梵', 'Skt')}</i> ${esc(c.s)}</span>` : ''}${c.e ? `<span><i>${T('英', 'En')}</i> ${esc(c.e)}</span>` : ''}<span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramsOf(c, true).join('')}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
     ${plainWrap(c, quiz, `${also}<blockquote class="quote ${enq ? 'en' : ''}">${esc(c.q)}</blockquote>${btq(c)}${cite}
     ${enq ? `<p class="plain"><b>中文：</b>${esc(c.m)}</p>` : ''}<p class="plain">${lx('b')}</p>
     ${c.n ? `<p class="mn">${lx('n')}</p>` : ''}${whyList(c)}`)}</section>`;
@@ -5951,17 +5999,18 @@ function finish() {
   const mine = active(), mastered = mine.filter(c => st(c.id).b >= MASTER).length;
   const got = checkBadges(), zgot = checkZushi(); if (got.length || zgot.length) save(); szGot = got;
   view = 'done'; syncTabs();
-  app.innerHTML = `<section class="done"><div class="seal">勤</div><h1>${T('這一回合圓滿', 'Round complete')}</h1>
+  app.innerHTML = `<section class="done"><div class="seal${isEn() ? ' en' : ''}">${T('勤', 'Zeal')}</div><h1>${T('這一回合圓滿', 'Round complete')}</h1>
     <p class="lead">${T('「勇表勝進」——《成唯識論》解釋精進的「勇」字。今天往前走了一步。', '"Courage means pressing forward" — the Demonstration of Consciousness Only on vigor. You took a step forward today.')}</p></section>
     ${got.length ? `<section class="newbadge" aria-label="${T('得到新徽章', 'New badges')}"><p class="k">${T('得到新徽章', 'New badge' + (got.length > 1 ? 's' : ''))}</p><div class="bwall">${got.map(k => badgeTile(k, S.badges[k].l, 76)).join('')}</div></section>` : ''}
     ${zgot.length ? `<section class="newbadge" aria-label="${T('合成祖師', 'Master completed')}"><p class="k">${T('合成祖師', 'Master completed')}</p><div class="zugrid">${zgot.map(id => zuTile(zuById[id], S.badges, false)).join('')}</div></section>` : ''}
     <div class="stats3"><div class="stat"><b>${sess.total}</b><small>${T('題', 'questions')}</small></div><div class="stat"><b>${acc}%</b><small>${T('一次答對', 'right first time')}</small></div><div class="stat"><b>${lamp().days}</b><small>${T('長明燈・天', 'days lit')}</small></div></div>
-    ${sess.wrong.size ? `<p class="h2">${T('這回合答錯的', 'Missed this round')}</p>${[...sess.wrong].map(id => { const c = byId[id]; return `<div class="weak"><b>${esc(label(c))}</b><span>${esc(gloss(c))}</span></div>`; }).join('')}` : ''}
+    ${sess.wrong.size ? `<p class="h2">${T('這回合答錯的', 'Missed this round')}</p>${[...sess.wrong].map(id => { const c = byId[id]; return `<div class="weak"><b>${esc(label(c))}</b><span>${esc(gloss(c))}</span></div>`; }).join('')}${sess.wrong.size >= 3 ? `<button class="more" id="fixnow">${T('馬上把答錯的再練一遍', 'Practice the missed ones now')}</button>` : ''}` : ''}
     <p class="note">${T(`在學的書已熟 ${mastered} / ${mine.length} 個名相。`, `Mastered in your books: ${mastered} / ${mine.length} terms.`)}</p>
     ${(() => { const p = plan(), rv = lastMode === 'review'; const left = rv ? p.rev.now : lastMode === 'learn' ? p.fresh.length : p.due.length + p.fresh.length; return rv && p.rev.met ? `<p class="note">${T(`今天的複習夠了。還有 ${p.rev.left} 題到期，不用急，明天從最久的接著補。`, `That is enough review for today. ${p.rev.left} more are due; no rush, tomorrow starts with the oldest.`)}</p><button class="big" id="home">${T('回首頁', 'Home')}</button><button class="more" id="again">${T('還想複習，再來一輪', 'Review another round')}</button>` : left ? `<button class="big" id="again">${T(`再來一輪（還有 ${left} 題）`, `Another round (${left} left)`)}</button><button class="more" id="home">${T('回首頁', 'Home')}</button>` : p.more ? `<p class="note">${goalMsg()}</p><button class="big" id="again2">${T(`繼續學（每輪 ${ROUND} 題）`, `Keep going (${ROUND} per round)`)}</button><button class="more" id="home">${T('回首頁', 'Home')}</button>` : `<button class="big" id="home">${T('回首頁', 'Home')}</button>`; })()}`;
   app.querySelector('#home').onclick = () => go('home');
   app.querySelector('#again')?.addEventListener('click', () => startSession(lastMode));
   app.querySelector('#again2')?.addEventListener('click', goalDialog);
+  const missIds = [...(sess?.wrong || [])]; app.querySelector('#fixnow')?.addEventListener('click', () => startDrill(missIds));
   onFinish.forEach(f => f());
   sess = null;
 }
@@ -6136,7 +6185,7 @@ function dict(partial = false) {
   const body = `<div class="cats"><div class="filters">${chip('all', T('全部', 'All'))}${cats.map(c => chip('cat:' + c[0], T(c[1], c[2]))).join('')}</div>
     ${cats.map(c => dictDeck === 'cat:' + c[0] || c[3].includes(dictDeck) || (c[0] === 'sutra' && buSel) ? (c[0] === 'sutra' && BUS.length ? `<div class="filters sub" role="group" aria-label="${T('部（依 CBETA 大正藏）', 'Division (Taishō, as in CBETA)')}">${BUS.map(u => chip('bu:' + u.id, T(u.name, u.name_en))).join('')}</div>` : '') + `<div class="filters sub">${c[3].map(id => chip(id, dname(DATA.decks.find(x => x.id === id)))).join('')}</div>` : '').join('')}</div>
     ${secs && !q ? `<div class="dtools"><button id="dMine">${gl('star')}${T('在學的書', 'My books')}</button><button id="dToc">${gl('list')}${T('目錄', 'Outline')}</button><button id="dShut">${gl('minus')}${T('全部收起', 'Collapse')}</button><button id="dMaps">${gl('grid')}${T('概念圖', 'Concept maps')}</button></div>` : ''}
-    <div id="list">${secs || `<p class="empty">${T('找不到符合的名相', 'No matching terms')}</p>`}</div>${q ? dictMore(DATA.cards.filter(c => c.type === 'qa' && inScope(c.d) && (!buSel || buOk(bookById[bkOf(c)] || {})))) : ''}`;
+    <div id="list">${secs || `<p class="empty">${T('找不到符合的名相。換個字，或試試梵文、英文。', 'No matching terms. Try another word, Sanskrit or English.')}</p>`}</div>${q ? dictMore(DATA.cards.filter(c => c.type === 'qa' && inScope(c.d) && (!buSel || buOk(bookById[bkOf(c)] || {})))) : ''}`;
   // 打字時只換下方結果、不重建搜尋框，注音／拼音選字才不會被打斷
   const dbody = app.querySelector('#dbody');
   if (partial && dbody) dbody.innerHTML = body;
@@ -6233,7 +6282,8 @@ const bkName = id => { const b = bookById[id] || DATA.decks.find(d => d.id === i
 function startDrill(ids) {
   const round = shuffle(ids).slice(0, ROUND);
   if (!round.length) return;
-  sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), learned: new Set(), cur: null, answered: false };
+  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict'].includes(view) ? view : 'home';
+  sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), learned: new Set(), cur: null, answered: false, free: true };   // 專練不動複習排程
   view = 'study'; location.hash = 'study'; nextQ(); scrollTo(0, 0);
 }
 function wrong() {
@@ -6337,6 +6387,7 @@ function level() {
 function toggleLang() { S.lang = isEn() ? 'zh' : 'en'; save(); }
 function syncTabs() {
   document.documentElement.lang = T('zh-Hant-TW', 'en');
+  tabbar.setAttribute('aria-label', T('主選單', 'Main menu'));
   document.getElementById('tb-home').textContent = T('首頁', 'Home');
   document.getElementById('tb-hall').textContent = T('萬佛殿', 'Hall');
   document.getElementById('tb-dict').textContent = T('詞典', 'Dictionary');
@@ -6350,7 +6401,7 @@ function syncTabs() {
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop();
   if (typeof chantStop === 'function' && view !== 'home') chantStop(); // 離開首頁就停念佛音效 // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'judge' ? jzFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' ? 'books' : view)));
+  tabbar.querySelectorAll('button').forEach(b => { const on = b.dataset.v === (view === 'judge' ? jzFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' ? 'books' : view); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
 function render() {
   syncTabs();
@@ -6364,7 +6415,7 @@ function render() {
 const VIEWS = { home, books: () => { caseEdit = null; books(); }, library, me, badges: badgesPage, zushi: zushiPage, settings, dict, stats, wrong, level, fav: favPage, again: againPage, ...(typeof titlesPage === 'function' ? { titles: titlesPage } : {}) };
 const SUBVIEWS = ['books', 'library', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats', 'wrong', 'level', 'fav', 'again', 'titles'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡自動更新成績）
-const FRAME_STORY = {"garland": {"s": ["華鬘是用花串成的花環，印度人戴在頭上或身上。《維摩詰經》說，菩薩的花環是「深心」：一顆深深愛樂佛法、樂於修集一切善法的心。花會謝，深心不會。", "A garland is a wreath of strung flowers, worn in India on the head or body. The Vimalakīrti Sūtra says a bodhisattva’s garland is the deep mind: a heart that deeply loves the Dharma and delights in gathering every kind of good. Flowers fade; the deep mind does not."], "q": [["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "yingluo": {"s": ["瓔珞是珍珠寶石串成的垂飾。佛說如來壽量時，無數菩薩得到大利益，天上就落下天衣，垂下真珠、摩尼珠、如意珠的瓔珞，供養法會。菩薩身上的瓔珞，表示種種功德莊嚴。", "Yingluo are hanging ornaments of pearls and gems. When the Buddha taught the Tathāgata’s lifespan and countless bodhisattvas gained great benefit, heavenly robes fell from the sky, and strands of pearls, maṇi jewels and wish-granting jewels hung down in offering. On a bodhisattva they stand for the adornment of many virtues."], "q": [["又雨千種天衣，垂諸瓔珞、真珠瓔珞、摩尼珠瓔珞、如意珠瓔珞，遍於九方。", "A thousand kinds of heavenly robes rained down, and strands of ornaments, of pearls, of maṇi jewels and of wish-granting jewels hung everywhere in the nine directions.", "《妙法蓮華經・分別功德品》", "Lotus Sūtra, ch. 17 (T262)"]], "earn": null}, "wheel": {"s": ["八根輪輻代表八正道：正見、正思惟、正語、正業、正命、正精進、正念、正定。佛陀成道後轉法輪，這個輪子從此在世間轉動。", "The eight spokes are the noble eightfold path: right view, thought, speech, action, livelihood, effort, mindfulness and concentration. After his awakening the Buddha set the wheel of Dharma turning, and it has turned in the world ever since."], "q": [["三轉法輪於大千，其輪本來常清淨", "Three times he turned the Dharma wheel in the great thousandfold world, a wheel always pure from the beginning.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"], ["調御以一心，遊於八正路。", "With one-pointed mind as the driver, they travel the eightfold right road.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "indra": {"s": ["帝釋天宮殿上掛著一張寶網，每個網目有一顆明珠。每一顆珠子映出其他所有的珠子，珠影裡又映出珠影，沒有窮盡。華嚴宗用它說明法界緣起：一中有一切，一切中有一。", "Over Indra’s palace hangs a net with a bright jewel at every knot. Each jewel reflects all the others, and in each reflection are reflections again, without end. The Huayan school uses it to show how all things arise together: all in one, and one in all."], "q": [["如帝釋網天珠明徹互相影現，影復現影而無窮盡。", "As the heavenly jewels of Indra’s net, clear and bright, appear in one another, and the reflections show reflections again without end.", "《華嚴經探玄記》（法藏）", "Fazang, Record of Exploring the Profundities of the Avataṃsaka (T1733)"]], "earn": null}, "robe": {"s": ["慚是自己覺得不好意思，愧是對別人覺得不好意思。有了慚愧心，就不敢做壞事。佛陀臨入涅槃時說，所有的莊嚴裡，慚愧這件衣服最好。這個外框不能用點數換，要在萬佛殿懺悔。", "Conscience, being ashamed before oneself and before others, is what keeps us from doing wrong. As he was about to enter nirvāṇa the Buddha said that of all adornments this robe is the best. Merit cannot buy this frame: it comes from repenting in the Buddha Hall."], "q": [["慚恥之服，於諸莊嚴最為第一", "The robe of conscience is the foremost of all adornments.", "《佛垂般涅槃略說教誡經》（佛遺教經）", "Sūtra of the Bequeathed Teaching (T389)"], ["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": ["m.cf", 1]}, "patience": {"s": ["《法華經》說，要為人說法，先穿上如來的衣服，這件衣服就是柔和忍辱的心。外框上一格一格的田相，是袈裟的樣子。每天都回來學一點，遇到難的也不放棄，就是在修安忍。這個外框不能用點數換，要連續精進。", "The Lotus Sūtra says that whoever would teach the Dharma should first put on the Tathāgata’s robe, and that robe is a gentle and patient heart. The patches on the frame are the rice-field pattern of the monastic robe. Coming back each day to learn a little, and not giving up when it is hard, is the practice of patience. Merit cannot buy this frame: it comes from a steady streak."], "q": [["如來衣者，柔和忍辱心是", "The Tathāgata’s robe is the gentle and patient heart.", "《妙法蓮華經・法師品》", "Lotus Sūtra, ch. 10 (T262)"]], "earn": ["m.day", 2]}};
+const FRAME_STORY = {"garland": {"s": ["華鬘是用花串成的花環，印度人戴在頭上或身上。《維摩詰經》說，菩薩的花環是「深心」：一顆深深愛樂佛法、樂於修集一切善法的心。花會謝，深心不會。", "A garland is a wreath of strung flowers, worn in India on the head or body. The Vimalakīrti Sūtra says a bodhisattva’s garland is the deep mind: a heart that deeply loves the Dharma and delights in gathering every kind of good. Flowers fade; the deep mind does not."], "q": [["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "yingluo": {"s": ["瓔珞是珍珠寶石串成的垂飾。佛說如來壽量時，無數菩薩得到大利益，天上就落下天衣，垂下真珠、摩尼珠、如意珠的瓔珞，供養法會。菩薩身上的瓔珞，表示種種功德莊嚴。", "Yingluo are hanging ornaments of pearls and gems. When the Buddha taught the Tathāgata’s lifespan and countless bodhisattvas gained great benefit, heavenly robes fell from the sky, and strands of pearls, maṇi jewels and wish-granting jewels hung down in offering. On a bodhisattva they stand for the adornment of many virtues."], "q": [["又雨千種天衣，垂諸瓔珞、真珠瓔珞、摩尼珠瓔珞、如意珠瓔珞，遍於九方。", "A thousand kinds of heavenly robes rained down, and strands of ornaments, of pearls, of maṇi jewels and of wish-granting jewels hung everywhere in the nine directions.", "《妙法蓮華經・分別功德品》", "Lotus Sūtra, ch. 17 (T262)"]], "earn": null}, "wheel": {"s": ["八根輪輻代表八正道：正見、正思惟、正語、正業、正命、正精進、正念、正定。佛陀成道後轉法輪，這個輪子從此在世間轉動。", "The eight spokes are the noble eightfold path: right view, thought, speech, action, livelihood, effort, mindfulness and concentration. After his awakening the Buddha set the wheel of Dharma turning, and it has turned in the world ever since."], "q": [["三轉法輪於大千，其輪本來常清淨", "Three times he turned the Dharma wheel in the great thousandfold world, a wheel always pure from the beginning.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"], ["調御以一心，遊於八正路。", "With one-pointed mind as the driver, they travel the eightfold right road.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "indra": {"s": ["帝釋天宮殿上掛著一張寶網，每個網目有一顆明珠。每一顆珠子映出其他所有的珠子，珠影裡又映出珠影，沒有窮盡。華嚴宗用它說明法界緣起：一中有一切，一切中有一。", "Over Indra’s palace hangs a net with a bright jewel at every knot. Each jewel reflects all the others, and in each reflection are reflections again, without end. The Huayan school uses it to show how all things arise together: all in one, and one in all."], "q": [["如帝釋網天珠明徹互相影現，影復現影而無窮盡。", "As the heavenly jewels of Indra’s net, clear and bright, appear in one another, and the reflections show reflections again without end.", "《華嚴經探玄記》（法藏）", "Fazang, Record of Exploring the Profundities of the Avataṃsaka (T1733)"]], "earn": null}, "canopy": {"s": ["天蓋是撐在尊貴者頭上的傘蓋，古印度拿它供養佛。毘耶離城五百位長者子各帶一座七寶蓋獻佛，佛的威神力讓五百座寶蓋合成一座，蓋住整個三千大千世界——每個人的一點供養，合起來能覆蔭一切眾生。", "A canopy is the parasol held over an honoured person; ancient India offered it to the Buddha. Five hundred young nobles of Vaiśālī each brought a canopy of seven jewels, and by the Buddha’s power the five hundred merged into one that covered the whole three-thousandfold world — many small offerings, joined, can shelter all beings."], "q": [["佛之威神，令諸寶蓋合成一蓋，遍覆三千大千世界。", "By the Buddha’s majestic power the jeweled canopies merged into a single canopy, covering the whole three-thousandfold world.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"]], "earn": null}, "banner": {"s": ["幢是立在高處的旗，打了勝仗才立起來。經中讚佛「降伏四種魔，勝幡建道場」：勝過煩惱魔、五陰魔、死魔、天魔，才在道場立起這面旗。掛在頭像旁，是提醒自己每天和煩惱的這一仗。", "A banner is raised on high only after a victory. The sūtra praises the Buddha for subduing the four māras — the afflictions, the aggregates, death, and the deva māra — and raising the banner of victory at the seat of awakening. Beside your avatar it recalls the daily battle with the afflictions."], "q": [["降伏四種魔，勝幡建道場。", "He subdued the four kinds of māra and raised the victory banner at the place of awakening.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"]], "earn": null}, "huazang": {"s": ["華藏世界海是《華嚴經》說的世界海：無數世界安住在大蓮華中，一粒微塵裡都看得見整個法界。這是全店最貴的莊嚴——學到這裡，一個名相裡能看見整部佛法，正像一塵中見法界。", "The Flower Treasury ocean of worlds is the Avataṃsaka vision: countless worlds resting in a vast lotus, with the whole Dharma realm visible in every mote of dust. The costliest adornment in the shop — by now you can see the whole Dharma in a single term, as the realm appears in a dust mote."], "q": [["華藏世界所有塵，一一塵中見法界。寶光現佛如雲集，此是如來剎自在。", "In every dust mote of the Flower Treasury worlds the Dharma realm appears; jeweled light reveals Buddhas gathered like clouds — such is the Tathāgata’s freedom among lands.", "《大方廣佛華嚴經・華藏世界品》", "Avataṃsaka Sūtra, Flower Treasury World chapter (T279)"]], "earn": null}, "robe": {"s": ["慚是自己覺得不好意思，愧是對別人覺得不好意思。有了慚愧心，就不敢做壞事。佛陀臨入涅槃時說，所有的莊嚴裡，慚愧這件衣服最好。這個外框不能用點數換，要在萬佛殿懺悔。", "Conscience, being ashamed before oneself and before others, is what keeps us from doing wrong. As he was about to enter nirvāṇa the Buddha said that of all adornments this robe is the best. Merit cannot buy this frame: it comes from repenting in the Buddha Hall."], "q": [["慚恥之服，於諸莊嚴最為第一", "The robe of conscience is the foremost of all adornments.", "《佛垂般涅槃略說教誡經》（佛遺教經）", "Sūtra of the Bequeathed Teaching (T389)"], ["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": ["m.cf", 1]}, "patience": {"s": ["《法華經》說，要為人說法，先穿上如來的衣服，這件衣服就是柔和忍辱的心。外框上一格一格的田相，是袈裟的樣子。每天都回來學一點，遇到難的也不放棄，就是在修安忍。這個外框不能用點數換，要連續精進。", "The Lotus Sūtra says that whoever would teach the Dharma should first put on the Tathāgata’s robe, and that robe is a gentle and patient heart. The patches on the frame are the rice-field pattern of the monastic robe. Coming back each day to learn a little, and not giving up when it is hard, is the practice of patience. Merit cannot buy this frame: it comes from a steady streak."], "q": [["如來衣者，柔和忍辱心是", "The Tathāgata’s robe is the gentle and patient heart.", "《妙法蓮華經・法師品》", "Lotus Sūtra, ch. 10 (T262)"]], "earn": ["m.day", 2]}};
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
    點數＝每回合做了幾題就加幾點（12-06 站主：學習、複習、錯題本都算）＋徽章（銅 3、銀再 5、金再 10）＋每天目標 2＋隨喜別人 1＋被隨喜 1，減掉兌換花掉的。
@@ -6388,6 +6439,7 @@ const SHOP = [ // [鍵, 類, 價, 中文名, English]
   // 功德莊嚴（frames.js／frame_story.py）；慚愧上服、忍辱衣是修來的，不用點數
   ['garland', 'fr', 60, '深心華鬘', 'Garland of the deep mind'], ['yingluo', 'fr', 80, '摩尼瓔珞', 'Maṇi pendants'],
   ['wheel', 'fr', 100, '八正道法輪', 'Eightfold Dharma wheel'], ['indra', 'fr', 150, '因陀羅網', 'Indra’s net'],
+  ['canopy', 'fr', 800, '七寶天蓋', 'Jeweled canopy'], ['banner', 'fr', 1500, '尊勝寶幢', 'Banner of victory'], ['huazang', 'fr', 3000, '華藏世界海', 'The Flower Treasury'],
   ['robe', 'fr', 0, '慚愧上服', 'Robe of conscience'], ['patience', 'fr', 0, '忍辱衣', 'Robe of patience'],
   ['wood', 'so', 15, '木魚', 'Wooden fish'], ['inkin', 'so', 15, '引磬', 'Hand bell'], ['bell', 'so', 15, '鐘聲', 'Temple bell'],
 ];
@@ -6719,7 +6771,19 @@ Object.assign(FRAME_ART, (() => {
   const patch = around(PN, (a, k) => { const m = k % 2 ? 25.9 : 28.1; return `<path d="${arc(a, a + w, 23.7, m)}" fill="${k % 3 ? '#a8472c' : '#b65534'}"/><path d="${arc(a, a + w, m, 30.4)}" fill="${k % 3 === 1 ? '#b65534' : '#963c25'}"/>`; });
   const patience = `${ring(27, '#5e2015', 7.6)}<g stroke="#f0c060" stroke-width=".55" stroke-linejoin="round">${patch}</g>${ring(30.5, '#f0c060', .8)}${ring(23.7, '#f0c060', .8)}
     <g transform="translate(5 5.4)"><path d="M-1.4 1.2L-4.6 9.4M1 1.4L-1.6 10" stroke="#f0c060" stroke-width="1.1" stroke-linecap="round"/><circle r="3.5" fill="none" stroke="#7a4a1c" stroke-width="2.3"/><circle r="3.5" fill="none" stroke="#f6dfae" stroke-width="1.5"/></g>`;
-  return { garland, yingluo, wheel, indra, robe, patience };
+  // 七寶天蓋（12-25 高價長期商品）：頂上金蓋遮覆，簷口垂寶珠，蓋頂火焰寶珠
+  const scallop = [-50, -33.3, -16.7, 0, 16.7, 33.3, 50].map(a => at(a, 26.6, '<path d="M-2.1 0Q0 2.6 2.1 0" fill="none" stroke="#8a5d00" stroke-width=".55"/>')).join('');
+  const tassel = '<path d="M0 0V2.6" stroke="#e2b34a" stroke-width=".55"/><path d="M0 2.4Q1.5 4.6 0 6.4Q-1.5 4.6 0 2.4Z" fill="#3fa7a0" stroke="#f4d074" stroke-width=".35"/><circle cy="7.2" r=".5" fill="#f4d074"/>';
+  const canopy = `${ring(25.6, '#e2b34a', .9)}<path d="${arc(-58, 58, 26.4, 31.6)}" fill="#b8860b" stroke="#8a5d00" stroke-width=".6"/>${scallop}${[[-58, 27], [58, 27]].map(([a, r]) => hang(a, r, tassel)).join('')}${[-27, 0, 27].map(a => at(a, 29.2, '<circle r=".95" fill="#c0392b" stroke="#f4d074" stroke-width=".4"/>')).join('')}${hang(0, 33.4, '<path d="M0 1.8Q1.9 -.6 0 -3.2Q-1.9 -.6 0 1.8Z" fill="#e74c3c" stroke="#f4d074" stroke-width=".45"/>')}`;
+
+  // 尊勝寶幢：深紅鑲金的圈，頂上金矛，兩側垂下得勝的幢幡
+  const flag = `<path d="M-2.4 -1H2.4" stroke="#f4d074" stroke-width=".8"/><rect x="-1.7" y="-1" width="3.4" height="8.6" fill="#a3262a" stroke="#f4d074" stroke-width=".45"/><path d="M-1.7 7.6L0 9.8L1.7 7.6Z" fill="#a3262a" stroke="#f4d074" stroke-width=".45"/><path d="M-.6 1.2H.6M-.6 3.2H.6M-.6 5.2H.6" stroke="#f4d074" stroke-width=".4"/>`;
+  const banner = `${ring(26.8, '#7a1f1f', 2.4)}${around(16, a => at(a, 26.8, '<circle r=".7" fill="#f4d074"/>'), 11.25)}${hang(-40, 26.2, flag)}${hang(40, 26.2, flag)}${hang(0, 31.2, '<path d="M0 2.4V-1.2" stroke="#f4d074" stroke-width=".7"/><path d="M0 -3.4L1.2 -1.1H-1.2Z" fill="#f4d074"/>')}`;
+
+  // 華藏世界海：深藍大海上一圈蓮瓣，外圈微塵化作明珠，塵塵之中各見法界
+  const huazang = `${ring(27.6, '#123a63', 6, 'opacity=".88"')}${ring(23.6, '#e2b34a', .6)}${around(18, (a, k) => at(a, 24.9, `<ellipse cy="-1.4" rx="1.5" ry="2.3" fill="${k % 2 ? '#f2b7c6' : '#e89cb0'}" stroke="#a84a68" stroke-width=".3"/>`))}${around(9, (a, k) => at(a, 29.2, `<circle r="${k % 3 ? .75 : 1.1}" fill="#fff" opacity=".92"/><circle r="${k % 3 ? 1.5 : 2}" fill="none" stroke="#9fd2ff" stroke-width=".35" opacity=".75"/>`), 20)}`;
+
+  return { garland, yingluo, wheel, indra, canopy, banner, huazang, robe, patience };
 })());
 
 /* 修來的外框：里程碑到那一級就有，不用點數 */
@@ -6802,6 +6866,7 @@ function mergeMore(r, newer) {
   if (r.protectors) { const a = bkObj(S.protectors), b = bkObj(r.protectors); S.protectors = { ...b, ...a, aff: bkMaxMap(a.aff, b.aff), on: (newer ? b.on ?? a.on : a.on ?? b.on) ?? '' }; } // 護法：結緣度取多的
   if (bkNum(r.joined) > 0) S.joined = Math.min(S.joined || Infinity, bkNum(r.joined));
   if (r.toured) S.toured = true;
+  if (r.rdfx || S.rdfx) S.rdfx = Object.fromEntries([...new Set([...Object.keys(bkObj(S.rdfx)), ...Object.keys(bkObj(r.rdfx))])].map(k => [k, 1])); // 爬塔慶祝過的段（road.js）：取聯集，匯入後才不會把舊慶祝頁一頁接一頁再播
   if (r.fav) { const a = bkObj(S.fav), b = bkObj(r.fav); S.fav = Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, Math.abs(bkNum(a[k])) >= Math.abs(bkNum(b[k])) ? bkNum(a[k]) : bkNum(b[k])])); } // 收藏：較晚的動作為準
   if (newer) for (const k of ['rnd', 'hfold', 'deep', 'title', 'garden', 'rebirth', 'look']) if (r[k] != null) S[k] = r[k];
   if (r.mail) { const a = bkObj(S.mail), b = bkObj(r.mail); S.mail = Object.assign({}, a, { lt: Math.max(bkNum(a.lt), bkNum(b.lt)), jt: Math.max(bkNum(a.jt), bkNum(b.jt)), rd: bkUnion(a.rd, b.rd), del: bkUnion(a.del, b.del) }); }
@@ -8759,7 +8824,7 @@ body:has(.arn){background:#132229}body:has(.arn.fit){padding-bottom:0}
 .arnpush{flex:1 0 56px;height:10px;border-radius:5px;overflow:hidden;background:var(--surface-2)}.arnpush i{display:block;height:100%;background:linear-gradient(90deg,#e0b55c,#f2d58a);transform-origin:0 50%;transition:transform .6s cubic-bezier(.16,1,.3,1)}
 .arnst{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;font:600 13px/1.3 var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .arnsteps{display:flex;gap:6px;margin:0;padding:0;list-style:none}.arnsteps li{width:10px;height:10px;border-radius:50%;border:1.5px solid #7f9a9b}.arnsteps.many{gap:4px}.arnsteps.many li{width:8px;height:8px}.arntally{white-space:nowrap}.arnhp{display:flex;gap:2px}.arnhp svg{width:15px;height:15px;fill:none;stroke:#7f9a9b;stroke-width:1.8}.arnhp .on{fill:#e58a72;stroke:#e58a72}
-.arndm{position:absolute;right:8px;bottom:8px;padding:1px 7px;border-radius:99px;background:rgba(19,34,41,.86);color:#d6ddd7;font:600 12px/1.5 var(--sans)}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
+.arndm{position:absolute;z-index:5;right:8px;bottom:8px;padding:1px 7px;border-radius:99px;background:rgba(19,34,41,.86);color:#d6ddd7;font:600 12px/1.5 var(--sans)}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
 .arng{flex:1;display:flex;flex-direction:column}.arns{position:relative;flex:1 0 auto;display:flex;flex-direction:column;margin-inline:-16px;padding:10px 14px 0;overflow:hidden;background:linear-gradient(#132229,#1d3239 60%,#34565c)}
 .arn:not(.fit) .arns{flex:none}.arn:not(.fit) .arnr{flex:none;height:clamp(170px,30vh,270px)}
 .arnr{position:relative;flex:1 1 var(--row);min-height:var(--row);margin-inline:-14px;container-type:size}
@@ -8844,14 +8909,9 @@ const jzStage = r => (r.said === null ? 'ask' : r.i >= 0 && r.said === false && 
 
 // 首頁、進度頁都能進來；返回時回到原來那頁
 let jzFrom = 'stats';
-function openDebate(from) { jzFrom = from; dbS = null; go('judge'); }
+// 有闖關就到那爛陀寺的門口；糾錯做到一半的先接著做完。這一頁（自由練習）從總覽最下面進來
+function openDebate(from) { jzFrom = from; dbS = null; go(VIEWS.road && !(jz && jz.at < jz.list.length) ? 'road' : 'judge'); }
 const jzBack = () => (jzFrom === 'home' ? T('首頁', 'Home') : T('進度', 'Progress'));
-// 闖關的「開始／繼續」按鈕：闖關那邊寫好 roadEntry(box) 就用它的，還沒有就先放一個普通的
-let jzFree = null; // 自由練習開著還是收著；null＝還沒動過：有闖關就收，沒有就開
-function jzRoad(box) {
-  if (typeof roadEntry === 'function') { roadEntry(box); return; }
-  box.innerHTML = `<button class="big">${T('開始闖關', 'Start the debate road')}</button>`; box.firstChild.onclick = () => go('road');
-}
 // 開場：挑題庫。書櫃裡的書，加上移出書櫃但學過的書
 function judgePage() {
   if (jz && jz.at < jz.list.length) return jzPage();
@@ -8859,8 +8919,7 @@ function judgePage() {
   const all = jzPool().length, count = {}, learned = {};
   DATA.cards.forEach(c => { if (!jzUsable(c)) return; const b = bkOf(c); count[b] = (count[b] || 0) + 1; if (S.cards[c.id]) learned[b] = (learned[b] || 0) + 1; });
   const books = BOOKS.filter(b => (count[b.id] || 0) >= JZ_MIN && (S.books.includes(b.id) || learned[b.id]));
-  app.innerHTML = `<button class="wback" id="jzb">‹ ${jzBack()}</button><h1>${T('辯論', 'Debate')}</h1>${VIEWS.road ? '<div id="jzroad"></div>' : ''}
-    <details class="jzfr" id="jzfree"${jzFree ?? !VIEWS.road ? ' open' : ''}><summary>${T('自由練習', 'Free practice')}</summary>
+  app.innerHTML = `<button class="wback" id="jzb">‹ ${VIEWS.road ? T('那爛陀寺', 'Nālandā') : jzBack()}</button><h1>${VIEWS.road ? T('自由練習', 'Free practice') : T('辯論', 'Debate')}</h1>
     ${dbListHtml()}
     <p class="h2">${T('快速判斷：法師糾錯', 'Quick check: spot the error')}</p>
     <p class="note">${T('對面的人會回答一個問題，你來判斷他說得對不對。說錯了就破斥，再幫他選出正確的答案。', 'Someone across from you answers a question, and you decide whether it is right. If not, refute it and find the right answer for them.')}</p>
@@ -8868,10 +8927,9 @@ function judgePage() {
     ${all >= JZ_MIN ? `<button class="big" data-jb="">${T('從學過的全部出題', 'Use everything I have learned')}</button>` : ''}
     <p class="note"><b>${T('挑一本書', 'Pick a book')}</b><br>${T('整本都會出題，也會遇到還沒學過的。', 'Questions come from the whole book, including cards you have not learned yet.')}</p>
     ${books.length ? `<ul class="agl">${books.map(b => `<li>${miniCover(b)}<span class="agt"><b>${esc(bFull(b))}</b><small>${T(`${count[b.id]} 題・學過 ${learned[b.id] || 0}`, `${count[b.id]} questions · ${learned[b.id] || 0} learned`)}</small></span><span class="agb"><button data-jb="${b.id}" aria-label="${T('辯論：', 'Debate: ')}${esc(bFull(b))}">${T('辯論', 'Debate')}</button></span></li>`).join('')}</ul>` : `<p class="empty">${T('書櫃裡還沒有可以辯論的書。', 'No books to debate yet.')}</p>`}
-    <button class="more" id="jzlib">${T('到藏經閣加別的書', 'Add books from the library')}</button></details>`;
-  app.querySelector('#jzb').onclick = () => go(jzFrom);
-  dbListBind(); app.querySelector('#jzfree>summary').onclick = e => { jzFree = !e.currentTarget.parentNode.open; };   // 不用 toggle 事件：畫面一出來它也會響
-  if (VIEWS.road) jzRoad(app.querySelector('#jzroad'));
+    <button class="more" id="jzlib">${T('到藏經閣加別的書', 'Add books from the library')}</button>`;
+  app.querySelector('#jzb').onclick = () => go(VIEWS.road ? 'road' : jzFrom);
+  dbListBind();
   app.querySelector('#jzlib').onclick = () => go('library');
   app.querySelectorAll('[data-jb]').forEach(b => b.onclick = () => jzStart(b.dataset.jb));
 }
@@ -8972,7 +9030,7 @@ function jzEnd(e) {
   const { n, book, miss, gain } = e, r = jz.list[n - 1];
   jzArena(r, { fit: false, hero: 'joy', foe: jzFoe(r, 'joy'), key: 'jz:end', lang: () => { toggleLang(); syncTabs(); jzEnd(e); }, tally: T(`${n} 題答對 ${n - miss.length} 題・福報 +${gain}`, `${n - miss.length}/${n} right・Merit +${gain}`),
     bubble: arnBubble(`<p>${T('今天受益良多，下次再請教。', 'I learned a lot today. Let us talk again.')}</p>`),
-    panel: `<section class="done"><div class="seal">辨</div><h1>${T('這一輪糾錯完成', 'Round complete')}</h1>
+    panel: `<section class="done"><div class="seal${isEn() ? ' en' : ''}">${T('辨', 'Done')}</div><h1>${T('這一輪糾錯完成', 'Round complete')}</h1>
       <p class="lead">${miss.length ? T(`${n} 題答對 ${n - miss.length} 題。`, `You got ${n - miss.length} of ${n} right.`) : T(`${n} 題全部答對。`, `You got all ${n} right.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
     ${miss.length ? `<p class="h2">${T('答錯的', 'Missed')}</p>${miss.map(r => `<div class="weak"><b>${esc(label(r.c))}</b><span>${esc(jzRight(r.c))}</span></div>`).join('')}<button class="more" id="jzm">${T('把答錯的讀一遍', 'Read these cards again')}</button>` : ''}
     <p class="note">${T('這是額外練習，不會改動複習時間。', 'This is extra practice. Your review dates stay as they are.')}</p>
@@ -9122,7 +9180,7 @@ function dbEnd({ d, miss, first, gain }) {
   const rest = DEBATES.filter(x => x.id !== d.id), next = rest.find(x => dbBest(x.id) < 0);
   dbArena({ fit: false, hero: 'joy', foe: dbFoe(d, 'joy', true), miss, done: DB_N, key: `${d.id}:end`, lang: () => { toggleLang(); syncTabs(); dbEnd({ d, miss, first, gain }); }, tally: T(`福報 +${gain}`, `Merit +${gain}`),
     bubble: arnBubble(`<p>${d.foe.keep ? T('今天先論到這裡，改天再談。', 'Let us stop here today and talk again.') : T('多謝指教，改天再來請益。', 'Thank you. I will come again to learn from you.')}</p>`),
-    panel: `<section class="done"><div class="seal">辯</div><h1>${T('三回合辯完了', 'Debate complete')}</h1>
+    panel: `<section class="done"><div class="seal${isEn() ? ' en' : ''}">${T('辯', 'Won')}</div><h1>${T('三回合辯完了', 'Debate complete')}</h1>
       <p class="lead">${first === DB_N ? T('三回合都一次就答到。', 'You answered every round on the first try.') : T(`${DB_N} 回合裡，有 ${first} 回合一次就答到。`, `You answered ${first} of ${DB_N} rounds on the first try.`)}</p><p class="jzg">${T(`福報 +${gain}`, `Merit +${gain}`)}</p></section>
     ${dbEndHtml(d)}${dbNote(d)}${dbBooks(d)}
     ${next ? `<button class="big" id="dbm">${T('下一場：', 'Next: ')}${esc(T(...next.t))}</button>` : ''}<button class="more" id="dba">${T('這場再辯一次', 'Debate this again')}</button><button class="more" id="dbb">${T('回辯論', 'Back to debates')}</button>` });
@@ -9138,7 +9196,7 @@ document.addEventListener('keydown', e => {
 });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .dbl{margin-top:10px}.dbl li{padding:0}.dbl button{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border:0;background:none;color:inherit;text-align:start;cursor:pointer}.dbl .jff{width:60px;height:60px}.dbl .jfh{animation:none}.dbl .agt b{font-size:17px}.dbl .go{color:var(--muted);font-size:22px}.dbl button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.jzfr>summary{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer;list-style:none;font:700 20px/1.4 var(--serif)}.jzfr>summary::-webkit-details-marker{display:none}.jzfr>summary::after{content:'';width:9px;height:9px;margin-left:auto;margin-right:6px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .16s}.jzfr[open]>summary::after{transform:rotate(-135deg)}.jzfr>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
 .dbg{border-top:1px solid var(--line)}.dbg:last-of-type{border-bottom:1px solid var(--line)}.dbg summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;list-style:none}.dbg summary::-webkit-details-marker{display:none}.dbg summary::before{content:'';flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .16s}.dbg[open]>summary::before{transform:rotate(45deg)}.dbg summary b{flex:1;font:600 17px/1.4 var(--serif)}.dbg summary small{flex:none;font-size:13px;color:var(--muted)}.dbg .dbl{margin:0 0 6px}.dbg summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .dbq{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line)}.dbq small{display:block;margin-bottom:2px;font-size:13.5px;line-height:1.5;color:var(--accent)}.dbq p{margin:0;font:17.5px/1.8 var(--serif)}.dbq.old{display:flex;gap:12px;padding:0;border:0}.dbq.old b{flex:none;font:700 17px/1.8 var(--serif);color:var(--accent)}
 .dbw{padding:16px 18px}.dbw p{font-size:16.5px;line-height:1.85}.dbw .jzq{font-size:18px;line-height:1.65}
@@ -9148,7 +9206,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .dbs cite,.dbv cite{display:block;margin-top:8px;font-style:normal;font-size:13px;color:var(--muted);text-align:right}
 .dbv{margin:18px 0;padding:18px;border-radius:16px;background:var(--surface);text-align:center}.dbv blockquote{margin:0;font:600 20px/1.9 var(--serif)}.dbv span{display:block}.dbz{margin:0 0 18px;font-size:16.5px;line-height:1.85}
 .opt[data-o]:disabled{opacity:.45;text-decoration:line-through}
-@media(prefers-reduced-motion:reduce){.dbg summary::before,.jzfr>summary::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.dbg summary::before{transition:none}}
 </style>`);
 
 /* ---------- 論場出一題（12-25）----------
@@ -9252,23 +9310,17 @@ function arnReview(ids, o) {
 }
 
 /* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
-const ROAD_SRC = "art/road-b5f3c1db2a.js", roadStage = arnStage;
+const ROAD_SRC = "art/road-85542fee41.js", roadStage = arnStage;
 let roadTo = 'play', roadJob;
 const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
 }).then(() => MX_ROAD({ app, T, isEn, esc, save, today, toggleLang, syncTabs, tabbar, go, wkArt, WK_LOOK, arnWho, label, startDrill, badgeOf, medalSvg, meritBal, meritSpend, bkEnsure, BOOKS, byBook, byId, bookById, bFull, JF, ARN_FOES, stage: roadStage, review: arnReview,
-  meritAdd: n => { const s = shopS(); s.study = (s.study || 0) + n; s.seenE = (s.seenE || 0) + n; save(); }, state: () => S, on: () => view === 'road' })));
+  meritAdd: n => { const s = shopS(); s.study = (s.study || 0) + n; s.seenE = (s.seenE || 0) + n; save(); }, state: () => S, on: () => view === 'road', back: () => go(jzFrom), free: () => go('judge') })));
 function roadPage() {
-  const ask = (p, bad) => { app.innerHTML = `<p class="empty" role="${bad ? 'alert' : 'status'}">${p}</p>${bad ? `<button class="big">${T('再試一次', 'Try again')}</button>` : ''}<button class="more">${T('返回', 'Back')}</button>`; app.querySelector('.more').onclick = () => go('judge'); if (bad) app.querySelector('.big').onclick = roadPage; };
+  const ask = (p, bad) => { app.innerHTML = `<p class="empty" role="${bad ? 'alert' : 'status'}">${p}</p>${bad ? `<button class="big">${T('再試一次', 'Try again')}</button>` : ''}<button class="more">${T('返回', 'Back')}</button>`; app.querySelector('.more').onclick = () => go(jzFrom); if (bad) app.querySelector('.big').onclick = roadPage; };
   const run = () => { const to = roadTo; roadTo = 'play'; MX_ROAD[to](); };
   if (window.MX_ROAD && MX_ROAD.play) return run();
   ask(T('正在下載…', 'Downloading…')); roadLoad().then(() => view === 'road' && run(), () => view === 'road' && ask(T('還沒下載，請確認網路。', 'Not downloaded yet. Check your connection.'), 1));
-}
-// 辯論頁最上面的大按鈕：檔案到了就換成寫明哪本書第幾層的那一版，還沒到也能按
-function roadEntry(box) {
-  const to = x => { roadTo = x; go('road'); }, p = S.debate_progress;
-  box.innerHTML = `<button class="big" style="width:100%;min-height:60px;margin:14px 0 110px">${p ? T('繼續', 'Continue') : T('開始', 'Start')}</button>`; box.firstChild.onclick = () => to('play');
-  roadLoad().then(() => box.isConnected && MX_ROAD.entry(box, to), () => {});
 }
 if (ROAD_SRC) { VIEWS.road = roadPage; SUBVIEWS.push('road'); }
 
