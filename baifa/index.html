@@ -503,6 +503,8 @@ button:focus-visible{outline:3px solid #F4EEDF;outline-offset:2px}
   .ccNm{font-size:11px;}
   #ccGo{padding:8px 18px;font-size:15px;}}
 @media (max-width:640px){#ccCards{grid-template-columns:repeat(4,1fr);}}
+.ccRole{font-size:11px;color:#C9B98A;letter-spacing:.5px;margin-top:1px;}
+.ccNote{color:#9FB49A;font-size:11.5px;}
 </style>
 </head>
 <body>
@@ -3632,6 +3634,7 @@ document.body.insertAdjacentHTML("beforeend",
  '</div>'+
  '<div id="ccFeel"></div>'+
  '</div></div>');
+const SECT_ROLE={chan:"爆發型・近身一擊（刺客）",jingtu:"守護型・治療與護盾",tiantai:"均衡型・止觀疊層",huayan:"範圍型・大面積法術",faxiang:"控制型・改敵人的識",sanlun:"破防型・專剋護盾增益",lv:"坦克型・結界守護",mi:"連段型・結印節奏"};
 function ccBuild(){const box=$("ccCards");box.innerHTML="";
   for(const s of SECTS){const card=document.createElement("div");
     card.className="ccCard"+(s.id===ccSel.sect?" sel":"");card.dataset.sect=s.id;
@@ -3646,10 +3649,11 @@ function ccBuild(){const box=$("ccCards");box.innerHTML="";
       card.appendChild(cv);}
     const nm=document.createElement("div");nm.className="ccNm";nm.textContent=s.n;
     nm.style.color=s.c.trim;card.appendChild(nm);
+    const rl=document.createElement("div");rl.className="ccRole";rl.textContent=SECT_ROLE[s.id].split("・")[0];card.appendChild(rl);
     card.addEventListener("click",()=>{ccSel.sect=s.id;ccBuild();});
     box.appendChild(card);}
   const s=sectOf(ccSel.sect);
-  $("ccFeel").innerHTML="<b>"+s.n+"</b>・"+s.feel+"　<i>常讀："+s.book+"</i>";
+  $("ccFeel").innerHTML="<b>"+s.n+"</b>・"+SECT_ROLE[s.id]+"<br>"+s.feel+"　<i>常讀："+s.book+"</i><br><small class=ccNote>定位是之後各宗專屬武學的方向；試玩版八宗招式暫時相同，放心選喜歡的</small>";
   document.querySelectorAll("#ccSex button").forEach(b=>
     b.classList.toggle("on",b.dataset.sex===ccSel.sex));}
 document.querySelectorAll("#ccSex button").forEach(b=>
@@ -3753,6 +3757,7 @@ function oxqAfter(){startDialog([{name:ASHUN,text:"牠跟你走吧。牠喜歡�
   {label:"下次再聊",alt:true}]}]);}
 /* ----- 一起上坡 ----- */
 function oxqTick(dt){if(S.oxq.step!=="walk"||S.map!=="jetavana")return;
+  for(const m of monsters)if(!m.dead&&m.aggro&&Math.hypot(m.x-oxqPos.x,m.y-oxqPos.y)<300)m.aggro=false;/* 牛走得安詳，惱不近身 */
   const d=Math.hypot(player.x-oxqPos.x,player.y-oxqPos.y);
   if(d<210){const dx=OXQ_TOP.x-oxqPos.x,dy=OXQ_TOP.y-oxqPos.y,td=Math.hypot(dx,dy);
     if(td<26){setOxq({step:"speak"});oxqPos={...OXQ_TOP};sBell();
@@ -3837,6 +3842,44 @@ const _mapOxq=drawMinimap;drawMinimap=function(){_mapOxq();if(S.map!=="jetavana"
   const sx=mm.width/W.w,sy=mm.height/W.h;for(const s of oxqSpots()){mmx.beginPath();mmx.arc(s.x*sx,s.y*sy,5,0,7);
     mmx.fillStyle="#F0D08A";mmx.fill();mmx.strokeStyle="rgba(0,0,0,.6)";mmx.lineWidth=1.4;mmx.stroke();}};
 const _updOxq=update;update=function(dt){_updOxq(dt);if(S.mode==="play")oxqTick(dt);};
+/* ===== 紙娃娃：地圖上的主角直接用 Gemini 立繪 =====
+   站立呼吸、走路擺動、出掌前傾、施法後仰、受擊後倒、歡喜小跳、騎乘取上半身。
+   沒有該宗立繪（法相、華嚴還缺圖）時退回程式繪。 */
+const DOLL_POSE={stand:1,walk:1,palm:1,cast:1,hurt:1,joy:1,sit:1};
+const HERO_EL={},DOLL_SIT={};
+function dollSit(ak,el){let c=DOLL_SIT[ak];if(c)return c;
+  const iw=el.naturalWidth,cut=Math.round(el.naturalHeight*.56);
+  c=document.createElement("canvas");c.width=iw;c.height=cut;
+  const g=c.getContext("2d");g.drawImage(el,0,0,iw,cut,0,0,iw,cut);
+  const gr=g.createLinearGradient(0,cut*.8,0,cut);gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(0,0,0,1)");
+  g.globalCompositeOperation="destination-out";g.fillStyle=gr;g.fillRect(0,cut*.78,iw,cut*.22+2);
+  DOLL_SIT[ak]=c;return c;}
+function heroDollEl(){if(typeof HERO_IMG==="undefined")return null;
+  const h=S.hero||{};const ak=(h.sect||"jingtu")+"_"+(h.sex||"m");const src=HERO_IMG[ak];if(!src)return null;
+  let el=HERO_EL[ak];if(!el){el=new Image();el.src=src;HERO_EL[ak]=el;}
+  return el.complete&&el.naturalWidth?el:null;}
+const _dhpDoll=drawHeroPose;
+drawHeroPose=function(pose,x,y,h,flip,i,back,alpha){
+  const el=DOLL_POSE[pose]?heroDollEl():null;
+  if(!el){_dhpDoll(pose,x,y,h,flip,i,back,alpha);return;}
+  h=h||152;const t=S.time,iw=el.naturalWidth,ih=el.naturalHeight;
+  let dx=0,dy=0,rot=0,sx=1,sy=1,clip=0;
+  if(pose==="walk"){const ph=(i||0)/8;dy=-Math.abs(Math.sin(ph*Math.PI*2))*h*.028;rot=Math.sin(ph*Math.PI*2)*.05;}
+  else if(pose==="stand"){sy=1+(CALM?0:Math.sin(t*2)*.008);}
+  else if(pose==="palm"){rot=.14;dx=h*.06;}
+  else if(pose==="cast"){rot=-.06;sx=sy=1.05;}
+  else if(pose==="hurt"){rot=-.17;dx=-h*.05;}
+  else if(pose==="joy"){dy=-Math.abs(Math.sin(t*6))*h*.05;}
+  else if(pose==="sit"){clip=.44;dx=h*.10;}
+  const sc=h/ih;
+  ctx.save();if(alpha!==undefined)ctx.globalAlpha=alpha;
+  ctx.translate(x+(flip?-dx:dx),y+dy);
+  ctx.rotate(flip?-rot:rot);
+  ctx.scale(flip?-sc*sx:sc*sx,sc*sy);
+  if(clip){const h2=S.hero||{};const c=dollSit((h2.sect||"jingtu")+"_"+(h2.sex||"m"),el);ctx.drawImage(c,-iw/2,-c.height);}
+  else ctx.drawImage(el,-iw/2,-ih,iw,ih);
+  ctx.restore();};
+
 
 
 $("btnCodex").addEventListener("click",()=>{if(S.mode==="play")openPanel("codex");});
