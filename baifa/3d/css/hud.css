@@ -78,14 +78,24 @@
 }
 #fps { margin-top: 4px; font: 11px var(--font-num); color: var(--paper-dim); text-shadow: 0 1px 2px #000; }
 
+/* 任務追蹤：無框（原神式）——細金線＋文字陰影層次 */
 #quest-tracker {
-  position: absolute; left: var(--hud-pad); top: 96px; width: 190px;
-  background: var(--ink-60); border-left: 3px solid var(--gold);
-  border-radius: 0 var(--radius) var(--radius) 0;
-  padding: 8px 12px; backdrop-filter: blur(4px);
+  position: absolute; left: var(--hud-pad); top: 96px; width: 212px;
+  padding: 2px 0 2px 13px;
 }
-#quest-title { color: var(--gold-bright); font-size: 13px; letter-spacing: 0.2em; margin-bottom: 4px; }
-#quest-body { color: var(--paper); font-size: 13px; line-height: 1.5; }
+#quest-tracker::before {
+  content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--gold-bright), rgba(232, 182, 76, 0.12));
+}
+#quest-title {
+  color: var(--gold-bright); font-size: 14px; letter-spacing: 0.18em; margin-bottom: 5px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.55);
+}
+#quest-body {
+  color: #fff; font-size: 13px; line-height: 1.6; opacity: 0.95;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.6);
+}
 
 #feed {
   position: absolute; left: var(--hud-pad); bottom: calc(var(--hud-pad-bottom) + 8px);
@@ -104,7 +114,7 @@
 }
 .skill-btn {
   position: relative; width: 56px; height: 56px; border-radius: 50%;
-  border: 2px solid rgba(245,234,211,0.5);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
   background: var(--ink-80); cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   transition: transform var(--dur-fast), box-shadow var(--dur-fast), border-color var(--dur-fast);
@@ -144,8 +154,8 @@
 #interact-hint {
   position: absolute; left: 50%; bottom: 34%;
   transform: translateX(-50%);
-  background: var(--ink-80); color: var(--paper);
-  border: 1px solid rgba(232,182,76,0.6); border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.45); color: var(--paper);
+  border: 1px solid rgba(255, 255, 255, 0.35); border-radius: var(--radius-pill);
   padding: 7px 18px; font-size: 14px; letter-spacing: 0.1em;
   backdrop-filter: blur(4px);
 }
@@ -159,22 +169,27 @@
   background: center bottom / contain no-repeat;
   filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
 }
+/* 對話：無框——全寬底部漸層壓暗，金名置中（原神式） */
 #dlg-box {
-  position: absolute; left: 50%; bottom: calc(var(--hud-pad-bottom) + 10px);
-  transform: translateX(-50%);
-  width: min(720px, 92%);
-  background: linear-gradient(rgba(20,42,48,0.92), rgba(14,35,40,0.95));
-  border: 1px solid rgba(232,182,76,0.45); border-radius: 14px;
-  padding: 14px 22px 18px; backdrop-filter: blur(6px);
-  box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 54px 8% calc(9% + 20px);
+  background: linear-gradient(to top,
+    rgba(6, 9, 10, 0.94) 0%,
+    rgba(6, 9, 10, 0.62) 52%,
+    rgba(6, 9, 10, 0) 100%);
+  text-align: center;
 }
 #dlg-name {
-  display: inline-block; margin-bottom: 6px;
-  color: var(--gold-bright); font-size: 16px; letter-spacing: 0.15em;
-  border-bottom: 1px solid rgba(232,182,76,0.4); padding-bottom: 2px;
+  display: block; margin-bottom: 10px;
+  color: var(--gold-bright); font-size: 17px; letter-spacing: 0.3em; text-indent: 0.3em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
-#dlg-text { color: var(--paper); font-size: 16px; line-height: 1.8; min-height: 56px; }
-#dlg-next { position: absolute; right: 16px; bottom: 8px; color: var(--gold); font-size: 12px; animation: bob 1s infinite; }
+#dlg-text {
+  max-width: 720px; margin: 0 auto;
+  color: #fff; font-size: 17px; line-height: 1.9; min-height: 64px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+#dlg-next { position: absolute; right: 7%; bottom: calc(9% + 12px); color: var(--gold); font-size: 12px; animation: bob 1s infinite; }
 @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 
 /* ===== 名相小考 ===== */
