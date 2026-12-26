@@ -1,0 +1,49 @@
+/* 百法江湖 3D — 設計代幣：深青＋暖金，動漫華麗不幼稚 */
+:root {
+  /* 色彩 */
+  --ink: #0e2328;            /* 深青墨 */
+  --ink-80: rgba(14, 35, 40, 0.8);
+  --ink-60: rgba(14, 35, 40, 0.6);
+  --gold: #e8b64c;           /* 暖金 */
+  --gold-bright: #ffd97a;
+  --gold-dim: #a8842f;
+  --paper: #f5ead3;          /* 宣紙 */
+  --paper-dim: #d8c9a8;
+  --jade: #69c6a8;           /* 翡翠（定力） */
+  --vermilion: #d9604f;      /* 朱砂（氣血） */
+  --lotus: #e9a3b4;          /* 蓮粉 */
+  --sky: #9fd4e8;
+
+  /* 字體 */
+  --font-ui: "Songti TC", "Noto Serif TC", "PingFang TC", serif;
+  --font-num: "Avenir Next", "PingFang TC", sans-serif;
+
+  /* 尺寸 */
+  --radius: 10px;
+  --radius-pill: 999px;
+  --hud-pad: max(12px, env(safe-area-inset-left));
+  --hud-pad-top: max(10px, env(safe-area-inset-top));
+  --hud-pad-bottom: max(12px, env(safe-area-inset-bottom));
+
+  /* 動效 */
+  --dur-fast: 150ms;
+  --dur: 300ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  font-family: var(--font-ui);
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+.hidden { display: none !important; }

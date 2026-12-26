@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>百法江湖 3D・蓮池村</title>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/hud.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./libs/three/three.module.js",
+    "three/addons/": "./libs/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- 載入畫面 -->
+<div id="loading">
+  <div class="loading-inner">
+    <div class="loading-title">百法江湖</div>
+    <div class="loading-sub">蓮池村・3D 切片</div>
+    <div class="loading-bar"><div id="loading-fill"></div></div>
+    <div id="loading-tip">蓮池夜靜，初光塔明。</div>
+  </div>
+</div>
+
+<!-- 主選單 -->
+<div id="menu" class="hidden">
+  <div class="menu-inner">
+    <h1 class="menu-title">百法江湖</h1>
+    <div class="menu-sub">蓮池村・3D 試作</div>
+    <button id="btn-continue" class="menu-btn hidden">繼續修行</button>
+    <button id="btn-new" class="menu-btn">初入江湖</button>
+    <div class="menu-note">試作版：內容未經法師最終審核，經文以 CBETA 原典為準。</div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="hud-top-left">
+    <div id="avatar"></div>
+    <div id="bars">
+      <div class="bar-name"><span id="hero-name">小居士</span><span id="hero-lv">Lv.1</span></div>
+      <div class="bar hp"><div id="bar-hp"></div></div>
+      <div class="bar mp"><div id="bar-mp"></div></div>
+      <div class="bar xp"><div id="bar-xp"></div></div>
+    </div>
+  </div>
+  <div id="hud-top-right">
+    <canvas id="minimap" width="140" height="140"></canvas>
+    <div id="fps"></div>
+  </div>
+  <div id="quest-tracker">
+    <div id="quest-title">任務</div>
+    <div id="quest-body"></div>
+  </div>
+  <div id="feed"></div>
+  <div id="skillbar"></div>
+  <div id="joy-zone"></div>
+  <div id="interact-hint" class="hidden"></div>
+</div>
+
+<!-- 對話框 -->
+<div id="dialogue" class="hidden">
+  <div id="dlg-portrait"></div>
+  <div id="dlg-box">
+    <div id="dlg-name"></div>
+    <div id="dlg-text"></div>
+    <div id="dlg-next">▼</div>
+  </div>
+</div>
+
+<!-- 名相小考 -->
+<div id="quiz" class="hidden">
+  <div class="quiz-card">
+    <div class="quiz-head">名相小考</div>
+    <div id="quiz-q"></div>
+    <div id="quiz-choices"></div>
+    <div id="quiz-result" class="hidden"></div>
+  </div>
+</div>
+
+<div id="rotate-hint" aria-hidden="true">
+  <div>
+    <div class="rotate-icon">⟳</div>
+    <div>請把手機轉成橫向</div>
+    <div class="rotate-sub">本遊戲以橫向進行</div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
