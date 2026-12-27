@@ -232,7 +232,9 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .done .seal{width:96px;height:96px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font:700 40px/1 var(--serif);animation:pop .5s ease-out}.done .seal.en{font-size:19px;letter-spacing:.04em}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0;padding:16px 0;border:1px solid light-dark(#dcc48e,#5d4b26);border-radius:20px;background:linear-gradient(120deg,light-dark(#fff6df,#2c2416),var(--surface) 65%)}
+.stats3 .stat{padding:4px 8px;border:0;border-radius:0;background:none}.stats3 .stat+.stat{border-left:1px solid light-dark(#e8d9b4,#4a3d24)}.stats3 .stat b{font-size:30px}.stats3 .stat small{color:var(--ink-2)}
+.stbar{display:flex;gap:2px;height:12px;margin:12px 0 10px;border-radius:6px;overflow:hidden;background:var(--surface-2)}.stbar i{min-width:0;transition:opacity .2s}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
 .stat b{display:block;font:700 26px/1.2 var(--serif)}
 .stat small{color:var(--muted);font-size:12.5px}
@@ -254,8 +256,8 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .dhead i{font-style:normal;color:var(--muted);font-size:20px;transition:transform .2s}
 .dsec.open .dhead i{transform:rotate(90deg)}
 .dsec.open .dhead b{color:var(--accent)}
-.dtools{display:flex;justify-content:flex-end;gap:8px;margin:10px 0 18px;flex-wrap:wrap}
-.dtools button{display:inline-flex;align-items:center;gap:6px}.dtools button,.utools button{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:0 13px;font-size:12.5px;min-height:34px}
+.dtools{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:12px 0 20px}
+.dtools button{display:inline-flex;align-items:center;justify-content:center;gap:6px}.dtools button,.utools button{position:relative}.utools button::after{content:'';position:absolute;inset:-5px 0}.dtools button,.utools button{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:0 13px;font-size:13px;min-height:34px}.dtools button{min-height:44px;border-radius:14px}
 .dtools button:hover,.dtools button:focus-visible,.utools button:hover,.utools button:focus-visible{border-color:var(--accent);color:var(--accent)}
 .utools{display:flex;justify-content:flex-end;margin:2px 0 4px}
 .bsec{border-top:1px solid var(--line)}
@@ -322,7 +324,7 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 /* stats */
 .boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .heat{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px;margin-top:8px}
-.heat i{aspect-ratio:1;border-radius:4px;background:var(--surface-2)}
+.heat i{aspect-ratio:1;border-radius:5px;background:var(--surface-2)}.heat i:last-child{outline:2px solid var(--gold);outline-offset:1px}
 .weak{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
 .weak span{flex:0 1 48%;min-width:0;color:var(--bad);font-size:13px;line-height:1.45;text-align:right;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .weak b{flex:1 1 52%;min-width:0}
@@ -334,7 +336,7 @@ html{overflow-x:clip}
 .wentry small{color:var(--muted);font-size:13px}
 .wentry .go{font-size:22px;color:var(--muted)}
 .wentry:hover,.wentry:focus-visible{border-color:var(--accent);outline:none}
-.wback{border:0;background:none;color:var(--accent);font:600 15px/1 inherit;padding:6px 0;margin:0 0 4px;cursor:pointer}
+.wback{border:0;background:none;color:var(--accent);font:600 15px/1 inherit;min-height:44px;padding:0 12px 0 0;margin:0;cursor:pointer}
 .wbk{margin:0 0 6px;border-bottom:1px solid var(--line)}
 .wbk>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 2px;font-weight:600;font-size:16px}
 .wbk>summary::-webkit-details-marker{display:none}
@@ -547,7 +549,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .zuw em{font-style:normal;font-size:12px;white-space:nowrap}.zusoon{color:var(--muted)}.zuneed{color:var(--ink-2)}.zugot{color:var(--m);font-weight:700}
 .zushelf h3{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin:14px 0 6px}.zushelf h3 small{font-weight:400;color:var(--muted)}
 .zurow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.zuchip{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;font:inherit;font-size:11px;color:var(--ink-2);min-width:58px}
-.mecard.mc-zu{grid-column:1/-1;order:3;flex-direction:row;align-items:center;min-height:0}.mc-zu .mcz{display:flex;gap:4px;margin-left:auto}
+.mecard.mc-zu{grid-column:1/-1;order:3;flex-direction:row;align-items:center;min-height:0}.mc-zu .mcz{display:flex;gap:4px;margin-left:auto}.mc-zu .mck{width:auto}.mc-zu .mck .chev{display:none}.mc-zu>small{white-space:nowrap}.mc-zu::after{content:'›';color:var(--muted);font-size:20px;line-height:1}
 .newbadge{background:var(--accent-soft);border-radius:16px;padding:12px 12px 6px;margin:12px 0}
 .newbadge .k{margin:0 0 8px;font-weight:700;color:var(--accent);font-size:14px;letter-spacing:.06em}
 .newbadge .btile{animation:bpop .5s cubic-bezier(.2,1.4,.4,1) both}
@@ -556,7 +558,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .bk .bmark{position:absolute;right:12px;bottom:10px;line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 /* 個人檔案 */
 .mehead{display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 0 8px}
-.mehead h1{margin-top:12px}.metitle{margin:0;font-size:13.5px;color:var(--muted)}
+.mehead h1{margin-top:20px}.mename,.metitle.melink{position:relative}.mename::after,.metitle.melink::after{content:'';position:absolute;inset:-10px -6px}.metitle{margin:0;font-size:13.5px;color:var(--muted)}
 .mecards{display:grid;grid-template-columns:1.15fr 1fr;gap:10px;margin:18px 0 6px}
 .mecard{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px 14px 12px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;min-height:112px;transition:transform .15s,box-shadow .2s}
 .mecard:hover{box-shadow:0 6px 18px rgba(0,0,0,.1)}.mecard:active{transform:scale(.97)}.mecard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -620,7 +622,7 @@ function mxFail(){if(window.mxFailed)return;window.mxFailed=1;var n=0;try{n=+ses
 setTimeout(function(){if(!window.mxFailed&&!window.MX_DATA)mxSay('載入中…第一次打開要下載約 1 MB，請稍候。 Loading… the first visit downloads about 1 MB.')},5000);
 </script>
 <script src="data-cd3752d88a.js" onerror="mxFail()"></script>
-<script src="app-1ea436d6e0.js" onerror="mxFail()"></script>
+<script src="app-a90edf0cd2.js" onerror="mxFail()"></script>
 <script>try{if(!window.mxFailed)sessionStorage.removeItem("mx-retry")}catch(e){}</script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>

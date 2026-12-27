@@ -147,6 +147,8 @@ function merge(remote) {
     l.own = [...new Set([...(l.own || []), ...(r.own || [])])];
     for (const k of ['spent', 'ded', 'seenE', 'lamp']) l[k] = Math.max(l[k] || 0, r[k] || 0);
   }
+  // 爬塔慶祝過的段（road.js 的 rdfx）：兩邊聯集，任一邊記過就算記過；一邊沒有這欄就用另一邊
+  if (remote.rdfx && typeof remote.rdfx === 'object' && !Array.isArray(remote.rdfx)) { const l = S.rdfx = (S.rdfx && typeof S.rdfx === 'object' && !Array.isArray(S.rdfx)) ? S.rdfx : {}; for (const k of Object.keys(remote.rdfx)) if (remote.rdfx[k]) l[k] = 1; }
   if (remote.goal && (!S.goal || remote.goal.n > S.goal.n)) S.goal = remote.goal;
   if (remote.hall) { // 禮佛：天數多的為準；讚佛、懺悔各取多的
     const a = S.hall || {}, b = remote.hall, more = k => Math.max(a[k] || 0, b[k] || 0);
@@ -442,17 +444,19 @@ const BK_PAR = 4, BK_TRY = 30000, BK_WAIT = 25000, BK_ROW = 3; // 背景同時�
 const bkFile = id => `book/${id}-${DATA.bf[id][0]}.json`;
 const bkLack = ids => [...new Set(ids)].filter(id => DATA.bf && DATA.bf[id] && !bkDone.has(id));
 const cardLack = ids => bkLack(ids.map(id => byId[id]).filter(c => c && c._).map(bkOf));
-const bkDone = new Set(), bkJobs = {}, bkFail = {};
+const bkDone = new Set(), bkGone = new Set(), bkJobs = {}, bkFail = {};
+// 404＝索引指的檔名已經不在了（多半是這頁還是舊版）：這次開啟不再重試這本，bkFail 設 Infinity 讓各處的「隔 30 秒再試」都略過；重新整理拿到新索引就會好
 function bkFetch(id) {
+  if (bkGone.has(id)) { bkFail[id] = Infinity; return Promise.reject(new Error(`${bkFile(id)} 404`)); }
   return bkJobs[id] ||= (async () => {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), BK_WAIT);
     try {
       const res = await fetch(bkFile(id), { signal: ctl.signal });
-      if (!res.ok) throw new Error(`${bkFile(id)} ${res.status}`);
+      if (!res.ok) { if (res.status === 404) bkGone.add(id); throw new Error(`${bkFile(id)} ${res.status}`); }
       const rows = await res.json();
       rows.forEach(r => { if (byId[r.id]) Object.assign(byId[r.id], r, { _: 0 }); });
       bkDone.add(id); delete bkFail[id];
-    } catch (e) { bkFail[id] = Date.now(); throw e; } finally { clearTimeout(timer); delete bkJobs[id]; }
+    } catch (e) { bkFail[id] = bkGone.has(id) ? Infinity : Date.now(); throw e; } finally { clearTimeout(timer); delete bkJobs[id]; }
   })();
 }
 const bkEnsure = ids => Promise.all(bkLack(ids).map(bkFetch));
@@ -617,7 +621,7 @@ function home() {
 }
 
 /* ---------- 書封面（線裝書）；書櫃與藏經閣在 shelf.js ---------- */
-const SHELF_COLOR = { intro: '#24405f', sutra: '#7d2b1f', vinaya: '#35553a', yog: '#563a68', mad: '#1f5552', tt: '#6a5527', abhi: '#4a4038', adv: '#2f3a66', practice: '#7a4a1c', fun: '#8a3d55', pure: '#2c5f74', thera: '#8a5a12', chan: '#3d4a3a' };
+const SHELF_COLOR = { intro: '#24405f', sutra: '#7d2b1f', vinaya: '#35553a', yog: '#563a68', mad: '#1f5552', tt: '#6a5527', abhi: '#4a4038', adv: '#2f3a66', practice: '#7a4a1c', fun: '#8a3d55', pure: '#2c5f74', thera: '#8a5a12', agama: '#6b3f22', hist: '#465063', chan: '#3d4a3a' };
 // 中文直排的封面標籤放不下長書名（第一行會被切掉）：依「・」只留前幾段，全名在點開的小卡
 const COVER_MAX = 14;
 function coverTitle(name) {
@@ -1168,17 +1172,15 @@ const FAMILIAR = 3; // 進度頁「熟悉中」的門檻（box ≥ 3）
 const cardLv = id => { const s = S.cards[id]; if (!s || !(s.r >= 1)) return 0; return s.b >= MASTER ? 3 : s.b >= FAMILIAR ? 2 : 1; };
 const cardsOfBook = Object.fromEntries(BOOKS.map(b => [b.id, DATA.cards.filter(c => bkOf(c) === b.id).map(c => c.id)]));
 const bookLv = bid => { const ids = cardsOfBook[bid]; return ids && ids.length ? Math.min(...ids.map(cardLv)) : 0; };
-// 盾牌＝一套獎章：多冊的經（'*牌組'）、書架（'*s.書架'，至少兩本書，且不和某部經完全相同）；各本都到這一級就得到
-// 12-06 站主：經典、唯識、中觀整架範圍太大，不設書架盾牌（一部經就值得一面）；以前拿到的仍留在 S.badges，福報照算
-const NO_SHELF_SHIELD = ['sutra', 'yog', 'mad', 'thera'];
+// 盾牌＝一套獎章：多冊的經（'*牌組'）、四面書架盾牌（'*s.代號'）；各本都到這一級就得到
+// 書架盾牌的成員固定在 books.BADGE_SHELF（每本書的 bs 欄），不跟書架走：書換架、書架改名，已得的盾牌都不變
 const SETS = [
   ...DATA.decks.map(d => ({ key: '*' + d.id, d, books: BOOKS.filter(b => b.d === d.id) })).filter(x => x.books.length > 1),
-  ...SHELVES.filter(sh => !NO_SHELF_SHIELD.includes(sh.id)).map(sh => ({ key: '*s.' + sh.id, sh, books: BOOKS.filter(b => b.shelf === sh.id) }))
-    .filter(x => x.books.length > 1 && new Set(x.books.map(b => b.d)).size > 1),
+  ...Object.values(BOOKS.filter(b => b.bs).reduce((m, b) => { (m[b.bs] = m[b.bs] || { key: '*s.' + b.bs, sh: { id: b.bs, name: b.bs_n, name_en: b.bs_en }, books: [] }).books.push(b); return m; }, {})),
   // 12-18 系列盾牌：同牌組裡的幾冊（books.SERIES，如基本名相各冊），不改書號也能合成一套
   ...Object.values(BOOKS.filter(b => b.ser).reduce((m, b) => { (m[b.ser] = m[b.ser] || { key: '*' + b.ser, ser: { name: b.ser_n, name_en: b.ser_en }, books: [] }).books.push(b); return m; }, {}))
     .filter(x => x.books.length > 1),
-].sort((a, b) => { const r = x => SHELVES.findIndex(s => s.id === x.books[0].shelf) * 2 + (x.sh ? 0 : 1); return r(a) - r(b); }); // 依書架排，書架盾牌在前
+].sort((a, b) => { const r = x => { const i = SHELVES.findIndex(s => s.id === (x.sh ? x.sh.id : x.books[0].shelf)); return (i < 0 ? SHELVES.length : i) * 2 + (x.sh ? 0 : 1); }; return r(a) - r(b); }); // 依書架排，書架盾牌在前；書架盾牌用固定代號排（進階架取消後排最後），書換架位置不跳
 const setByKey = Object.fromEntries(SETS.map(x => [x.key, x]));
 const badgeOf = key => (S.badges || {})[key];
 function checkBadges() {
@@ -1206,27 +1208,27 @@ if (checkBadges().length) save();
 // 排行榜上別人的徽章碼：還沒更新 app 的人仍是舊唯識書 id，換成新書再顯示（yog_migrate.js）
 const parseBadges = s => migrateBadgeMap(Object.fromEntries(String(s || '').split(',').filter(p => p && !p.startsWith('eq.')).map(p => { const [k, l] = p.split(':'); return [k, { l: +l }]; })));
 
-/* 圖樣：自繪 SVG。lv 0 是還沒拿到（灰色虛線） */
+/* 圖樣：自繪 SVG。lv 0 是還沒拿到（淺色素面） */
 let badgeSeq = 0;
 function medalSvg(lv, size = 48) {
   const id = 'bg' + (++badgeSeq), L = BADGE_LV[lv];
-  const fill = L ? `url(#${id})` : 'none', ink = L ? L[3] : 'var(--muted)';
+  const fill = L ? `url(#${id})` : 'light-dark(#f1e8d8,#2a241d)', ink = L ? L[3] : 'light-dark(#c9b48a,#5d4b2c)';
   return `<svg class="badge" width="${size}" height="${size * 56 / 48}" viewBox="0 0 48 56" aria-hidden="true">
     ${L ? `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${L[2]}"/><stop offset="1" stop-color="${L[3]}"/></linearGradient></defs>
     <path d="M16 38 11 54l7-4 4 5 4-14zM32 38l5 16-7-4-4 5-4-14z" fill="${L[3]}" opacity=".85"/>` : ''}
-    <circle cx="24" cy="24" r="19" fill="${fill}" stroke="${ink}" stroke-width="${L ? 1.2 : 1.4}" ${L ? '' : 'stroke-dasharray="3 3" opacity=".5"'}/>
+    <circle cx="24" cy="24" r="19" fill="${fill}" stroke="${ink}" stroke-width="${L ? 1.2 : 1.4}" ${L ? '' : ''}/>
     ${L ? `<circle cx="24" cy="24" r="14.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>` : ''}
-    <g fill="${L ? '#fff' : 'var(--muted)'}" opacity="${L ? .92 : .4}"><path d="M24 14c3 3 3.8 7.4 0 12.5-3.8-5.1-3-9.5 0-12.5z"/><path d="M15.5 19.5c4 .5 6.8 3.4 8.5 7.8-5.2.2-8.6-2.6-8.5-7.8z"/><path d="M32.5 19.5c-4 .5-6.8 3.4-8.5 7.8 5.2.2 8.6-2.6 8.5-7.8z"/><rect x="16" y="29" width="16" height="1.6" rx=".8"/></g>
+    <g fill="${L ? '#fff' : 'light-dark(#b59d6d,#7d6843)'}" opacity="${L ? .92 : .8}"><path d="M24 14c3 3 3.8 7.4 0 12.5-3.8-5.1-3-9.5 0-12.5z"/><path d="M15.5 19.5c4 .5 6.8 3.4 8.5 7.8-5.2.2-8.6-2.6-8.5-7.8z"/><path d="M32.5 19.5c-4 .5-6.8 3.4-8.5 7.8 5.2.2 8.6-2.6 8.5-7.8z"/><rect x="16" y="29" width="16" height="1.6" rx=".8"/></g>
   </svg>`;
 }
 function shieldSvg(lv, size = 56) {
   const id = 'bg' + (++badgeSeq), L = BADGE_LV[lv];
-  const fill = L ? `url(#${id})` : 'none', ink = L ? L[3] : 'var(--muted)';
+  const fill = L ? `url(#${id})` : 'light-dark(#f1e8d8,#2a241d)', ink = L ? L[3] : 'light-dark(#c9b48a,#5d4b2c)';
   return `<svg class="badge" width="${size}" height="${size * 60 / 52}" viewBox="0 0 52 60" aria-hidden="true">
     ${L ? `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${L[2]}"/><stop offset="1" stop-color="${L[3]}"/></linearGradient></defs>` : ''}
-    <path d="M26 2.5 47 9.5v18c0 14-9.4 24-21 30-11.6-6-21-16-21-30v-18z" fill="${fill}" stroke="${ink}" stroke-width="${L ? 1.4 : 1.4}" ${L ? '' : 'stroke-dasharray="3.2 3" opacity=".5"'}/>
+    <path d="M26 2.5 47 9.5v18c0 14-9.4 24-21 30-11.6-6-21-16-21-30v-18z" fill="${fill}" stroke="${ink}" stroke-width="${L ? 1.4 : 1.4}" ${L ? '' : ''}/>
     ${L ? `<path d="M26 7.5 42.5 13v14.6c0 11-7.2 19.2-16.5 24.3C16.7 46.8 9.5 38.6 9.5 27.6V13z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>` : ''}
-    <g fill="none" stroke="${L ? '#fff' : 'var(--muted)'}" stroke-width="1.8" stroke-linejoin="round" opacity="${L ? .95 : .4}">
+    <g fill="none" stroke="${L ? '#fff' : 'light-dark(#b59d6d,#7d6843)'}" stroke-width="1.8" stroke-linejoin="round" opacity="${L ? .95 : .8}">
       <path d="M14.5 21.5c4.4-1.3 8.2-.6 11.5 2v16c-3.3-2.6-7.1-3.3-11.5-2zM37.5 21.5c-4.4-1.3-8.2-.6-11.5 2v16c3.3-2.6 7.1-3.3 11.5-2z"/>
     </g>
     ${L ? `<g fill="#fff" opacity=".9">${[0, 1, 2].slice(0, lv).map(i => `<circle cx="${26 + (i - (lv - 1) / 2) * 6}" cy="46" r="1.6"/>`).join('')}</g>` : ''}
@@ -1979,7 +1981,7 @@ const ZUSHI = [
   { id: 'asvaghosa', g: 'in', n: '馬鳴菩薩', ne: 'Aśvaghoṣa', a: '', ae: '', y: '約一至二世紀', s: '大乘論師', se: 'Mahāyāna poet and master',
     b: '中印度人，原是外道論師，後來歸依佛法。善於用詩文弘法，《佛所行讚》以詩體記述佛陀一生。',
     be: 'From central India, at first a non-Buddhist debater who later took refuge. He taught through poetry; the Buddhacarita tells the Buddha’s life in verse.',
-    w: [['佛所行讚', 'Buddhacarita', null], ['大乘起信論', 'Awakening of Faith', 'dqx', '傳']] },
+    w: [['佛所行讚', 'Buddhacarita', null], ['大乘起信論', 'Awakening of Faith', 'dqx', '傳'], ['起信論・序與因緣分', 'Awakening of Faith I', 'qxl.1', '傳'], ['起信論・立義分', 'Awakening of Faith II', 'qxl.2', '傳'], ['起信論・顯示正義', 'Awakening of Faith III', 'qxl.3', '傳'], ['起信論・對治邪執與發趣道相', 'Awakening of Faith IV', 'qxl.4', '傳'], ['起信論・修行信心與勸修利益', 'Awakening of Faith V', 'qxl.5', '傳']] },
   { id: 'maitreya', g: 'in', n: '彌勒菩薩', ne: 'Maitreya', a: '慈氏、阿逸多', ae: 'Ajita', y: '', s: '瑜伽行派（唯識）', se: 'Yogācāra',
     b: '一生補處菩薩，現居兜率內院，當來下生成佛。漢傳相傳無著菩薩上兜率天，請彌勒菩薩說《瑜伽師地論》，是唯識宗的根本論。',
     be: 'The bodhisattva one life from buddhahood, now in Tuṣita heaven. Chinese tradition holds that Asaṅga ascended to Tuṣita and Maitreya spoke the Yogācārabhūmi, the root treatise of Yogācāra.',
@@ -5505,7 +5507,8 @@ function a3Mount() {
     a3G.fx = [...s.querySelectorAll('.a3beam,.a3fire,.a3wind')].map(el => ({ el, k: A3_KIND[/a3(beam|fire|wind)/.exec(el.className)[1]], o: 0, back: el.classList.contains('a3beam') }));
     a3G.sp = [...s.querySelectorAll('.a3sp')].map(el => ({ el, im: el.firstChild, d: A3_SPIN[el.dataset.k], t: 0, on: false }));
     a3Show(im); a3Tick(0); s.classList.add('gl'); if (!a3Run) { a3Run = true; requestAnimationFrame(a3Loop); }
-  }).catch(e => { console.warn(e); a3Off(); });
+  }, () => { delete s.dataset.gl; })   // 圖讀不到（例如離線缺圖）：這幕先用原本的 <img>，不設永久旗標，下次換幕或重畫首頁再試
+    .catch(e => { console.warn(e); a3Off(); });   // 走到這裡是 WebGL 建置本身出錯（著色器編譯等），才永久退場
 }
 let a3Run = false;
 function a3Show(im) {   // 換到這張圖
@@ -5863,7 +5866,8 @@ function studyView() {
   swipeInit(app);
   app.querySelector('#quit').onclick = () => go(sessFrom);
   app.querySelector('#prev')?.addEventListener('click', peekCards);
-  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); studyView(); };
+  // 未翻開、未答完：照舊重出同一張卡的題；已翻開或已答完：不重出題、不重洗選項，只把文字換成另一語言
+  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); else qSwapLang(sess.cur); studyView(); };
   if (learn) {
     const g = app.querySelector('#gotit'); g.onclick = learnedIt; g.focus({ preventScroll: true });
     // 關掉學習卡模式：這張卡馬上改成直接考
@@ -5884,6 +5888,39 @@ function studyView() {
     const n = app.querySelector('#next'); n.onclick = () => { histPush(sess.cur.id); sess.queue.shift(); scrollTo(0, 0); if (!askLearn()) nextQ(); }; n.focus({ preventScroll: true });
   }
 }
+// 已翻開或已答完時切語言：題型、選項順序都不動，只把答案卡與選項文字換成目前語言；
+// 答完的題連使用者選的那一項一起換，ok/bad 比對才會跟著對上。查不到對應譯文的字串（梵巴文、
+// 填缺字的字詞、帶「也譯作」的合成選項等）保留原文，標記不受影響
+function qSwapLang(cur) {
+  const { q, card } = cur, toEn = isEn(); // toggleLang 之後才呼叫：isEn() 已是切換後的語言
+  const tr = v => {
+    if (typeof v !== 'string') return v;
+    if (card.type === 'qa') { // 問答題：正解、錯答都在同一張卡上，照位置對換
+      const zh = [card.ans, ...(card.x || [])], en = [card.ans_en, ...(card.x_en || [])];
+      const i = (toEn ? zh : en).indexOf(v); return i >= 0 ? ((toEn ? en : zh)[i] ?? v) : v;
+    }
+    const n = v.match(toEn ? /^第(\d+)頌$/ : /^Verse (\d+)$/); // 第幾頌
+    if (n) return toEn ? `Verse ${n[1]}` : `第${n[1]}頌`;
+    if (toEn) { if (gEn[v]) return gEn[v]; } // 品名、分類名
+    else { const g = Object.keys(gEn).find(k => gEn[k] === v); if (g) return g; }
+    for (const c of DATA.cards) { // 名相、解釋、偈句：到全部卡片裡找同一個欄位的另一語言
+      if (toEn) {
+        if (c.t === v && c.e) return c.e;
+        if (c.m === v && c.m_en) return c.m_en;
+        if (c.lines && c.en) { const j = c.lines.indexOf(v); if (j >= 0) { const L = c.en.split(' / '); if (L[j]) return L[j]; } }
+      } else {
+        if (c.e === v && c.t) return c.t;
+        if (c.m_en === v && c.m) return c.m;
+        if (c.lines && c.en) { const j = c.en.split(' / ').indexOf(v); if (j >= 0 && c.lines[j]) return c.lines[j]; }
+      }
+    }
+    return v;
+  };
+  q.answer = tr(q.answer);
+  if (q.opts) q.opts = q.opts.map(tr);
+  if (typeof cur.choice === 'string' && cur.choice !== '\u0000') cur.choice = tr(cur.choice);
+  if ('en' in q) q.en = toEn; // 偈句選項的直排／橫排樣式跟語言走
+}
 function answer(choice) {
   const ok = choice === sess.cur.q.answer;
   grade(ok, choice);
@@ -5892,7 +5929,8 @@ function answer(choice) {
 // 記分：答對升一格、拉長間隔；答錯回到 box 1，同回合三題後再出一次
 function grade(ok, choice) {
   const { id } = sess.cur; const t = today();
-  const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: t }, S.cards[id]);
+  // first＝第一次學的日子：只有真正新建的卡記今天；舊卡缺這欄的補 0，複習才不會被算成今天新學
+  const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: S.cards[id] ? 0 : t }, S.cards[id]);
   const firstTry = !sess.wrong.has(id);
   if (ok) {
     meritChime(); reviewCount(S.cards[id], t);
@@ -6203,7 +6241,8 @@ function stats() {
   app.innerHTML = `<p class="eyebrow">${T('進度', 'Progress')}</p><h1>${T('修學紀錄', 'Study record')}</h1>
     <div class="stats3"><div class="stat"><b>${lampIcon(lamp())}${lamp().days}</b><small>${T('長明燈・天', 'days lit')}</small></div><div class="stat"><b>${Object.values(S.log).reduce((a, b) => a + b, 0)}</b><small>${T('累計答題', 'answered')}</small></div><div class="stat"><b>${Math.round(cnt[3] / cs.length * 100)}%</b><small>${T('已熟', 'mastered')}</small></div></div><p class="lampn">${lampNote()}</p>
     <p class="h2">${T('名相狀態', 'Term status')}</p>${scopeSeg()}
-    <div class="boxes">${[[T('未學', 'New'), 'var(--surface-2)'], [T('剛學', 'Just learned'), 'var(--bad)'], [T('熟悉中', 'Familiar'), 'var(--accent)'], [T('已熟', 'Mastered'), 'var(--ok)']].map(([n, c], i) => i ? `<button class="stat lvbtn" data-lv="${i}" aria-label="${T(`看${n}的 ${cnt[i]} 題和複習時間`, `See the ${cnt[i]} ${n.toLowerCase()} cards and when they come back`)}"><b style="color:${c}">${cnt[i]}</b><small>${n}</small><i aria-hidden="true">›</i></button>` : `<div class="stat"><b style="color:var(--muted)">${cnt[i]}</b><small>${n}</small></div>`).join('')}</div>
+    <div class="stbar" aria-hidden="true">${['var(--surface-2)', 'var(--bad)', '#d9a53a', 'var(--ok)'].map((c, i) => (cnt[i] ? `<i style="flex:${cnt[i]} 0 0;background:${c}"></i>` : '')).join('')}</div>
+    <div class="boxes">${[[T('未學', 'New'), 'var(--surface-2)'], [T('剛學', 'Just learned'), 'var(--bad)'], [T('熟悉中', 'Familiar'), 'var(--gold)'], [T('已熟', 'Mastered'), 'var(--ok)']].map(([n, c], i) => i ? `<button class="stat lvbtn" data-lv="${i}" aria-label="${T(`看${n}的 ${cnt[i]} 題和複習時間`, `See the ${cnt[i]} ${n.toLowerCase()} cards and when they come back`)}"><b style="color:${c}">${cnt[i]}</b><small>${n}</small><i aria-hidden="true">›</i></button>` : `<div class="stat"><b style="color:var(--muted)">${cnt[i]}</b><small>${n}</small></div>`).join('')}</div>
     <p class="lvhint">${T('點「剛學」「熟悉中」「已熟」，可以看裡面有哪些題、什麼時候再出來複習。', 'Tap a status to see its cards and when each comes back for review.')}</p>
     <p class="h2">${T('近三十天', 'Last 30 days')}</p>
     <div class="heat" aria-label="${T('近三十天每日答題量', 'Questions answered per day, last 30 days')}">${days.map(d => { const v = S.log[d] || 0; return `<i title="${v} ${T('題', 'answered')}" style="${v ? `background:color-mix(in srgb,var(--accent) ${25 + 75 * v / max}%,transparent)` : ''}"></i>`; }).join('')}</div>
@@ -6459,15 +6498,7 @@ function meritChime(k = shopS().sound) {
 }
 
 /* 頭像外框：疊在頭像外圈的 SVG（48 單位座標，外框畫在半徑 23 以外） */
-const FRAME_ART = (() => {
-  const around = (n, f) => Array.from({ length: n }, (_, k) => f(360 / n * k)).join('');
-  return {
-    halo: `<circle cx="24" cy="24" r="25.3" fill="none" stroke="#e2b34a" stroke-width="2.6"/><circle cx="24" cy="24" r="23.6" fill="none" stroke="#fff3c4" stroke-width=".8"/>${around(16, a => `<circle cx="24" cy="-4.4" r="1.25" fill="#f2cf6a" transform="rotate(${a} 24 24)"/>`)}`,
-    lotus: `${around(12, a => `<ellipse cx="24" cy="-2.8" rx="3.7" ry="5.6" fill="#f3abbe" stroke="#c0577a" stroke-width=".6" transform="rotate(${a} 24 24)"/>`)}<circle cx="24" cy="24" r="24" fill="none" stroke="#c0577a" stroke-width="1.6"/>`,
-    flame: `${around(12, a => `<g transform="rotate(${a} 24 24)"><path d="M20.6 1Q21.6-3.4 24-8Q26.4-3.4 27.4 1Z" fill="#ef7d22"/><path d="M22.4 1Q23-1.8 24-4.4Q25-1.8 25.6 1Z" fill="#ffd35a"/></g>`)}<circle cx="24" cy="24" r="24.2" fill="none" stroke="#b9400f" stroke-width="1.8"/>`,
-    cloud: `<circle cx="24" cy="24" r="24.4" fill="none" stroke="#3d8a8a" stroke-width="1.8"/>${[[3, 41], [45, 41], [24, -2.5], [-1.5, 14], [49.5, 14]].map(([x, y]) => `<g transform="translate(${x} ${y})" fill="#eaf6f3" stroke="#3d8a8a" stroke-width=".8"><circle cx="-3.4" cy=".6" r="3"/><circle cx="3.4" cy=".6" r="3"/><circle cx="0" cy="-1.4" r="3.8"/><path d="M-2 0q2 1.6 4 0" fill="none"/></g>`).join('')}`,
-  };
-})();
+const FRAME_ART = {}; // 圖在 frames.js
 const frameWrap = (html, fr) => (FRAME_ART[fr] ? `<span class="frw">${html}<svg class="frs" viewBox="-8 -8 64 64" aria-hidden="true">${FRAME_ART[fr]}</svg></span>` : html);
 
 /* ---------- 福報商店 ---------- */
@@ -6475,7 +6506,7 @@ let shopMsg = '';
 function shopItem([key, cls, cost, zh, en]) {
   const s = shopS(), have = owns(cls, key), cur = cls === 'sc' ? s.scene === key : cls === 'fr' ? s.frame === key : s.sound === key;
   const prev = cls === 'sc' ? `<span class="spv">${sceneSvg(key, '-p' + key, '0 360 400 380')}${typeof SCENE_STORY !== 'undefined' && SCENE_STORY[key] ? `<button class="sinfo" data-story="${key}" aria-label="${esc(T(`「${zh}」的故事`, `The story of ${en}`))}">i</button>` : ''}</span>`
-    : cls === 'fr' ? `<span class="spa">${frameWrap((PROFILE.avatarSvg || avatarHtml)(52), key)}${FRAME_STORY[key] ? `<button class="sinfo" data-frstory="${key}" aria-label="${esc(T(`「${zh}」的意思`, `The meaning of ${en}`))}">i</button>` : ''}</span>`
+    : cls === 'fr' ? `<span class="spa">${frameWrap((PROFILE.avatarSvg || avatarHtml)(74), key)}${FRAME_STORY[key] ? `<button class="sinfo" data-frstory="${key}" aria-label="${esc(T(`「${zh}」的意思`, `The meaning of ${en}`))}">i</button>` : ''}</span>`
     : `<span class="spso" aria-hidden="true">${{ wood: '木', inkin: '磬', bell: '鐘' }[key]}</span>`;
   const lack = cost - meritBal();
   const act = cur ? `<button class="sbtn on" data-off="${cls}" ${cls === 'sc' ? 'disabled' : ''}>${cls === 'sc' ? T('使用中', 'In use') : T('使用中・取消', 'In use · remove')}</button>`
@@ -6654,21 +6685,21 @@ shopS();
 .sgrid{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .sitem{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:center}
 .sitem.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.sitem b{font-size:14px;font-weight:600}
+.sitem b{font-size:14px;font-weight:600}.s-fr .sitem>.sbtn,.s-fr .sitem>.sneed{margin-top:auto}
 .spv{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#0b0d26}.spv .scene{position:absolute}
-.spa{display:grid;place-items:center;height:84px}.s-so .sitem{gap:6px}
+.spa{display:grid;place-items:center;height:120px;width:100%;border-radius:12px;background:radial-gradient(circle at 50% 46%,light-dark(#fff8e6,#3a3122),light-dark(#f3ead9,#1f1b17) 72%)}.s-so .sitem{gap:6px}
 .spso{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--surface-2);font:700 22px/1 var(--serif);color:var(--accent)}
 .sbtn{width:100%;min-height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:600 13.5px/1.2 var(--sans);padding:6px 8px}
 .sbtn.buy:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .sbtn.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}.sbtn:disabled{opacity:.55}
 .sbtn:not(:disabled):active{transform:scale(.97)}.sbtn:focus-visible,.slisten:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.slisten{border:0;background:none;color:var(--accent);font:600 13px/1 var(--sans);padding:4px 8px;min-height:32px}
+.slisten{border:0;background:none;color:var(--accent);font:600 13px/1 var(--sans);padding:4px 10px;min-width:48px;min-height:44px}
 .slamp{display:flex;gap:14px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .slamp>div{flex:1}.slamp p{margin:0 0 10px;font-size:14px;line-height:1.6}
 .sded{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .sdv{margin:0 0 12px;text-align:center;font:16px/1.9 var(--serif);color:var(--ink)}.sdv span{display:block}
 .sdve{margin:-4px 0 12px;font:italic 14px/1.6 Georgia,serif;color:var(--ink-2);text-align:center}
-.sgift{margin:8px 0 8px;font-size:13px;color:var(--muted)}.sgift summary{cursor:pointer;padding:6px 0}
+.sgift{margin:8px 0 8px;font-size:13px;color:var(--muted)}.sgift summary{cursor:pointer;padding:12px 0}
 .sgift form{display:flex;gap:8px;margin-top:6px}.sgift input{flex:1;min-width:0;font:16px/1.4 var(--sans);padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.sgift .sbtn{width:auto;padding:0 18px}
 .sdbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sdlog{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
@@ -6683,67 +6714,108 @@ shopS();
   document.head.append(css);
 }
 
-/* 功德莊嚴：六個新的頭像外框（12-06 站主）。說明與經文在 frame_story.py → FRAME_STORY；價格在 merit.js SHOP。
-   座標同 FRAME_ART：頭像是以 (24,24) 為圓心、半徑 24 的圓，外框畫在半徑 23–32。不用漸層 id，同一頁會重複出現很多次。 */
+/* 頭像外框（12-27 全部重畫）。說明與經文在 frame_story.py → FRAME_STORY；價格在 merit.js SHOP。
+   座標：頭像是以 (24,24) 為圓心、半徑 24 的圓，外框畫在半徑 23–32，最多到 36。漸層放在頁面開頭的一份共用定義（id 都是 fg 開頭），不要寫進各個外框，同一頁會重複出現很多次。 */
+document.body.insertAdjacentHTML('afterbegin', (() => {
+  const st = a => a.map(([o, c, op]) => `<stop offset="${o}" stop-color="${c}"${op != null ? ` stop-opacity="${op}"` : ''}/>`).join('');
+  const L = (id, a, d = 'x1="0" y1="0" x2="0" y2="1"') => `<linearGradient id="fg${id}" ${d}>${st(a)}</linearGradient>`, R = (id, a) => `<radialGradient id="fg${id}" cx=".36" cy=".3" r=".8">${st(a)}</radialGradient>`, X = 'x1=".1" y1="0" x2=".9" y2="1"';
+  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+${L('Au', [[0, '#fff4c4'], [.22, '#f0c75c'], [.46, '#a96f17'], [.62, '#ffe9a6'], [.8, '#cf9630'], [1, '#7c4d0c']], X)}${L('Cu', [[0, '#ffd9b0'], [.3, '#d8793a'], [.55, '#8a3510'], [.72, '#f4b078'], [1, '#6d260b']], X)}${L('Ag', [[0, '#ffffff'], [.3, '#cfd9e2'], [.55, '#7e8c9a'], [.72, '#f4f8fb'], [1, '#5f6c79']], X)}
+${L('Ray', [[0, '#fff6cf'], [.5, '#f5cf62'], [1, '#b87d1d']])}${R('Dot', [[0, '#fffbe6'], [.45, '#f2c75a'], [1, '#8f5a0e']])}${R('Prl', [[0, '#ffffff'], [.55, '#f6eedd'], [1, '#b9a688']])}
+${L('Pet', [[0, '#d9507f'], [.45, '#f59db8'], [1, '#fff1f4']])}${L('PetB', [[0, '#a93562'], [1, '#e98aa9']])}${L('PetW', [[0, '#f0b95a'], [.35, '#fff3d4'], [1, '#ffffff']])}
+${L('Fl', [[0, '#ffb636'], [.4, '#f0641b'], [1, '#a31f0c']])}${L('Fi', [[0, '#fffbd6'], [.6, '#ffd451'], [1, '#ff9b27']])}
+${L('Cl', [[0, '#ffffff'], [.55, '#e3f4f1'], [1, '#8fc6c2']])}${L('Te', [[0, '#9fe0d8'], [.4, '#2f8f8c'], [.7, '#bff0e8'], [1, '#155c5e']], X)}
+${L('Lf', [[0, '#8fd07c'], [1, '#22613a']])}${R('Ruby', [[0, '#ffc2c2'], [.35, '#e2384f'], [1, '#6f0d22']])}${R('Saph', [[0, '#d6efff'], [.35, '#3b8be0'], [1, '#0f2f77']])}${R('Emer', [[0, '#d7ffe9'], [.35, '#2fae7d'], [1, '#0a4f3a']])}${R('Gem', [[0, '#ffffff'], [.5, '#e2f4ff'], [1, '#8bb7dc']])}
+${L('Ngt', [[0, '#3c3590'], [.5, '#15133f'], [1, '#2b2370']], X)}${L('Sea', [[0, '#3f8fd0'], [.45, '#0f3c74'], [.7, '#1c5fa3'], [1, '#081f47']], X)}${L('Enm', [[0, '#d8484a'], [.45, '#7c1620'], [.7, '#b32c33'], [1, '#4b0a14']], X)}${L('Silk', [[0, '#e2525a'], [.5, '#a31c2c'], [1, '#5f0c1c']], 'x1="0" y1="0" x2="1" y2="0"')}
+${L('Rb', [[0, '#a9b6c0'], [.35, '#6d7c88'], [.6, '#93a2ad'], [1, '#434e59']], X)}${L('Ks', [[0, '#d9714a'], [.4, '#a8432a'], [.7, '#c25b38'], [1, '#6e2415']], X)}${L('Ks2', [[0, '#c05a38'], [1, '#7c2c1a']], X)}
+</defs></svg>`;
+})());
 Object.assign(FRAME_ART, (() => {
   const C = 24, rad = a => (a - 90) * Math.PI / 180, f = v => +v.toFixed(2);
   const P = (a, r) => [f(C + Math.cos(rad(a)) * r), f(C + Math.sin(rad(a)) * r)];
   const around = (n, g, a0 = 0) => Array.from({ length: n }, (_, k) => g(a0 + 360 / n * k, k)).join('');
-  const at = (a, r, s) => { const [x, y] = P(a, r); return `<g transform="translate(${x} ${y}) rotate(${f(a)})">${s}</g>`; };
+  const at = (a, r, s, k = 1) => { const [x, y] = P(a, r); return `<g transform="translate(${x} ${y}) rotate(${f(a)})${k === 1 ? '' : ` scale(${f(k)})`}">${s}</g>`; };   // 圖案的上方朝外
+  const hang = (a, r, s, k = 1) => { const [x, y] = P(a, r); return `<g transform="translate(${x} ${y})${k === 1 ? '' : ` scale(${f(k)})`}">${s}</g>`; };                       // 圖案不轉，垂直掛著
   const ring = (r, c, w, x = '') => `<circle cx="24" cy="24" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" ${x}/>`;
-  const arc = (a, b, r0, r1) => { const [x0, y0] = P(a, r1), [x1, y1] = P(b, r1), [x2, y2] = P(b, r0), [x3, y3] = P(a, r0); return `M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`; };
+  const arc = (a, b, r0, r1) => { const [x0, y0] = P(a, r1), [x1, y1] = P(b, r1), [x2, y2] = P(b, r0), [x3, y3] = P(a, r0), l = b - a > 180 ? 1 : 0; return `M${x0} ${y0}A${r1} ${r1} 0 ${l} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${l} 0 ${x3} ${y3}Z`; };
+  // 一圈金屬：深色邊、漸層、內外兩道亮線
+  const metal = (r, w, g = 'Au', edge = '#5c3808') => `${ring(r, edge, f(w + .7))}${ring(r, `url(#fg${g})`, w)}${ring(f(r + w * .3), '#fffbe2', .28, 'opacity=".75"')}${ring(f(r - w * .34), edge, .22, 'opacity=".5"')}`;
+  const dot = (r, g = 'Dot') => `<circle r="${r}" fill="url(#fg${g})"/>`;
+  const gem = (g, r, set = 'Au') => `<circle r="${f(r * 1.32)}" fill="url(#fg${set})" stroke="#5c3808" stroke-width=".25"/><circle r="${r}" fill="url(#fg${g})"/><path d="M${f(-r * .62)} ${f(-r * .2)}A${f(r * .66)} ${f(r * .66)} 0 0 1 ${f(-r * .05)} ${f(-r * .66)}" fill="none" stroke="#fff" stroke-width="${f(r * .2)}" stroke-linecap="round" opacity=".9"/>`;
+  const PETAL = 'M0 .8C-3.3-.4-3.5-4.5 0-7.8C3.5-4.5 3.3-.4 0 .8Z';
+  const FLAME = 'M-2.7 1C-3.7-2.1-1-3.5-1.5-7C.7-5.7 1.4-4.2 1.2-2.7C2-3.2 2.1-4.2 1.9-5C3.6-3 3.5-.8 2.5 1Z', FLAMEIN = 'M-1.4 1C-1.8-.8-.4-1.9-.6-3.9C.9-2.6 1.8-.8 1.2 1Z';
+  const flame = `<path d="${FLAME}" fill="url(#fgFl)" stroke="#7d1808" stroke-width=".25"/><path d="${FLAMEIN}" fill="url(#fgFi)"/>`;
+  // 火焰摩尼寶珠：頂上的主飾
+  const mani = (g = 'Gem') => `<path d="M0-6.6C1.2-4.8 4.4-3.4 3.9.2C3.5 2.6 1.7 3.4 0 3.4C-1.7 3.4-3.5 2.6-3.9.2C-4.4-3.4-1.2-4.8 0-6.6Z" fill="url(#fgFl)" stroke="#7d1808" stroke-width=".25"/><path d="M0-4.2C.8-3 2.9-2 2.6.4Q0 3-2.6.4C-2.9-2-.8-3 0-4.2Z" fill="url(#fgFi)"/><g transform="translate(0 .9)">${gem(g, 1.75)}</g>`;
+  // 一座小蓮臺：底下的主飾
+  const seat = `<g stroke="#a33a63" stroke-width=".22">${[[-52, .72], [52, .72], [-27, .86], [27, .86], [0, .95]].map(([a, k]) => `<path d="${PETAL}" fill="url(#fgPet)" transform="rotate(${a}) scale(${k})"/>`).join('')}</g><ellipse cy="1" rx="4" ry="1.1" fill="url(#fgAu)" stroke="#5c3808" stroke-width=".25"/>`;
 
-  // 深心華鬘：綠葉底，萬壽菊、白茉莉、粉紅花輪流串成一圈
-  const bloom = (n, rx, ry, c, e, m) => `${Array.from({ length: n }, (_, k) => `<ellipse cy="${-ry * .95}" rx="${rx}" ry="${ry}" fill="${c}" stroke="${e}" stroke-width=".35" transform="rotate(${f(360 / n * k)})"/>`).join('')}<circle r="${m[1]}" fill="${m[0]}"/>`;
-  const FL = [bloom(8, 1.25, 1.9, '#f7a21b', '#c86a08', ['#b8480c', 1.2]), bloom(5, 1.35, 1.75, '#fffaf0', '#cfc3a4', ['#f2c24a', .9]), bloom(6, 1.4, 1.95, '#f08aa8', '#b84a70', ['#ffe08a', 1])];
-  const garland = `${ring(26.6, '#2f6b3c', 2.2)}${around(24, a => at(a, 26.8, '<path d="M0-4.6Q2.2-1.6 0 1Q-2.2-1.6 0-4.6Z" fill="#4c9a52" stroke="#2a5f36" stroke-width=".3" transform="rotate(28)"/>'), 7.5)}${around(15, (a, k) => at(a, 27.2, FL[k % 3]))}`;
+  // 金色圓光：長短相間的光芒，內圈珠粒
+  const halo = `${around(48, (a, k) => at(a, 26, `<path d="M-.95 0L0 ${k % 4 ? (k % 2 ? -2.9 : -4.1) : -6.4}L.95 0Z" fill="url(#fgRay)" stroke="#9a6614" stroke-width=".15"/>`))}${metal(25.2, 2.4)}${around(12, a => at(a, 25.2, dot(.78, 'Prl')))}${around(12, a => at(a, 25.2, dot(.34)), 15)}`;
 
-  // 摩尼瓔珞：金圈，下半圈垂下三層珠串，頂上一顆摩尼寶珠帶火焰
-  const gem = (c, l, r = 1.7) => `<circle r="${r}" fill="${c}" stroke="#f4d074" stroke-width=".7"/><circle cx="${-r * .3}" cy="${-r * .35}" r="${r * .3}" fill="${l}"/>`;
-  const pearls = (a, b, r, dip, n) => Array.from({ length: n }, (_, k) => { const t = k / (n - 1), [x, y] = P(a + (b - a) * t, r + dip * 4 * t * (1 - t)); return `<circle cx="${x}" cy="${y}" r=".95" fill="#fffaf0" stroke="#cdbb98" stroke-width=".25"/>`; }).join('');
-  const AN = [84, 116, 148, 212, 244, 276], drop = (c, l) => `<path d="M0 0V2.2" stroke="#e2b34a" stroke-width=".6"/><path d="M0 2Q2 5 0 7Q-2 5 0 2Z" fill="${c}" stroke="#f4d074" stroke-width=".4"/><circle cx="-.4" cy="5" r=".45" fill="${l}"/>`;
-  const hang = (a, r, s) => { const [x, y] = P(a, r); return `<g transform="translate(${x} ${y})">${s}</g>`; };
-  const yingluo = `${ring(25, '#d9a53a', 2.2)}${ring(24.2, '#fff0bc', .5)}${around(30, a => at(a, 25.2, '<circle r=".55" fill="#fff6d8"/>'))}
-    ${[[84, 116], [116, 148], [148, 180], [180, 212], [212, 244], [244, 276]].map(([a, b]) => pearls(a, b, 26.4, 1.35, 9)).join('')}
-    ${AN.map((a, k) => hang(a, 26, gem(['#3f8fd0', '#d8485e', '#3fa47c'][k < 3 ? k : 5 - k], '#fff'))).join('')}
-    ${[[132, '#d8485e'], [164, '#3f8fd0'], [196, '#3f8fd0'], [228, '#d8485e']].map(([a, c]) => hang(a, 27.6, `<g transform="scale(.78)">${drop(c, '#fff')}</g>`)).join('')}
-    ${hang(180, 26, `${gem('#f2f8ff', '#fff', 2.5)}<g transform="translate(0 1.9) scale(.78)">${drop('#3fa47c', '#fff')}</g>`)}
-    <g transform="translate(24 -2.6)"><path d="M0-7Q4.6-2.4 3.4 1.2Q0 3.6-3.4 1.2Q-4.6-2.4 0-7Z" fill="#f08a2c"/><path d="M0-4.6Q2.8-1.6 2.2.8Q0 2.2-2.2.8Q-2.8-1.6 0-4.6Z" fill="#ffd660"/><circle r="2.1" fill="#dff2ff" stroke="#f4d074" stroke-width=".6"/><circle cx="-.6" cy="-.7" r=".6" fill="#fff"/></g>`;
+  // 蓮花座：兩重花瓣
+  const vein = '<path d="M0-.2V-5.4M-1.1-1Q-1.4-3-.5-5M1.1-1Q1.4-3 .5-5" fill="none" stroke="#c4527c" stroke-width=".2" opacity=".55"/>';
+  const lotus = `${around(14, a => at(a, 25, `<path d="${PETAL}" fill="url(#fgPetB)" stroke="#8a2550" stroke-width=".25"/>`, .98), 360 / 28)}${around(14, a => at(a, 24, `<path d="${PETAL}" fill="url(#fgPet)" stroke="#b8446c" stroke-width=".25"/>${vein}`, .93))}${metal(24.2, 1.5)}${around(28, a => at(a, 24.2, dot(.34, 'Prl')))}`;
 
-  // 八正道法輪：雙圈輪輞、八個金剛輻頭，整圈慢慢轉
-  const spoke = '<path d="M-1.5 3.2L-1 .4Q-3.4-1.6-1.6-3.8Q-.9-4.8 0-6.6Q.9-4.8 1.6-3.8Q3.4-1.6 1 .4L1.5 3.2Z" fill="#f2c650" stroke="#8a5a14" stroke-width=".5"/><circle cy="-1.9" r=".95" fill="#c8362e" stroke="#fff0bc" stroke-width=".35"/>';
-  const wheel = `<g class="frspin">${ring(25.9, '#8a5a14', 4.4)}${ring(25.9, '#d9a02e', 3.6)}${ring(27.2, '#ffe9a8', .5)}${ring(24.6, '#ffe9a8', .5)}${around(8, a => at(a, 25.9, '<path d="M-2.2 0Q0-1.5 2.2 0Q0 1.5-2.2 0Z" fill="#a8301f"/><circle r=".5" fill="#ffe9a8"/>'), 22.5)}${around(8, a => at(a, 26.4, spoke))}</g>`;
+  // 火焰光：越往上火越高
+  const flameF = `${around(18, a => at(a, 25.4, flame, .72 + .5 * (1 + Math.cos(a * Math.PI / 180)) / 2), 10)}${around(18, a => at(a, 25, flame, .56 + .36 * (1 + Math.cos(a * Math.PI / 180)) / 2))}${metal(24.4, 1.7, 'Cu', '#4e1606')}${around(24, a => at(a, 24.4, dot(.4)))}`;
 
-  // 因陀羅網：兩圈寶珠以絲線交織，珠裡有珠影，輪流亮起
-  const J = ['#7fd4ff', '#c9a6ff', '#ffe08a', '#9af0cf'], N = 16;
-  const net = around(N, a => { const p = (d, r) => P(a + d, r).join(' '), s = 360 / N; return `<path d="M${p(0, 24.6)}L${p(s / 2, 29.6)}L${p(s, 24.6)}M${p(-s / 2, 29.6)}Q${p(0, 31)} ${p(s / 2, 29.6)}"/>`; });
-  const jewel = (r, c, k) => `<g class="frtw" style="animation-delay:${f(-k * .37)}s"><circle r="${f(r * 1.75)}" fill="${c}" opacity=".28"/><circle r="${r}" fill="${c}" stroke="#fff" stroke-width=".35"/><circle cx="${-r * .35}" cy="${-r * .35}" r="${f(r * .34)}" fill="#fff"/><circle cx="${r * .36}" cy="${r * .3}" r="${f(r * .24)}" fill="#3a2f78" opacity=".55"/></g>`;
-  const indra = `${ring(27, '#1d1b4b', 6.2, 'opacity=".82"')}<g fill="none" stroke="#cdbcff" stroke-width=".5">${net}</g>${around(N, (a, k) => at(a, 24.6, jewel(.95, J[(k + 2) % 4], k + 5)))}${around(N, (a, k) => at(a, 29.6, jewel(k % 2 ? 1.25 : 1.6, J[k % 4], k)), 360 / N / 2)}`;
+  // 祥雲：青瓷圈，如意雲頭疊在四周
+  const puff = '<g stroke="#2a7577" stroke-width=".9"><circle cx="-4.2" cy=".9" r="2.5"/><circle cx="4.2" cy=".9" r="2.5"/><circle cy="-1.3" r="3.6"/><path d="M-6.4 3.2H6.4"/></g><g fill="url(#fgCl)"><circle cx="-4.2" cy=".9" r="2.5"/><circle cx="4.2" cy=".9" r="2.5"/><circle cy="-1.3" r="3.6"/><rect x="-5" y=".4" width="10" height="3" rx="1.4"/></g><g fill="none" stroke="#3a9391" stroke-width=".45" stroke-linecap="round"><path d="M.3-1.1a.8.8 0 1 1-1-.9a1.8 1.8 0 1 1 1.7 2.4M-4 1.2a.55.55 0 1 1-.7-.6a1.25 1.25 0 1 1 1.2 1.7M4 1.2a.55.55 0 1 0 .7-.6a1.25 1.25 0 1 0-1.2 1.7"/></g>';
+  const wisp = (d, c = '#8fc6c2') => `<path d="${d}" fill="none" stroke="#2a7577" stroke-width="1.7" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.05" stroke-linecap="round"/>`;
+  const cloud = `${metal(25, 2.2, 'Te', '#0f4547')}${ring(26.2, 'url(#fgAu)', .5)}${ring(23.9, 'url(#fgAu)', .4)}${around(20, a => at(a, 25, dot(.36, 'Prl')))}${wisp('M-2.5 30Q-6 24-2.6 18')}${wisp('M50.5 30Q54 24 50.6 18')}${hang(222, 27.2, puff, 1.12)}${hang(138, 27.2, puff, 1.12)}${hang(180, 27.6, puff, .8)}${hang(300, 27, puff, .74)}${hang(60, 27, puff, .74)}${hang(0, 26.8, puff, .92)}`;
+
+  // 深心華鬘：綠葉底，萬壽菊、白茉莉、粉紅花輪流串成一圈，往下漸大
+  const petals = (n, rx, ry, c, e) => Array.from({ length: n }, (_, k) => `<ellipse cy="${f(-ry * .95)}" rx="${rx}" ry="${ry}" fill="${c}" stroke="${e}" stroke-width=".18" transform="rotate(${f(360 / n * k)})"/>`).join('');
+  const FL = [
+    `${petals(12, .95, 1.75, '#f08a12', '#a8500a')}<g transform="rotate(15) scale(.68)">${petals(12, 1, 1.75, '#ffb52e', '#c86a08')}</g>${dot(.85)}`,
+    `${petals(6, 1.25, 1.75, '#fffdf6', '#b9ae92')}<g transform="rotate(30) scale(.55)">${petals(6, 1.2, 1.7, '#fff7dd', '#cfc3a4')}</g>${dot(.7)}`,
+    `${petals(7, 1.3, 1.85, 'url(#fgPet)', '#a33a63')}<g transform="rotate(25) scale(.55)">${petals(7, 1.3, 1.8, '#ffd9e4', '#c4527c')}</g>${dot(.75)}`];
+  const leaf = '<path d="M0-6.2C2.6-3.4 2.2-.4 0 1.2C-2.2-.4-2.6-3.4 0-6.2Z" fill="url(#fgLf)" stroke="#174a2a" stroke-width=".25"/><path d="M0-5V.6" stroke="#cdeebb" stroke-width=".22" opacity=".7"/>';
+  const low = a => .84 + .36 * (1 - Math.cos(a * Math.PI / 180)) / 2;
+  const garland = `${ring(25.8, '#1f5532', 2.6)}${around(30, (a, k) => at(a, 26, `<g transform="rotate(${k % 2 ? 38 : -38})">${leaf}</g>`, .78 * low(a)), 6)}${around(18, (a, k) => at(a, 26.6, FL[k % 3], low(a)))}`;
+
+  // 摩尼瓔珞：下半圈垂三層珠串，頂上一顆摩尼寶珠
+  const pearls = (a, b, r, dip, n) => Array.from({ length: n }, (_, k) => { const t = k / (n - 1), [x, y] = P(a + (b - a) * t, r + dip * 4 * t * (1 - t)); return `<circle cx="${x}" cy="${y}" r=".88" fill="url(#fgPrl)" stroke="#8d7a58" stroke-width=".14"/>`; }).join('');
+  const drop = (g, k = 1) => `<g transform="scale(${k})"><path d="M0 0V2.4" stroke="#d9a53a" stroke-width=".6"/><circle cy="1.6" r=".6" fill="url(#fgDot)"/><path d="M0 2.2Q2.4 5.2 1.5 6.8Q0 8.6-1.5 6.8Q-2.4 5.2 0 2.2Z" fill="url(#fg${g})" stroke="#c8932c" stroke-width=".35"/><path d="M-.7 5.2Q-.9 6.4-.2 7" fill="none" stroke="#fff" stroke-width=".35" stroke-linecap="round" opacity=".9"/></g>`;
+  const SW = [[78, 112], [112, 146], [146, 180], [180, 214], [214, 248], [248, 282]], GM = ['Saph', 'Ruby', 'Emer'];
+  const yingluo = `${metal(25, 2.4)}${around(36, a => at(a, 25, dot(.42, 'Prl')))}${SW.map(([a, b]) => pearls(a, b, 26.6, 2.5, 11) + pearls(a, b, 26.4, .9, 10)).join('')}${[[129, 'Ruby'], [163, 'Saph'], [197, 'Saph'], [231, 'Ruby']].map(([a, g]) => hang(a, 28.6, drop(g, .72))).join('')}${[78, 112, 146, 214, 248, 282].map((a, k) => at(a, 26, gem(GM[k < 3 ? k : 5 - k], 1.55))).join('')}${hang(180, 26.6, `${drop('Emer', 1.05)}${gem('Gem', 2.1)}`)}${[-24, 24, -46, 46].map(a => at(a, 25.6, gem(Math.abs(a) > 30 ? 'Emer' : 'Ruby', 1.1))).join('')}${hang(0, 27.4, mani())}`;
+
+  // 八正道法輪：輪輞、八個金剛輻頭，整圈慢慢轉
+  const spoke = '<path d="M-1.9 3L-1.1.3C-3.9-1.4-2.9-4-1.4-4.6C-1-5.6-.5-6.5 0-7.6C.5-6.5 1-5.6 1.4-4.6C2.9-4 3.9-1.4 1.1.3L1.9 3Z" fill="url(#fgAu)" stroke="#5c3808" stroke-width=".35"/><path d="M0-6.2V-3.6M-1.4-2.6Q-1.9-1.3-.6-.4M1.4-2.6Q1.9-1.3.6-.4" fill="none" stroke="#fff6cf" stroke-width=".3" stroke-linecap="round" opacity=".85"/>';
+  const wheel = `<g class="frspin">${around(8, a => at(a, 27.4, spoke, .92))}${ring(26, '#5c3808', 5)}${ring(26, 'url(#fgAu)', 4.3)}${ring(26, '#7c1620', 2.1)}${ring(27.15, '#fff3c0', .3)}${ring(24.85, '#fff3c0', .3)}${around(8, a => at(a, 26, '<path d="M-5.4 0Q-3.6-1 -1.8 0T1.8 0T5.4 0" fill="none" stroke="#f0c75c" stroke-width=".5"/>'), 22.5)}${around(8, a => at(a, 26, gem('Ruby', .95)))}${around(8, a => at(a, 26, dot(.6)), 22.5)}</g>`;
+
+  // 因陀羅網：夜藍底，絲線交織，每個網目一顆寶珠，輪流亮起
+  const J = ['Saph', 'Gem', 'Ruby', 'Emer'], JC = ['#7fc8ff', '#ffffff', '#ff9fb0', '#8ff0c8'], N = 18, s = 360 / N;
+  const net = around(N, a => { const p = (d, r) => P(a + d, r).join(' '); return `<path d="M${p(0, 24.4)}Q${p(s * .3, 27.4)} ${p(s / 2, 30.2)}M${p(s, 24.4)}Q${p(s * .7, 27.4)} ${p(s / 2, 30.2)}M${p(0, 27.3)}L${p(s, 27.3)}"/>`; });
+  const jewel = (r, k) => `<g class="frtw" style="animation-delay:${f(-k * .37)}s"><circle r="${f(r * 2)}" fill="${JC[k % 4]}" opacity=".26"/>${gem(J[k % 4], r)}</g>`;
+  const indra = `${ring(27.2, '#0b0a26', 7.4)}${ring(27.2, 'url(#fgNgt)', 6.7)}<g fill="none" stroke="#d9c7ff" stroke-width=".32" opacity=".85">${net}</g>${ring(30.7, 'url(#fgAu)', .7)}${ring(23.9, 'url(#fgAu)', .7)}${around(N, (a, k) => at(a, 27.3, `<circle r=".42" fill="#fff"/>`), s / 2)}${around(N, (a, k) => at(a, 24.8, jewel(.62, k + 1)))}${around(N, (a, k) => at(a, 30, jewel(k % 3 ? .95 : 1.45, k)), s / 2)}`;
+
+  // 七寶天蓋：頂上重檐寶蓋，簷口垂珠網，兩側垂瓔珞長帶
+  const dome = `<path d="M-30 -11.6C-27.4 -12.2 -25.4 -14 -23.4 -17C-17 -25.6 -8 -30 0 -34C8 -30 17 -25.6 23.4 -17C25.4 -14 27.4 -12.2 30 -11.6C26.6 -10 22.6 -10.8 20 -13.4C14.6 -19.4 7.4 -22.6 0 -22.6S-14.6 -19.4 -20 -13.4C-22.6 -10.8 -26.6 -10 -30 -11.6Z" fill="url(#fgAu)" stroke="#5c3808" stroke-width=".5" stroke-linejoin="round"/><path d="M-22.6 -15.6C-16.6 -24 -8 -28.6 0 -32.2C8 -28.6 16.6 -24 22.6 -15.6C16 -22 8 -25.2 0 -25.2S-16 -22 -22.6 -15.6Z" fill="url(#fgEnm)"/><g fill="none" stroke="#ffe9a6" stroke-width=".42" stroke-linecap="round"><path d="M0 -32V-25.4M-5 -29.8Q-7.4 -27.6 -8 -24.4M5 -29.8Q7.4 -27.6 8 -24.4M-11.4 -26.2Q-14.6 -24 -15.4 -21M11.4 -26.2Q14.6 -24 15.4 -21"/></g><path d="M-20.4 -14.6C-14.6 -20.8 -7.4 -24 0 -24S14.6 -20.8 20.4 -14.6" fill="none" stroke="#fff6cf" stroke-width=".5"/>${[-1, 1].map(m => `<g transform="translate(${m * 29.6} -11.6)">${dot(.95)}<g transform="translate(0 1) scale(.62)">${drop('Ruby')}</g></g>`).join('')}`;
+  const strip = m => `<g transform="scale(${m} 1)">${[0, 1, 2, 3, 4].map(k => `<g transform="translate(${f([26.4, 27.6, 27.8, 26.8, 24.4][k])} ${f(-6 + k * 5.4)}) rotate(${[-8, -3, 3, 12, 22][k]})"><path d="M0 -3.4V3" stroke="#d9a53a" stroke-width=".6"/>${k % 2 ? dot(1, 'Prl') : gem(['Saph', '', 'Ruby', '', 'Emer'][k], 1.25)}</g>`).join('')}<g transform="translate(22.2 19.6) rotate(10)">${drop('Saph', .8)}</g></g>`;
+  const canopy = `${metal(25, 2.2)}${around(24, (a, k) => at(a, 25, k % 2 ? dot(.4, 'Prl') : dot(.62, GM[(k / 2) % 3])))}<g transform="translate(24 24)">${strip(1)}${strip(-1)}${dome}</g>${[-50, -37, -25, -12, 0, 12, 25, 37, 50].map((a, k) => hang(a, 22.6, `<circle r=".75" fill="url(#fgPrl)"/><circle cy="1.5" r=".55" fill="url(#fg${GM[k % 3]})"/>`)).join('')}${[-36, -18, 0, 18, 36].map((a, k) => at(a, 27.2, gem(GM[(k + 1) % 3], .9))).join('')}<g transform="translate(24 -9.6) scale(1.1)">${mani('Ruby')}</g>${at(180, 25.6, `<g transform="rotate(180)">${gem('Gem', 1.9)}</g>`)}`;
+
+  // 尊勝寶幢：朱紅琺瑯圈，兩側各立一座三層寶幢，下有蓮臺，上有寶珠
+  const tier = (y, w) => `<path d="M${-w} ${y}H${w}L${f(w - .4)} ${y + 5}H${f(-w + .4)}Z" fill="url(#fgSilk)" stroke="#4b0a14" stroke-width=".25"/><path d="M${f(-w - .5)} ${y}H${f(w + .5)}" stroke="#e8bb52" stroke-width="1.1" stroke-linecap="round"/><path d="M${-w} ${y + 1}Q${f(-w * .5)} ${y + 3.4} 0 ${y + 1}Q${f(w * .5)} ${y + 3.4} ${w} ${y + 1}" fill="none" stroke="#ffe08a" stroke-width=".45"/><circle cy="${y + 3.2}" r=".5" fill="#ffe08a"/>`;
+  const pole = `<path d="M0 -15V14" stroke="#7c4d0c" stroke-width="1.5" stroke-linecap="round"/><path d="M0 -15V14" stroke="#efc866" stroke-width=".7" stroke-linecap="round"/><path d="M-2.6 -11.4Q-1.6 -13.6 0 -14.6Q1.6 -13.6 2.6 -11.4Z" fill="url(#fgAu)" stroke="#5c3808" stroke-width=".25"/><g transform="translate(0 -16)">${dot(1.35)}<path d="M0 -3.6Q1.1 -2.2 0 -1Q-1.1 -2.2 0 -3.6Z" fill="url(#fgFi)" stroke="#a31f0c" stroke-width=".2"/></g>${tier(-10.8, 2.5)}${tier(-4.8, 3)}${tier(1.2, 3.5)}<g fill="#e8bb52" stroke="#5c3808" stroke-width=".2"><path d="M-3.2 6.4L-2.4 9.6L-1.6 6.4ZM-.8 6.4L0 10.2L.8 6.4ZM1.6 6.4L2.4 9.6L3.2 6.4Z"/></g>`;
+  const banner = `${metal(25.6, 3.6)}${ring(25.6, 'url(#fgEnm)', 2.3)}${around(24, a => at(a, 25.6, '<path d="M0-.95L.75 0L0 .95L-.75 0Z" fill="#ffe08a"/>'))}${around(24, a => at(a, 25.6, '<circle r=".25" fill="#fff"/>'), 7.5)}<g transform="translate(-3.4 24)">${pole}</g><g transform="translate(51.4 24)">${pole}</g><g transform="translate(24 51.6)">${seat}</g>${[-22, 22].map(a => at(a, 26.4, gem('Saph', 1.2))).join('')}<g transform="translate(24 -3.4) scale(1.12)">${mani('Ruby')}</g>`;
+
+  // 華藏世界海：香水海上一朵千葉寶蓮，外圈諸世界如明珠，慢慢繞行
+  const wave = around(24, a => at(a, 29.4, '<path d="M-4 1Q-2-1.8 0 .2Q1-.9 2-.3" fill="none" stroke="#bfe6ff" stroke-width=".42" stroke-linecap="round" opacity=".85"/>'));
+  const world = (r, g) => `<circle r="${f(r * 2.1)}" fill="#9fdcff" opacity=".22"/><circle r="${f(r * 1.6)}" fill="none" stroke="#e8f7ff" stroke-width=".22" opacity=".9"/>${gem(g, r)}`;
+  const huazang = `${ring(28, '#06142e', 8.6)}${ring(28, 'url(#fgSea)', 7.9)}${wave}${ring(32, 'url(#fgAu)', .8)}${around(20, a => at(a, 24.2, `<path d="${PETAL}" fill="url(#fgPetB)" stroke="#8a2550" stroke-width=".2"/>`, .72), 9)}${around(20, a => at(a, 23.6, `<path d="${PETAL}" fill="url(#fgPetW)" stroke="#c98a2a" stroke-width=".28"/>`, .66))}${metal(23.8, 1.1)}<g class="frspin">${around(10, (a, k) => at(a, 30.8, world(k % 2 ? .95 : 1.55, ['Gem', 'Saph', 'Prl', 'Emer', 'Gem', 'Ruby', 'Prl', 'Saph', 'Gem', 'Emer'][k])))}</g><g transform="translate(24 53.4) scale(1.15)">${seat}<g transform="translate(0 -3.6)">${gem('Gem', 1.7)}</g></g><g transform="translate(24 -7) scale(1.05)">${mani('Saph')}</g>`;
 
   // 慚愧上服：素色衣紋，交領在下方相疊
-  const folds = around(22, (a, k) => (a > 150 && a < 210 ? '' : `<path d="M${P(a, 24.2).join(' ')}Q${P(a + 5, 26.6).join(' ')} ${P(a + 3 + k % 3, 29.4).join(' ')}"/>`));
-  const robe = `${ring(26.8, '#4a5560', 6.4)}${ring(26.8, '#7d8b96', 5.4)}<g fill="none" stroke="#56636e" stroke-width=".6" stroke-linecap="round">${folds}</g>${ring(24.1, '#eef0ea', 1.1)}${ring(29.7, '#a9b5bd', .5)}
-    <g stroke-linejoin="round"><path d="M38.6 44.2Q32 50 22.4 56.4L17.8 52.8Q28 48 34.6 41.4Z" fill="#8f9ca6" stroke="#4a5560" stroke-width=".6"/><path d="M36 42.2Q29 49 19.6 53.4" fill="none" stroke="#eef0ea" stroke-width="1.1"/>
-    <path d="M9.4 44.2Q16 50 25.6 56.4L30.2 52.8Q20 48 13.4 41.4Z" fill="#a3afb8" stroke="#4a5560" stroke-width=".6"/><path d="M12 42.2Q19 49 28.4 53.4" fill="none" stroke="#f6f7f2" stroke-width="1.1"/></g>`;
+  const folds = around(26, (a, k) => (a > 146 && a < 214 ? '' : `<path d="M${P(a, 24.2).join(' ')}Q${P(a + 6, 26.8).join(' ')} ${P(a + 3 + k % 3 * 1.6, 30).join(' ')}"/>`));
+  const collar = `<path d="M40.6 42.6Q33 50 21.4 57.6L16.4 53.6Q28 48 35.4 39.4Z" fill="url(#fgRb)" stroke="#333d46" stroke-width=".5"/><path d="M37.6 40.6Q30 48.6 18.6 54" fill="none" stroke="#f4f2ea" stroke-width="1.5"/><path d="M39 42Q31.6 49.4 20.2 55.8" fill="none" stroke="#333d46" stroke-width=".25" opacity=".6"/>`;
+  const robe = `${ring(27, '#333d46', 7.4)}${ring(27, 'url(#fgRb)', 6.7)}<g fill="none" stroke="#2f3942" stroke-width=".5" stroke-linecap="round" opacity=".7">${folds}</g><g fill="none" stroke="#dfe7ec" stroke-width=".3" stroke-linecap="round" opacity=".6" transform="rotate(3 24 24)">${folds}</g>${ring(24, '#f4f2ea', 1.4)}${ring(24.8, '#333d46', .25, 'opacity=".6"')}${ring(30.2, 'url(#fgAg)', .5)}<g stroke-linejoin="round"><g transform="matrix(-1 0 0 1 48 0)">${collar}</g>${collar}</g>`;
 
-  // 忍辱衣：袈裟的田相，長短格相間，左上有袈裟環與扣帶
-  const PN = 15, w = 360 / PN;
-  const patch = around(PN, (a, k) => { const m = k % 2 ? 25.9 : 28.1; return `<path d="${arc(a, a + w, 23.7, m)}" fill="${k % 3 ? '#a8472c' : '#b65534'}"/><path d="${arc(a, a + w, m, 30.4)}" fill="${k % 3 === 1 ? '#b65534' : '#963c25'}"/>`; });
-  const patience = `${ring(27, '#5e2015', 7.6)}<g stroke="#f0c060" stroke-width=".55" stroke-linejoin="round">${patch}</g>${ring(30.5, '#f0c060', .8)}${ring(23.7, '#f0c060', .8)}
-    <g transform="translate(5 5.4)"><path d="M-1.4 1.2L-4.6 9.4M1 1.4L-1.6 10" stroke="#f0c060" stroke-width="1.1" stroke-linecap="round"/><circle r="3.5" fill="none" stroke="#7a4a1c" stroke-width="2.3"/><circle r="3.5" fill="none" stroke="#f6dfae" stroke-width="1.5"/></g>`;
-  // 七寶天蓋（12-25 高價長期商品）：頂上金蓋遮覆，簷口垂寶珠，蓋頂火焰寶珠
-  const scallop = [-50, -33.3, -16.7, 0, 16.7, 33.3, 50].map(a => at(a, 26.6, '<path d="M-2.1 0Q0 2.6 2.1 0" fill="none" stroke="#8a5d00" stroke-width=".55"/>')).join('');
-  const tassel = '<path d="M0 0V2.6" stroke="#e2b34a" stroke-width=".55"/><path d="M0 2.4Q1.5 4.6 0 6.4Q-1.5 4.6 0 2.4Z" fill="#3fa7a0" stroke="#f4d074" stroke-width=".35"/><circle cy="7.2" r=".5" fill="#f4d074"/>';
-  const canopy = `${ring(25.6, '#e2b34a', .9)}<path d="${arc(-58, 58, 26.4, 31.6)}" fill="#b8860b" stroke="#8a5d00" stroke-width=".6"/>${scallop}${[[-58, 27], [58, 27]].map(([a, r]) => hang(a, r, tassel)).join('')}${[-27, 0, 27].map(a => at(a, 29.2, '<circle r=".95" fill="#c0392b" stroke="#f4d074" stroke-width=".4"/>')).join('')}${hang(0, 33.4, '<path d="M0 1.8Q1.9 -.6 0 -3.2Q-1.9 -.6 0 1.8Z" fill="#e74c3c" stroke="#f4d074" stroke-width=".45"/>')}`;
+  // 忍辱衣：袈裟的田相，長短格相間，金線縫邊，左上有袈裟環與扣帶
+  const PN = 16, w = 360 / PN, patch = around(PN, (a, k) => { const m = k % 2 ? 26 : 28.4; return `<path d="${arc(a, a + w, 23.6, m)}" fill="url(#fgKs${k % 3 ? '' : '2'})"/><path d="${arc(a, a + w, m, 30.8)}" fill="url(#fgKs${k % 3 === 1 ? '' : '2'})"/>`; });
+  const patience = `${ring(27.2, '#3f120a', 8)}<g stroke="#4e170c" stroke-width=".9" stroke-linejoin="round">${patch}</g><g fill="none" stroke="#ffd98a" stroke-width=".35" stroke-dasharray=".9 .6">${patch.replace(/ fill="[^"]*"/g, '')}</g>${ring(31, 'url(#fgAu)', .9)}${ring(23.6, 'url(#fgAu)', .9)}<g transform="translate(5 5.2)"><path d="M-1.6 1.4L-5.4 10.4M1.2 1.8L-1.6 11.2" stroke="#4e170c" stroke-width="1.9" stroke-linecap="round"/><path d="M-1.6 1.4L-5.4 10.4M1.2 1.8L-1.6 11.2" stroke="url(#fgKs)" stroke-width="1.3" stroke-linecap="round"/><circle r="3.6" fill="none" stroke="#5c3808" stroke-width="2.5"/><circle r="3.6" fill="none" stroke="url(#fgAu)" stroke-width="1.9"/><path d="M-2.7-2.5A3.7 3.7 0 0 1 .8-3.7" fill="none" stroke="#fffbe2" stroke-width=".5" stroke-linecap="round"/></g>`;
 
-  // 尊勝寶幢：深紅鑲金的圈，頂上金矛，兩側垂下得勝的幢幡
-  const flag = `<path d="M-2.4 -1H2.4" stroke="#f4d074" stroke-width=".8"/><rect x="-1.7" y="-1" width="3.4" height="8.6" fill="#a3262a" stroke="#f4d074" stroke-width=".45"/><path d="M-1.7 7.6L0 9.8L1.7 7.6Z" fill="#a3262a" stroke="#f4d074" stroke-width=".45"/><path d="M-.6 1.2H.6M-.6 3.2H.6M-.6 5.2H.6" stroke="#f4d074" stroke-width=".4"/>`;
-  const banner = `${ring(26.8, '#7a1f1f', 2.4)}${around(16, a => at(a, 26.8, '<circle r=".7" fill="#f4d074"/>'), 11.25)}${hang(-40, 26.2, flag)}${hang(40, 26.2, flag)}${hang(0, 31.2, '<path d="M0 2.4V-1.2" stroke="#f4d074" stroke-width=".7"/><path d="M0 -3.4L1.2 -1.1H-1.2Z" fill="#f4d074"/>')}`;
-
-  // 華藏世界海：深藍大海上一圈蓮瓣，外圈微塵化作明珠，塵塵之中各見法界
-  const huazang = `${ring(27.6, '#123a63', 6, 'opacity=".88"')}${ring(23.6, '#e2b34a', .6)}${around(18, (a, k) => at(a, 24.9, `<ellipse cy="-1.4" rx="1.5" ry="2.3" fill="${k % 2 ? '#f2b7c6' : '#e89cb0'}" stroke="#a84a68" stroke-width=".3"/>`))}${around(9, (a, k) => at(a, 29.2, `<circle r="${k % 3 ? .75 : 1.1}" fill="#fff" opacity=".92"/><circle r="${k % 3 ? 1.5 : 2}" fill="none" stroke="#9fd2ff" stroke-width=".35" opacity=".75"/>`), 20)}`;
-
-  return { garland, yingluo, wheel, indra, canopy, banner, huazang, robe, patience };
+  return { halo, lotus, flame: flameF, cloud, garland, yingluo, wheel, indra, canopy, banner, huazang, robe, patience };
 })());
 
 /* 修來的外框：里程碑到那一級就有，不用點數 */
@@ -6778,6 +6850,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .spa .sinfo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sneed{display:block;width:100%;font:600 13px/1.4 var(--sans);color:var(--ink-2)}.sneed i{display:block;height:6px;margin-top:6px;border-radius:3px;background:var(--line);overflow:hidden}.sneed i::after{content:'';display:block;height:100%;width:var(--p);border-radius:3px;background:var(--gold,#e0b55c)}
 .frban{display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,#4a3a6e,#16122c 70%)}.frban::after{display:none}.frh{margin:0 0 8px;font:600 24px/1.3 var(--serif);letter-spacing:.08em}
+.lblist .frspin,.lblist .frtw,.mlist .frspin,.mlist .frtw{animation:none}
 @media (prefers-reduced-motion:reduce){.frspin,.frtw{animation:none}}
 </style>`);
 
@@ -6826,6 +6899,7 @@ function mergeMore(r, newer) {
   if (r.protectors) { const a = bkObj(S.protectors), b = bkObj(r.protectors); S.protectors = { ...b, ...a, aff: bkMaxMap(a.aff, b.aff), on: (newer ? b.on ?? a.on : a.on ?? b.on) ?? '' }; } // 護法：結緣度取多的
   if (bkNum(r.joined) > 0) S.joined = Math.min(S.joined || Infinity, bkNum(r.joined));
   if (r.toured) S.toured = true;
+  if (r.rdfx || S.rdfx) S.rdfx = Object.fromEntries([...new Set([...Object.keys(bkObj(S.rdfx)), ...Object.keys(bkObj(r.rdfx))])].map(k => [k, 1])); // 爬塔慶祝過的段（road.js）：取聯集，匯入後才不會把舊慶祝頁一頁接一頁再播
   if (r.fav) { const a = bkObj(S.fav), b = bkObj(r.fav); S.fav = Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, Math.abs(bkNum(a[k])) >= Math.abs(bkNum(b[k])) ? bkNum(a[k]) : bkNum(b[k])])); } // 收藏：較晚的動作為準
   if (newer) for (const k of ['rnd', 'hfold', 'deep', 'title', 'garden', 'rebirth', 'look']) if (r[k] != null) S[k] = r[k];
   if (r.mail) { const a = bkObj(S.mail), b = bkObj(r.mail); S.mail = Object.assign({}, a, { lt: Math.max(bkNum(a.lt), bkNum(b.lt)), jt: Math.max(bkNum(a.jt), bkNum(b.jt)), rd: bkUnion(a.rd, b.rd), del: bkUnion(a.del, b.del) }); }
@@ -8603,7 +8677,7 @@ const JF = {
 };
 const JF_CAST = {
   intro: ['novice', 'child', 'laywoman', 'layman'], practice: ['elder', 'laywoman', 'walker'], fun: ['merchant', 'child', 'granny'], sutra: ['child', 'layman', 'laywoman', 'walker', 'student'],
-  thera: ['bhikkhu', 'merchant', 'brahman'], vinaya: ['novice', 'layman', 'chan', 'laywoman'], yog: ['scholar', 'student', 'brahman', 'debater'], mad: ['debater', 'brahman', 'scholar', 'merchant'],
+  thera: ['bhikkhu', 'merchant', 'brahman'], agama: ['bhikkhu', 'brahman', 'merchant', 'layman'], hist: ['walker', 'merchant', 'chan'], vinaya: ['novice', 'layman', 'chan', 'laywoman'], yog: ['scholar', 'student', 'brahman', 'debater'], mad: ['debater', 'brahman', 'scholar', 'merchant'],
   tt: ['chan', 'walker', 'novice'], abhi: ['scholar', 'bhikkhu', 'debater'], pure: ['elder', 'granny', 'laywoman', 'layman'], chan: ['chan', 'walker', 'novice'], adv: ['student', 'scholar', 'debater'],
 };
 const jfHash = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
@@ -8783,7 +8857,7 @@ body:has(.arn){background:#132229}body:has(.arn.fit){padding-bottom:0}
 .arnpush{flex:1 0 56px;height:10px;border-radius:5px;overflow:hidden;background:var(--surface-2)}.arnpush i{display:block;height:100%;background:linear-gradient(90deg,#e0b55c,#f2d58a);transform-origin:0 50%;transition:transform .6s cubic-bezier(.16,1,.3,1)}
 .arnst{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;font:600 13px/1.3 var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .arnsteps{display:flex;gap:6px;margin:0;padding:0;list-style:none}.arnsteps li{width:10px;height:10px;border-radius:50%;border:1.5px solid #7f9a9b}.arnsteps.many{gap:4px}.arnsteps.many li{width:8px;height:8px}.arntally{white-space:nowrap}.arnhp{display:flex;gap:2px}.arnhp svg{width:15px;height:15px;fill:none;stroke:#7f9a9b;stroke-width:1.8}.arnhp .on{fill:#e58a72;stroke:#e58a72}
-.arndm{position:absolute;right:8px;bottom:8px;padding:1px 7px;border-radius:99px;background:rgba(19,34,41,.86);color:#d6ddd7;font:600 12px/1.5 var(--sans)}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
+.arndm{position:absolute;z-index:5;right:8px;bottom:8px;padding:1px 7px;border-radius:99px;background:rgba(19,34,41,.86);color:#d6ddd7;font:600 12px/1.5 var(--sans)}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
 .arng{flex:1;display:flex;flex-direction:column}.arns{position:relative;flex:1 0 auto;display:flex;flex-direction:column;margin-inline:-16px;padding:10px 14px 0;overflow:hidden;background:linear-gradient(#132229,#1d3239 60%,#34565c)}
 .arn:not(.fit) .arns{flex:none}.arn:not(.fit) .arnr{flex:none;height:clamp(170px,30vh,270px)}
 .arnr{position:relative;flex:1 1 var(--row);min-height:var(--row);margin-inline:-14px;container-type:size}
@@ -9180,6 +9254,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
            who 選填。'j:<JF 的鍵>' 或 'd:<ARN_FOES 的鍵>'；不寫就照卡片的書架、那一場的對手
      o   { steps, hp, cap, chain, scene, tally, next, judged(how), done(how), leave() }
            steps 進度點（同 arnDraw，現在這一題標 now）；hp、cap 不寫就不畫命；scene 見 ARN_SCENE；tally、next 不寫就用現成的字
+     half、missed(i) 選填：攻防第一次選錯時叫 missed(選項)；重新進來帶 half＝那個選項，就接著追問
      how  'ok' 一次答到／'late' 追問才答到（只有攻防）／'miss' 糾錯判錯，或追問又錯（這時已經給他看過正解）
      judged(how) 選填：對錯一出來就叫，只叫一次，那時說明還沒畫。要記帳、存檔的寫在這裡，之後按返回、重新整理都躲不掉
      done(how, leaving)：看過說明、按「繼續」才叫，只管換畫面。已經答完卻按 ✕：先 done(how, true) 再 leave()，這時不要再出下一題。沒答完按 ✕：只叫 leave()
@@ -9209,8 +9284,8 @@ function arnStage(it, o) {
     const c = byId[it.id], n = jzWrongs(c, false).length, key = (it.who || '').slice(2);
     stg = { ...stg, card: jzMake(c, it.n < 0 ? -1 : it.n % n, JF[key] ? { ...jfWho(c), k: key } : undefined) };
   } else {
-    const d = arnScene(it.id), r = d.r[arnRound(it)], other = it.who && it.who[0] === 'd' && it.who.slice(2) !== d.foe.a;   // 同一張圖撞到了，闖關會換人代打
-    stg = { ...stg, r, d: other ? { ...d, foe: { ...d.foe, a: it.who.slice(2), n: null } } : d, q: { order: dbOrder(r), miss: [], last: null } };
+    const d = arnScene(it.id), r = d.r[arnRound(it)], half = o.half && (r.o || [])[o.half] ? o.half : 0, other = it.who && it.who[0] === 'd' && it.who.slice(2) !== d.foe.a;   // 同一張圖撞到了，闖關會換人代打
+    stg = { ...stg, r, d: other ? { ...d, foe: { ...d.foe, a: it.who.slice(2), n: null } } : d, q: { order: dbOrder(r), miss: half ? [half] : [], last: half || null } };
   }
   stgPage(); scrollTo(0, 0); return true;
 }
@@ -9219,6 +9294,7 @@ function stgPick(i) {
   const { miss } = stg.q;
   if (i === 0) { stg = { ...stg, how: miss.length ? 'late' : 'ok' }; meritChime(); }
   else stg = { ...stg, how: miss.length ? 'miss' : null, q: { ...stg.q, last: i, miss: [...miss, i] } };
+  if (!stg.how && stg.o.missed) stg.o.missed(i);
   stgJudged();
   stgPage(); scrollTo(0, 0);
 }
@@ -9269,7 +9345,7 @@ function arnReview(ids, o) {
 }
 
 /* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
-const ROAD_SRC = "art/road-83dc963f98.js", roadStage = arnStage;
+const ROAD_SRC = "art/road-b7f1a06125.js", roadStage = arnStage;
 let roadTo = 'play', roadJob;
 const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
@@ -9362,7 +9438,7 @@ function frListHtml() {
   if (!lbFr) return `<p class="note">${auOff() ? auNoRow() : T('連上網、成績更新之後，這裡就會列出好友。', 'Your friends appear here once you are online and your score has updated.')}</p>`;
   return `${fs.length ? `<div class="mlist frl">${fs.map(c => `<button class="mrow frrow${frUnread(c) || frIsNew(c) ? ' unread' : ''}" data-fc="${esc(c.p)}">${frAvatar(c, 40)}<span class="mmain"><span class="mtop"><b>${esc(c.n)}</b><small>${c.lt ? mailDate(c.lt) : ''}</small></span>
       <span class="mprev">${frIsNew(c) ? T('新好友・打個招呼吧', 'New friend · say hello') : frUnread(c) ? T('有新訊息', 'New message') : c.lt ? T('點開看聊天紀錄', 'Open the conversation') : T('還沒聊過', 'No messages yet')}${frAgo(c) ? `・${T('上線', 'seen')} ${frAgo(c)}` : ''}</span></span></button>`).join('')}</div>`
-    : `<p class="note">${T('還沒有好友。在排行榜點開同修的主頁，隨喜他 3 次之後，就可以按「加為好友」。', 'No friends yet. Open someone’s profile on the leaderboard; after rejoicing in them 3 times you can tap “Add as friend”.')}</p>`}
+    : `<section class="frnone"><svg viewBox="0 0 120 62" aria-hidden="true"><path d="M8 52Q60 60 112 52" fill="none" stroke="var(--gold)" stroke-width="1.6" stroke-linecap="round" opacity=".6"/><g fill="none" stroke="var(--gold)" stroke-width="1.8" stroke-linejoin="round">${[34, 86].map(x => `<g transform="translate(${x} 50)"><path d="M0 0C-9-5-9-19 0-29C9-19 9-5 0 0Z"/><path d="M-4-3C-17-5-21-14-20-21C-14-21-9-18-7-13M4-3C17-5 21-14 20-21C14-21 9-18 7-13"/></g>`).join('')}</g></svg><b>${T('還沒有好友', 'No friends yet')}</b><p>${T('在排行榜點開同修的主頁，隨喜他 3 次之後，就可以按「加為好友」。', 'Open someone’s profile on the leaderboard; after rejoicing in them 3 times you can tap “Add as friend”.')}</p><button class="sbtn buy" data-toboard>${T('去排行榜看看', 'Open the leaderboard')}</button></section>`}
     ${frOut().size ? `<p class="msum">${T(`已送出 ${frOut().size} 個邀請，等對方回覆。`, `${frOut().size} request${frOut().size > 1 ? 's' : ''} sent, waiting for a reply.`)}</p>` : ''}`;
 }
 function frInvHtml() {
@@ -9371,6 +9447,7 @@ function frInvHtml() {
     <span class="mprev">${T('想和你成為好友', 'would like to be friends')}</span><span class="frans"><button class="sbtn buy" data-fa="${esc(c.p)}">${T('接受', 'Accept')}</button><button class="sbtn" data-fn="${esc(c.p)}">${T('婉拒', 'Decline')}</button></span></span></div>`).join('')}</div>`;
 }
 function frBindPane() {
+  app.querySelector('[data-toboard]')?.addEventListener('click', () => go('board'));
   app.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { frChat = b.dataset.fc; frMsgs = null; mail(); });
   const ans = (p, ok, b) => async () => {
     app.querySelectorAll('[data-fa],[data-fn]').forEach(x => x.disabled = true);
@@ -9439,6 +9516,7 @@ const FR_ICON = '<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5
 (() => {
   const css = document.createElement('style');
   css.textContent = `
+.frnone{margin:28px 0;padding:26px 20px 22px;border:1px solid light-dark(#dcc48e,#5d4b26);border-radius:22px;background:linear-gradient(170deg,light-dark(#fff6df,#2c2416),var(--surface) 70%);text-align:center}.frnone svg{width:132px;height:auto}.frnone b{display:block;margin-top:8px;font:700 19px/1.4 var(--serif)}.frnone p{margin:4px auto 16px;max-width:300px;font-size:14.5px;line-height:1.7;color:var(--ink-2)}.frnone .sbtn{width:auto;min-height:44px;padding:0 24px}
 .frtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 14px;padding:4px;border-radius:14px;background:var(--surface-2)}
 .frtabs button{position:relative;min-height:40px;border:0;border-radius:10px;background:none;color:var(--muted);font:600 14.5px/1 var(--sans)}
 .frtabs button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
@@ -9776,11 +9854,26 @@ function joinDay() {
 /* 名次分頁（12-06 站主）：每頁 10 位、最多列 100 位；100 名以外仍告訴他名次 */
 const LB_MIN = 5; // 答對滿 5 題才列在榜上（12-08 站主）；未滿的人資料照存，好友、迴向不受影響
 const LB_PER = 10, LB_MAX = 100; let lbPage = -1;
+/* 前三名（12-27）：拱形佛龕，底下一座金、銀、赤銅蓮座寫名次。滿三個人才用，第一頁才有 */
+const LB_SEAT = [['#fff3bd', '#e0a92f', '#8a5a0c', '#5a3705'], ['#ffffff', '#c3ced9', '#6f7d8b', '#38434e'], ['#ffdcbb', '#cf7a41', '#7e3a18', '#54220b']];
+function lbSeat(n) {
+  const [a, b, c, d] = LB_SEAT[n - 1], P = 'M0 1C-6.4-1-7.6-10 0-18C7.6-10 6.4-1 0 1Z';
+  const pet = (x, y, rot, k, f) => `<path d="${P}" transform="translate(${x} ${y}) rotate(${rot}) scale(${k})" fill="${f}" stroke="${d}" stroke-width=".8"/>`;
+  const up = [[13, -62], [22, -44], [34, -23], [62, 23], [74, 44], [83, 62], [48, 0]].map(([x, t]) => pet(x, 29, t, 1.06, b)).join('') + [[27, -34], [38, -12], [58, 12], [69, 34]].map(([x, t]) => pet(x, 30, t, .96, a)).join('');
+  const down = [18, 30, 42, 54, 66, 78].map(x => pet(x, 32, 180 + (48 - x) * .9, .62, x === 42 || x === 54 ? b : c)).join('');
+  return `<svg class="lbseat" viewBox="0 0 96 46" aria-hidden="true">${down}${up}<rect x="10" y="28.4" width="76" height="4.4" rx="2.2" fill="${a}" stroke="${d}" stroke-width=".8"/>${Array.from({ length: 11 }, (_, k) => `<circle cx="${15 + k * 6.6}" cy="30.6" r="1" fill="${c}"/>`).join('')}<circle cx="48" cy="21.5" r="12.4" fill="${a}" stroke="${d}" stroke-width="1"/><circle cx="48" cy="21.5" r="10.2" fill="none" stroke="${b}" stroke-width="1.2"/><text x="48" y="26.9" text-anchor="middle" font-size="15.5" font-weight="700" fill="${d}">${n}</text></svg>`;
+}
+const lbShort = i => lbTitle(i).replace(/^[^：:]+(：|: )/, ''); // 「護法：伐折羅大將」只留名號，窄的地方用
+const lbCls = (r, R) => `${r.me ? ' me' : ''}${R && R.k ? ` rl rl-${R.k}` : ''}`;
+const lbOpenLabel = (r, i) => esc(T(`第 ${i + 1} 名，看 ${r.n} 的主頁`, `Rank ${i + 1}: open ${r.n}'s profile`));
+function lbPodHtml(rows) {
+  return `<ol class="lbpod">${rows.slice(0, 3).map((r, i) => { const l = lbLevel(r.s), R = lbRealmOf(r); return `<li class="p${i + 1}${lbCls(r, R)}">${R && R.k ? lbOrn(R.k) : ''}<button class="lbrow" data-i="${i}" aria-label="${lbOpenLabel(r, i)}">${frameWrap(lbAvatar(l, i ? 58 : 74), r.fr)}<b>${esc(r.n)}${r.me ? `<span class="lbmine">${T('我', 'me')}</span>` : ''}${r.lp ? lampSvg(14) : ''}</b>${msChipOf(r)}<small>${esc(lbShort(l))}</small>${lbWhere(R)}<span class="lbpts">${r.s}<i>${T('分', 'pts')}</i></span></button>${lbJoyBtn(r, i)}${lbSeat(i + 1)}</li>`; }).join('')}</ol>`;
+}
 function lbListHtml(rows) {
-  const pages = Math.ceil(rows.length / LB_PER), pg = Math.min(Math.max(lbPage, 0), pages - 1), a = pg * LB_PER;
-  const items = rows.slice(a, a + LB_PER).map((r, k) => { const i = a + k, l = lbLevel(r.s), R = lbRealmOf(r); return `<li class="${r.me ? 'me' : ''}${R && R.k ? ` rl rl-${R.k}` : ''}">${R && R.k ? lbOrn(R.k) : ''}<button class="lbrow" data-i="${i}" aria-label="${esc(T(`看 ${r.n} 的主頁`, `Open ${r.n}'s profile`))}"><span class="lbrk">${i + 1}</span>${frameWrap(lbAvatar(l, 40), r.fr)}<span class="lbwho"><b>${esc(r.n)}${r.lp ? lampSvg(15) : ''}${msChipOf(r)}</b><small>${esc(lbTitle(l))}</small>${lbWhere(R)}</span><span class="lbpts">${r.s}</span></button>${lbJoyBtn(r, i)}</li>`; }).join('');
+  const pages = Math.ceil(rows.length / LB_PER), pg = Math.min(Math.max(lbPage, 0), pages - 1), a = pg * LB_PER, pod = !pg && rows.length >= 3, from = a + (pod ? 3 : 0);
+  const items = rows.slice(from, a + LB_PER).map((r, k) => { const i = from + k, l = lbLevel(r.s), R = lbRealmOf(r); return `<li class="${lbCls(r, R).trim()}">${R && R.k ? lbOrn(R.k) : ''}<button class="lbrow" data-i="${i}" aria-label="${lbOpenLabel(r, i)}"><span class="lbrk">${i + 1}</span>${frameWrap(lbAvatar(l, 46), r.fr)}<span class="lbwho"><b>${esc(r.n)}${r.me ? `<span class="lbmine">${T('我', 'me')}</span>` : ''}${r.lp ? lampSvg(15) : ''}${msChipOf(r)}</b><small>${esc(isEn() ? lbShort(l) : lbTitle(l))}</small>${lbWhere(R)}</span></button><span class="lbend"><span class="lbpts">${r.s}<i>${T('分', 'pts')}</i></span>${lbJoyBtn(r, i)}</span></li>`; }).join('');
   const nav = pages > 1 ? `<nav class="lbpg" aria-label="${T('名次分頁', 'Standings pages')}"><button data-p="${pg - 1}" ${pg ? '' : 'disabled'} aria-label="${T('上一頁', 'Previous page')}">‹</button>${Array.from({ length: pages }, (_, p) => `<button data-p="${p}" aria-label="${T(`第 ${p * LB_PER + 1}–${Math.min(rows.length, (p + 1) * LB_PER)} 名`, `Ranks ${p * LB_PER + 1}–${Math.min(rows.length, (p + 1) * LB_PER)}`)}"${p === pg ? ' aria-current="page"' : ''}>${p + 1}</button>`).join('')}<button data-p="${pg + 1}" ${pg < pages - 1 ? '' : 'disabled'} aria-label="${T('下一頁', 'Next page')}">›</button></nav>` : '';
-  return `<ol class="lblist" start="${a + 1}">${items}</ol>${nav}`;
+  return `${pod ? lbPodHtml(rows) : ''}${items ? `<ol class="lblist" start="${from + 1}">${items}</ol>` : ''}${nav}`;
 }
 function lbListWire(rows) {
   const box = app.querySelector('#lbl'); if (!box) return;
@@ -9800,27 +9893,32 @@ function board() {
   const all = (lbData && lbData.rows) || [], listed = all.filter(r => r.s >= LB_MIN), rows = listed.slice(0, LB_MAX);
   const total = lbData && lbData.total ? lbData.total - (all.length - listed.length) : 0, mine = Math.max(pts, (all.find(r => r.me) || {}).s || 0);
   if (lbPage < 0 && lbData) { const mi = rows.findIndex(r => r.me); lbPage = mi >= 0 ? Math.floor(mi / LB_PER) : 0; }
+  const mR = LB_REALM[shopS().scene], mrk = lbData && lbData.me && mine >= LB_MIN ? lbData.me.rank : 0;
   app.innerHTML = `<p class="eyebrow">${T('排行榜', 'Leaderboard')}</p><h1>${T('一起熏習', 'Practise together')}</h1>
-    <p class="lead">${T('答對一題得一分。分數累積，先一路遇見經中的護法七十四位，從鬼王、羅剎女、天龍八部到諸天，再見護法國王與四果聖賢、祖師論師，跟善財五十三參，再沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, you first meet seventy-four Dharma protectors from the sūtras, from ghost kings and rākṣasīs through the eight classes to the devas, then Dharma kings, noble disciples, patriarchs and treatise masters, Sudhana’s fifty-three visits, then move through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
-    <section class="lbme${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? ` rl rl-${LB_REALM[shopS().scene].k}` : ''}">${LB_REALM[shopS().scene] && LB_REALM[shopS().scene].k ? lbOrn(LB_REALM[shopS().scene].k) : ''}${lbHeroBtn(li, frameWrap(lbAvatar(li, 64), shopS().frame))}<div class="lbme-t"><b>${esc(lbTitle(li))}${msChip(S.badges, S.title)}</b>${lbWhere(LB_REALM[shopS().scene], 'span')}
-      <span>${T(`${pts} 分`, `${pts} points`)}${next ? T(`・再 ${next.min - pts} 分到「${lbName(next)}」`, ` · ${next.min - pts} to “${lbName(next)}”`) : T('・已走完五十七位', ' · all fifty-seven stages')}</span>
-      <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-      ${lbCredit(LB_LEVELS[li], 'small')}<button class="lbranks" id="lbrk">${T('看升級表：每一位出自哪部經、發什麼願 ›', 'All ranks: where each comes from, what each vowed ›')}</button></div></section>
-    <button class="frbtn lbfr" id="lbfr">${FR_ICON}<span>${T('好友', 'Friends')}${typeof frDots === 'function' && frDots() ? `<i class="frdot">${frDots()}</i>` : ''}</span></button>
+    <p class="lead">${T('答對一題得一分，一步一步往上走。', 'One point per right answer, one step at a time.')}</p>
+    <section class="lbme${mR && mR.k ? ` rl rl-${mR.k}` : ''}">${mR && mR.k ? lbOrn(mR.k) : ''}${lbHeroBtn(li, frameWrap(lbAvatar(li, 84), shopS().frame))}<div class="lbme-t"><p class="lbme-n">${S.lb && S.lb.name ? `<b>${esc(S.lb.name)}</b>` : `<b>${esc(lbTitle(li))}</b>`}${msChip(S.badges, S.title)}</p>${S.lb && S.lb.name ? `<span>${esc(lbTitle(li))}</span>` : ''}${lbWhere(mR, 'span')}
+      <p class="lbme-s">${mrk ? `<span><small>${T('名次', 'Rank')}</small><b>${mrk}</b></span>` : ''}<span><small>${T('分數', 'Points')}</small><b>${pts}</b></span></p></div>
+      <div class="lbme-g"><div class="lbbar" role="progressbar" aria-label="${T('到下一位的進度', 'Progress to the next rank')}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+      <span>${next ? T(`再 ${next.min - pts} 分到「${lbName(next)}」`, `${next.min - pts} to “${lbName(next)}”`) : T('已走完五十七位', 'All fifty-seven stages')}</span></div></section>
+    <div class="lbacts"><button class="frbtn" id="lbfr">${FR_ICON}<span>${T('好友', 'Friends')}${typeof frDots === 'function' && frDots() ? `<i class="frdot">${frDots()}</i>` : ''}</span></button><button class="frbtn" id="lbrk">${T('升級表', 'All ranks')}</button></div>
     <p class="lbmsg" role="status">${esc(auStatus())}</p>
     ${auNamed() ? '' : `<div class="lbcta"><b>${T('把你的名字放上來', 'Put your name on the board')}</b><p>${T('取個法名或暱稱，成績會自己更新，也可以互相隨喜、加好友。', 'Choose a Dharma name or nickname. Your score updates by itself, and you can rejoice in others and add friends.')}</p><button class="big" id="lbjoin">${T('加入排行榜', 'Join the board')}</button></div>`}
     <p class="h2">${T('名次', 'Standings')}${total ? T(`（共 ${total} 人）`, ` (${total} people)`) : ''}</p>
     ${mine < LB_MIN && auNamed() ? `<div class="note lbneed" role="status"><b>${T(`學過 ${LB_MIN} 題，你就會進入排行榜`, `Learn ${LB_MIN} questions to enter the board`)}</b>${T(`答對一題算一題，現在 ${mine} / ${LB_MIN}。現在可以先看看大家的名次。`, `Each right answer counts; you have ${mine} of ${LB_MIN}. For now you can see how others are doing.`)}<button class="big" id="lbgo">${T('去學習', 'Start learning')}</button></div>` : ''}
-    <p class="note lbidle">${T('七天沒有上線的同修會暫時從排行榜下架，回來繼續練習就會再出現。', 'Anyone away for seven days is taken off the board for now; they reappear as soon as they come back and practise.')}</p>
     ${lbData ? (rows.length ? `<div id="lbl">${lbListHtml(rows)}</div>`
       : `<p class="empty">${T('排行榜上還沒有人，你可以當第一位。', 'No one is on the board yet. You can be the first.')}</p>`)
       : lbFailed() ? `<div class="lbfail" role="alert"><b>${auOffline() ? T('現在沒有網路', 'You are offline') : T('排行榜暫時連不上', 'Cannot reach the leaderboard')}</b><p>${T('不影響學習，成績先記在這台裝置，連上後會自己更新。', 'Your study is not affected. Scores are kept on this device and update once connected.')}</p><button class="more" id="lbretry">${T('重新載入', 'Try again')}</button></div>`
       : `<p class="empty" role="status">${T('載入中…', 'Loading…')}</p>`}
     ${lbData && lbData.me && mine >= LB_MIN && lbData.me.rank > rows.length ? `<p class="note lbout">${T(`你目前第 ${lbData.me.rank} 名。排行榜只列前 ${LB_MAX} 名，再加油就上榜了。`, `You are number ${lbData.me.rank}. The board lists the top ${LB_MAX}; keep going and you will be on it.`)}</p>` : ''}
-    <p class="note">${T('護法名號取自《法華經》《地藏經》等經中來到法會的天龍鬼神，這七十四位的頭像和全身圖都是 AI 繪製的插畫，依經中名號想像，不是古畫；其他階位的頭像出處，個別說明裡都有標；階位名稱只表示練習走到經文講這一位的段落，不表示證得此位。<br>排行榜公開，任何拿到連結的人都看得到名字，請用法名或暱稱，不必用本名；改名在「個人檔案」。自動更新的資料有名字、分數、答題數、徽章與稱號、頭像框、首頁場景、供養、加入日和使用時間；答題內容和牌位上的名字都不會送出。',
+    <p class="lbpub">${T('排行榜公開，請用法名或暱稱，不必用本名。', 'The board is public. Use a Dharma name or nickname, not your legal name.')}</p>
+    <details class="lbabout"><summary>${T('關於排行榜：怎麼往上走、頭像出處、會送出哪些資料', 'About the board: how ranks work, where portraits come from, what is sent')}</summary>
+    <p>${T('答對一題得一分。分數累積，先一路遇見經中的護法七十四位，從鬼王、羅剎女、天龍八部到諸天，再見護法國王與四果聖賢、祖師論師，跟善財五十三參，再沿著《楞嚴經》的五十七位一步步往前。', 'One point per correct answer. As points add up, you first meet seventy-four Dharma protectors from the sūtras, from ghost kings and rākṣasīs through the eight classes to the devas, then Dharma kings, noble disciples, patriarchs and treatise masters, Sudhana’s fifty-three visits, then move through the fifty-seven stages of the Śūraṅgama Sūtra.')}</p>
+    <p>${T('七天沒有上線的同修會暫時從排行榜下架，回來繼續練習就會再出現。', 'Anyone away for seven days is taken off the board for now; they reappear as soon as they come back and practise.')}</p>
+    <p>${T('護法名號取自《法華經》《地藏經》等經中來到法會的天龍鬼神，這七十四位的頭像和全身圖都是 AI 繪製的插畫，依經中名號想像，不是古畫；其他階位的頭像出處，個別說明裡都有標；階位名稱只表示練習走到經文講這一位的段落，不表示證得此位。<br>排行榜公開，任何拿到連結的人都看得到名字，請用法名或暱稱，不必用本名；改名在「個人檔案」。自動更新的資料有名字、分數、答題數、徽章與稱號、頭像框、首頁場景、供養、加入日和使用時間；答題內容和牌位上的名字都不會送出。',
       'The protectors are beings named in the assemblies of the Lotus, Kṣitigarbha and other sūtras; the portraits and full-length pictures of these seventy-four are AI-generated illustrations imagined from their names in the sūtras, not historical paintings; for every other rank, the caption gives the source of the portrait. Stage names only show which passage of the sūtra your practice has reached; they do not mean the stage is attained.<br>The board is public: anyone with the link can see the names. Use a Dharma name or nickname; you can change it in your profile. What is sent automatically: name, score, number of answers, badges and titles, avatar frame, home scene, offerings, join date and time in the app. Your individual answers and the names on your tablets are never sent.')}</p>
-    <p class="note">${T('五十七位每一位都有自己的頭像：觀音、文殊、普賢、地藏、大勢至、彌勒、度母、韋馱、不動明王等，來自中國、日本、朝鮮、西藏、尼泊爾、印度、爪哇的佛畫與佛像。全部出自克里夫蘭美術館（CC0）與大都會博物館的公有領域館藏；說明文字是館藏原名，不表示這一位就是畫中這一尊。',
-      'Each of the fifty-seven stages has its own portrait: Avalokiteśvara, Mañjuśrī, Samantabhadra, Kṣitigarbha, Mahāsthāmaprāpta, Maitreya, Tārā, Skanda (Weituo), Acala and others, from Buddhist paintings and sculptures of China, Japan, Korea, Tibet, Nepal, India and Java. All are public-domain works from the Cleveland Museum of Art (CC0) and The Metropolitan Museum of Art; captions give the museum’s title and do not mean the stage is that figure.')}</p>`;
+    <p>${T('五十七位每一位都有自己的頭像：觀音、文殊、普賢、地藏、大勢至、彌勒、度母、韋馱、不動明王等，來自中國、日本、朝鮮、西藏、尼泊爾、印度、爪哇的佛畫與佛像。全部出自克里夫蘭美術館（CC0）與大都會博物館的公有領域館藏；說明文字是館藏原名，不表示這一位就是畫中這一尊。',
+      'Each of the fifty-seven stages has its own portrait: Avalokiteśvara, Mañjuśrī, Samantabhadra, Kṣitigarbha, Mahāsthāmaprāpta, Maitreya, Tārā, Skanda (Weituo), Acala and others, from Buddhist paintings and sculptures of China, Japan, Korea, Tibet, Nepal, India and Java. All are public-domain works from the Cleveland Museum of Art (CC0) and The Metropolitan Museum of Art; captions give the museum’s title and do not mean the stage is that figure.')}</p>
+    <p>${lbCredit(LB_LEVELS[li], 'span')}</p></details>`;
   app.querySelector('#lbjoin')?.addEventListener('click', () => nameDialog(false));
   app.querySelector('#lbretry')?.addEventListener('click', lbRetry);
   app.querySelector('#lbgo')?.addEventListener('click', () => go('home'));
@@ -9891,22 +9989,24 @@ function lbRealmCss() {
     jade: ['light-dark(#e0f5ef,#10302b)', 'light-dark(#f2fbf8,#16241f)', 'light-dark(#c6ece0,#1a4038)', '#5fbfa6', 'light-dark(#1b6e5a,#93e3cb)'],
   };
   const uri = k => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 9">${LB_BAND[k]}</svg>`)}")`;
-  return Object.entries(V).map(([k, [a, b, c, d, e]]) => `.rl-${k}{--r1:${a};--r2:${b};--r3:${c};--rb:${d};--rk:${e};--band:${uri(k)}}`).join('\n') + `
-.lblist li.rl,.lbme.rl{position:relative;isolation:isolate;border-color:var(--rb);background:linear-gradient(115deg,var(--r1),var(--r2) 55%,var(--r3))}
-.lblist li.rl{padding-bottom:7px}
-.rl::after{content:'';position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--band) repeat-x left bottom/22px 9px;opacity:.8;pointer-events:none;z-index:-1}
+  // 四角的如意雲紋：畫左上角，右上角左右翻過來
+  const CO = { gold: '#c98a1c', lapis: '#3c7be8', tusita: '#a874d8', pearl: '#9fb2c8', ember: '#d8643a', saffron: '#d0801c', rose: '#dc6d8b', snow: '#7f9acb', jade: '#4aa587' };
+  const corner = (k, m = 0) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="none" stroke="${CO[k]}" stroke-width="1.5" stroke-linecap="round"${m ? ' transform="matrix(-1 0 0 1 20 0)"' : ''}><path d="M1 19V8Q1 1 8 1H19"/><path d="M5 13Q3.6 5 11 4.6Q14.6 4.8 14 8Q13 10.4 10.6 9.2M13 5Q5 3.6 4.6 11"/></g></svg>`)}")`;
+  return Object.entries(V).map(([k, [a, b, c, d, e]]) => `.rl-${k}{--r1:${a};--r2:${b};--r3:${c};--rb:${d};--rk:${e};--band:${uri(k)};--co:${corner(k)};--ct:${corner(k, 1)}}`).join('\n') + `
+.lblist li.rl,.lbme.rl{position:relative;isolation:isolate;overflow:hidden;border-color:var(--rb);background:linear-gradient(115deg,var(--r1),var(--r2) 55%,var(--r3));box-shadow:inset 0 0 0 3px var(--r2),inset 0 0 0 4px color-mix(in srgb,var(--rb) 55%,transparent)}
+.lblist li.rl{padding-bottom:8px}
+.rl::after{content:'';position:absolute;inset:5px;background:var(--co) no-repeat 0 0/15px 15px,var(--ct) no-repeat 100% 0/15px 15px,var(--band) repeat-x 50% 100%/22px 9px;opacity:.85;pointer-events:none;z-index:-1}
+.lblist .rl::before,.lbpod .p2::before,.lbpod .p3::before{display:none!important}.lbpod li.rl::after{background:var(--band) repeat-x 50% 100%/22px 9px;opacity:.35}
 .rl::before{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);transform:translateX(-110%);animation:rlsh 8s ease-in-out infinite;pointer-events:none;z-index:-1}
 @keyframes rlsh{0%,72%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
 .rl .rlf{position:absolute;bottom:2px;width:30px;height:40px;opacity:.75;pointer-events:none;z-index:-1}.rl .rlf.l{left:0}.rl .rlf.r{right:0;transform:scaleX(-1)}
 .rlfk{transform-box:fill-box;transform-origin:50% 100%;animation:rlfk .8s ease-in-out infinite alternate}@keyframes rlfk{to{transform:scale(.86,1.14)}}
 @media (prefers-reduced-motion:reduce){.rlfk{animation:none}}
 .rl .rlo{position:absolute;right:-8px;top:50%;width:86px;height:86px;transform:translateY(-50%);opacity:.2;pointer-events:none;z-index:-1}
-.lblist li.rl.me{box-shadow:0 0 0 1.5px var(--accent) inset}
-.lblist li.rl .lbrow:hover{background:color-mix(in srgb,var(--rb) 12%,transparent)}
-.rlw{display:flex;align-items:center;gap:4px;font-size:11.5px;line-height:1.35;color:var(--muted);min-width:0}.rlw span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbph .rlw span{white-space:normal}
+.rlw{display:flex;align-items:center;gap:4px;font-size:11.5px;line-height:1.35;color:var(--ink-2);min-width:0}.rlw span{min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.lbph .rlw span{white-space:normal}
 .rlw i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;flex:none}
 .rl .rlw{color:var(--rk);font-weight:600}.rlw svg{width:14px;height:14px;flex:none}
-.lbdlg.rl .lbph{position:relative;isolation:isolate;overflow:hidden;margin:0 0 10px;padding:18px 12px 20px;border:1px solid var(--rb);border-radius:18px;background:linear-gradient(160deg,var(--r1),var(--r2) 55%,var(--r3))}
+.lbdlg.rl .lbph{position:relative;isolation:isolate;overflow:hidden;margin:0 0 10px;padding:34px 12px 22px;border:1px solid var(--rb);border-radius:18px;background:linear-gradient(160deg,var(--r1),var(--r2) 55%,var(--r3))}
 .lbdlg.rl::before{display:none}.lbdlg.rl::after{display:none}
 .lbdlg.rl .lbph::after{content:'';position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--band) repeat-x left bottom/22px 9px;opacity:.85;z-index:-1}
 .lbph .rlo2{position:absolute;top:8px;width:64px;height:64px;opacity:.55;z-index:-1}.lbph .rlo2.l{left:8px}.lbph .rlo2.r{right:8px;transform:scaleX(-1)}
@@ -9925,12 +10025,12 @@ function lbProfile(r, rank) {
     .concat(ago ? [[ago, T('上次上線', 'Last seen')]] : []).concat(used ? [[fmtUse(used), T('在 app 修學', 'Time in the app')]] : []);
   const R = lbRealmOf(r), dlg = document.createElement('dialog'); dlg.className = 'lbdlg' + (R && R.k ? ` rl rl-${R.k}` : '');
   dlg.innerHTML = `<button class="lbx" aria-label="${T('關閉', 'Close')}">×</button>
-    <div class="lbph">${R && R.k ? lbOrn(R.k, 'rlo2 l') + lbOrn(R.k, 'rlo2 r') : ''}${lbHeroBtn(li, frameWrap(lbAvatar(li, 96), r.me ? shopS().frame : r.fr))}<h2>${esc(r.n)}${r.lp ? lampSvg(18) : ''}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}${msChipOf(r)}</p>${lbWhere(R, 'p')}
-    ${lbCredit(L, 'p')}${r.p && !r.me ? `<button class="lbjoybig" id="lbjoy2" ${lbGave().has(r.p) ? 'disabled' : ''}>${lbGave().has(r.p) ? T('今天已隨喜', 'Rejoiced today') : T('隨喜功德', 'Rejoice in their merit')}</button>` : ''}${frBtn(r)}</div>
+    <div class="lbph">${R && R.k ? lbOrn(R.k, 'rlo2 l') + lbOrn(R.k, 'rlo2 r') : ''}${rank <= 3 ? `<span class="lbarch">${lbHeroBtn(li, frameWrap(lbAvatar(li, 104), r.me ? shopS().frame : r.fr))}${lbSeat(rank)}</span>` : lbHeroBtn(li, frameWrap(lbAvatar(li, 104), r.me ? shopS().frame : r.fr))}<h2>${esc(r.n)}${r.lp ? lampSvg(18) : ''}${r.me ? `<small>${T('（我）', ' (me)')}</small>` : ''}</h2><p>${esc(lbTitle(li))}${msChipOf(r)}</p>${lbWhere(R, 'p')}
+    ${r.p && !r.me ? `<button class="lbjoybig" id="lbjoy2" ${lbGave().has(r.p) ? 'disabled' : ''}>${lbGave().has(r.p) ? T('今天已隨喜', 'Rejoiced today') : T('隨喜功德', 'Rejoice in their merit')}</button>` : ''}${frBtn(r)}</div>
     <div class="lbtiles">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><small>${l}</small></div>`).join('')}</div>
     <div class="lbbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
     <p class="lbnext">${next ? T(`再 ${next.min - r.s} 分到「${lbName(next)}」`, `${next.min - r.s} points to “${lbName(next)}”`) : T('已走完五十七位', 'All fifty-seven stages')}</p>
-    <button class="lbranks" id="lbrk2">${T('看升級表 ›', 'All ranks ›')}</button>
+    <button class="lbranks" id="lbrk2">${T('看升級表 ›', 'All ranks ›')}</button>${lbCredit(L, 'p')}
     ${zuShelf(r.me ? (S.badges || {}) : parseBadges(r.g), r.me)}
     <div class="lbwall">${badgeWall(msMapOf(r), r.me)}</div>
     ${r.g || r.me ? '' : `<p class="lbsoon">${T('他的徽章還沒更新，下次打開 app 就會出現。', 'No badges yet: they appear the next time this person opens the app.')}</p>`}`;
@@ -10171,6 +10271,7 @@ function ranks() {
   const part = k => gs.filter(g => g.kind === k).map(g => rkGroupHtml(g, cur)).join('');
   app.innerHTML = `<p class="eyebrow">${T('升級表', 'Ranks')}</p><h1>${T(`${LB_LEVELS.length} 位`, `${LB_LEVELS.length} ranks`)}</h1>
     <p class="lead">${T('答對一題得一分。先是入門四級，再遇見經中的護法七十四位，接著是護法國王與聖賢（佛在世的四果弟子、佛滅後的祖師與論師），再跟善財童子五十三參，最後沿著《楞嚴經》五十七位往前。點開每一位，看他出自哪部經、發了什麼願。', 'One point per right answer. Four entry ranks come first, then seventy-four Dharma protectors from the sūtras, then Dharma kings and noble ones (the four fruits in the Buddha’s time, patriarchs and treatise masters after), then Sudhana’s fifty-three visits, then the fifty-seven stages of the Śūraṅgama Sūtra. Open any rank to see where it comes from and what vow was made.')}</p>
+    <section class="rkme">${lbAvatar(cur, 60)}<div><small>${T(`第 ${cur + 1} 位・共 ${LB_LEVELS.length} 位`, `Rank ${cur + 1} of ${LB_LEVELS.length}`)}</small><b>${esc(lbTitle(cur))}</b><div class="lbbar" aria-hidden="true"><i style="width:${Math.max(1, Math.round((cur + 1) / LB_LEVELS.length * 100))}%"></i></div></div></section>
     <nav class="rknav" aria-label="${T('跳到', 'Jump to')}"><a href="#rkp-e">${T('入門', 'Entry')}</a><a href="#rkp-g">${T('護法七十四位', '74 protectors')}</a><a href="#rkp-s">${T('聖賢', 'Noble ones')}</a><a href="#rkp-v">${T('五十三參', '53 visits')}</a><a href="#rkp-l">${T('楞嚴五十七位', '57 stages')}</a><a href="#rk${cur}" class="me">${T('我的位置', 'Where I am')}</a></nav>
     <h2 class="rkp" id="rkp-e">${T('入門', 'Entry')}</h2>${part('e')}
     <h2 class="rkp" id="rkp-g">${T('護法七十四位', 'Seventy-four Dharma protectors')}</h2>
@@ -10248,23 +10349,40 @@ if (LB_URL) {
   });
   const css = document.createElement('style');
   css.textContent = AU_CSS + `
-.lbme{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:6px 0 16px}
-.lbme-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.lbme-t b{font:700 17px/1.35 var(--serif)}.lbme-t span{font-size:13px;color:var(--muted)}
+.lbme{display:grid;grid-template-columns:auto 1fr;gap:4px 24px;align-items:center;background:linear-gradient(120deg,light-dark(#fff6df,#2c2416),var(--surface) 60%);border:1px solid light-dark(#dcc48e,#5d4b26);border-radius:22px;padding:24px 18px 16px 28px;margin:14px 0 10px}
+.lbme-t{display:flex;flex-direction:column;gap:3px;min-width:0}.lbme-t>span{font-size:13px;color:var(--ink-2)}.lbme-n{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 0}.lbme-n b{font:700 21px/1.3 var(--serif);overflow-wrap:anywhere}
+.lbme-s{display:flex;gap:22px;margin:6px 0 0}.lbme-s span{display:flex;flex-direction:column}.lbme-s small{font-size:12px;line-height:1.3;color:var(--ink-2)}.lbme-s b{font:700 28px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.lbme-g{grid-column:1/-1;margin:16px 0 4px -10px}.lbme-g span{display:block;margin-top:6px;font-size:13px;color:var(--ink-2)}
+.lbacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 4px}.lbacts .frbtn{margin:0;width:100%;justify-content:center;min-height:46px}
+.lbpub{margin:18px 2px 8px;font-size:13px;color:var(--ink-2)}.lbabout{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.lbabout summary{cursor:pointer;padding:12px 2px;min-height:44px;font-size:14px;line-height:1.5;color:var(--accent)}.lbabout p{margin:0 2px 12px;font-size:13.5px;line-height:1.75;color:var(--ink-2)}
 .lbcta,.lbfail{border:1px solid var(--accent);border-radius:16px;padding:16px;margin:14px 0;background:var(--surface);text-align:center}.lbfail{border-color:var(--line);padding:22px 16px}.lbcta b,.lbfail b{font:700 17.5px/1.45 var(--serif)}.lbcta p,.lbfail p{margin:4px 0 12px;font-size:14px;color:var(--ink-2)}.lbfail .more{margin:0 auto;max-width:220px}
 .lbneed{border:1px solid var(--accent);color:var(--ink)}.lbneed b{display:block;font:700 16.5px/1.5 var(--serif)}.lbneed .big{margin-top:10px}
 .lbart{font-size:12px;color:var(--muted)}
 .fbbox{display:block;margin:4px 0}.fbbox textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);color:inherit;font:15px/1.6 inherit;resize:vertical}
 .fbbox textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.fbbox small{display:block;text-align:right;font-size:12px;color:var(--muted);margin-top:4px}
 .fbmsg{font-size:14px;color:var(--accent);margin:12px 0}
-.lbbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.lbbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.lbbar{height:8px;border-radius:4px;background:light-dark(rgba(90,60,20,.13),rgba(255,235,200,.14));overflow:hidden}.lbbar i{display:block;height:100%;background:linear-gradient(90deg,#b9791b,#f0c75c);border-radius:4px}
 .lbmsg{min-height:1.5em;font-size:13px;color:var(--ink-2);margin:8px 2px 0}
 .lblist,.lbme{overflow-x:clip}
-.lbpg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0 4px}.lbpg button{min-width:40px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink-2);font:600 13px/1 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}.lbpg button:hover:not(:disabled){border-color:var(--accent);color:var(--ink)}.lbpg button[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--bg)}.lbpg button:disabled{opacity:.35;cursor:default}.lbpg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.lblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.lblist li{border-radius:14px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
-.lblist li{display:flex;align-items:center}
-.lbrow{display:flex;align-items:center;gap:10px;flex:1;min-width:0;width:100%;padding:8px 12px;border:0;background:none;color:inherit;text-align:left;font:inherit}
-.lbrow:hover{background:var(--surface-2)}.lbrow:active{transform:scale(.99)}
+.lbpg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0 4px}.lbpg button{min-width:44px;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--ink-2);font:600 13px/1 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}.lbpg button:hover:not(:disabled){border-color:var(--accent);color:var(--ink)}.lbpg button[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--bg)}.lbpg button:disabled{opacity:.35;cursor:default}.lbpg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.lblist li{position:relative;isolation:isolate;display:flex;align-items:center;border-radius:18px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.lbrow{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:14px 0 14px 10px;border:0;background:none;color:inherit;text-align:left;font:inherit;transition:transform .15s}
+.lbrow .frw,.lbrow>.lbav{margin:0 5px 0 4px}.lbrow:active{transform:scale(.985)}.lbrow:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:18px}
+.lblist li:hover{border-color:var(--gold)}.lblist li.rl:hover{border-color:var(--rb)}
+.lbend{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:7px;padding:0 13px 0 8px}
+.lbpod{list-style:none;margin:6px 0 14px;padding:0;display:grid;grid-template-columns:1fr 1.16fr 1fr;align-items:stretch;gap:8px}
+.lbpod li{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;overflow:hidden;border:1px solid var(--rb,light-dark(#dcc48e,#5d4b26));border-radius:90px 90px 18px 18px;background:linear-gradient(170deg,var(--r1,light-dark(#fff6df,#2c2416)),var(--r2,var(--surface)) 55%,var(--r3,light-dark(#f6ead0,#221c14)));box-shadow:inset 0 0 0 3px var(--r2,var(--surface)),inset 0 0 0 4px color-mix(in srgb,var(--rb,#c9a24b) 50%,transparent)}
+.lbpod .p1{order:2}.lbpod .p2{order:1;margin-top:30px}.lbpod .p3{order:3;margin-top:50px}.lbpod small,.lbpod .rlw span{text-wrap:balance}
+.lbpod .lbrow{flex-direction:column;flex:none;width:100%;gap:2px;padding:28px 10px 4px;text-align:center}.lbpod .p1 .lbrow{padding-top:34px}
+.lbpod .lbrow .frw,.lbpod .lbrow>.lbav{margin:0 0 14px}.lbpod .lbrow>b{max-width:100%;font:700 16px/1.3 var(--serif);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.lbpod .p1 .lbrow>b{font-size:19px}
+.lbpod small{max-width:100%;word-break:keep-all;overflow-wrap:anywhere;font-size:12px;line-height:1.35;color:var(--ink-2)}.lbpod .mstt{margin:1px 0 2px}
+.lbpod .rlw{justify-content:center;align-items:flex-start;margin-top:3px}.lbpod .rlw svg,.lbpod .rlw i{display:none}.lbpod .rlw span{white-space:normal;text-align:center;-webkit-line-clamp:3}
+.lbpod .lbpts{margin-top:5px;font:700 21px/1.1 var(--serif)}.lbpod .p1 .lbpts{font-size:26px}
+.lbpod .lbjoy{margin:6px 0 2px}.lbseat{display:block;width:88%;max-width:128px;height:auto;margin:auto 0 9px;padding-top:8px;box-sizing:content-box;font-family:var(--serif)}.lbpod .p1 .lbseat{max-width:148px;width:94%}
+.lbpod li.me,.lblist li.me{border-color:var(--accent)!important;border-width:2px}.lbmine{flex:none;display:inline-block;margin-left:7px;padding:0 7px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:700 11.5px/1.6 var(--sans);vertical-align:2px}
+.lbpod .rlo{top:auto;bottom:-10px;right:-14px;transform:none}
+@media (max-width:359px){.lblist .lbrow{gap:8px;padding-left:6px}.lbend{padding:0 10px 0 6px}.lbpod{gap:5px}.lbpod .lbrow{padding-left:6px;padding-right:6px}}
 .lbdlg{border:0;border-radius:22px;padding:22px 20px 18px;width:min(92vw,420px);max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .lbhero{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;width:min(100%,300px);aspect-ratio:1;margin:4px auto 12px;border-radius:150px 150px 18px 18px;border:1px solid light-dark(#b98d35,#7d6430);background:radial-gradient(circle at 50% 46%,#34565c,#1d3239 58%,#132229);box-shadow:0 0 0 3px light-dark(#f6ead0,#221c14),0 0 0 4px light-dark(#d9b968,#5d4b26)}
 .lbhero img{position:relative;display:block;width:100%;height:100%;object-fit:contain;transform:scale(.95);animation:lbhfloat 6s ease-in-out infinite alternate}
@@ -10281,23 +10399,22 @@ if (LB_URL) {
 .lbavb{flex:none;padding:0;border:0;background:none;border-radius:50%;line-height:0;cursor:pointer}.lbavb:hover .lbav{filter:brightness(1.08)}.lbavb:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .lbhn{margin:12px 0 8px;font-size:14.5px;line-height:1.75}.lvc .lbhero{width:min(100%,260px,25vh)}
 .lbdlg::backdrop{background:rgba(10,8,6,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.lbx{position:absolute;top:10px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:var(--surface-2);font-size:22px;line-height:1;color:var(--ink-2)}
-.lbph{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.lbx{position:absolute;z-index:3;top:10px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:var(--surface-2);font-size:22px;line-height:1;color:var(--ink-2)}
+.lbph{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding-top:26px}.lbarch{position:relative;display:flex;flex-direction:column;align-items:center}.lbarch .lbseat{width:132px;margin:14px 0 0}
 .lbph h2{margin:10px 0 0;font:700 24px/1.3 var(--serif)}.lbph h2 small{font-size:14px;color:var(--muted);font-weight:400}
 .lbph p{margin:0;font-size:13.5px;color:var(--ink-2)}.lbph .lbart{font-size:12px;color:var(--muted)}
-.lbtiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:16px 0 12px}
-.lbtiles div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
-.lbtiles b{display:block;font:700 20px/1.25 var(--serif)}.lbtiles small{font-size:12px;color:var(--muted)}
+.lbtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:1px;margin:16px 0 14px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--line)}
+.lbtiles div{background:var(--surface);padding:10px 6px;text-align:center}
+.lbtiles b{display:block;font:700 18px/1.3 var(--serif);overflow-wrap:anywhere}.lbtiles small{font-size:12px;color:var(--muted)}
 .lbnext{font-size:13px;color:var(--muted);margin:6px 0 0}
 .lbsoon{font-size:12.5px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:8px 12px;margin:14px 0 0}
-.lblist li.me{border-color:var(--accent);background:var(--accent-soft)}
-.lbrk{width:24px;text-align:center;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
-.lblist li:nth-child(-n+3) .lbrk{color:var(--accent)}
-.lbwho{flex:1;min-width:0;display:flex;flex-direction:column}.lbwho b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lbwho small{font-size:12px;line-height:1.35;color:var(--muted)}
-.lbpts{font-weight:700;font-variant-numeric:tabular-nums}.lbav{flex:none}
+.lbrk{flex:none;min-width:26px;text-align:center;font:700 19px/1 var(--serif);color:var(--rk,var(--ink-2));font-variant-numeric:tabular-nums}
+.lbwho{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.lbwho b{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.lbwho small{font-size:12.5px;line-height:1.4;color:var(--ink-2)}
+.lbpts{font:700 19px/1.1 var(--serif);font-variant-numeric:tabular-nums}.lbpts i{margin-left:2px;font:400 12px/1 var(--sans);color:var(--ink-2)}.lbav{flex:none}
 .lbranks{align-self:flex-start;margin-top:4px;padding:6px 0;border:0;background:none;color:var(--accent);font:600 13px/1.4 var(--sans);text-align:left}
-.lbranks:hover{text-decoration:underline}.lbdlg .lbranks{display:block;margin:10px auto 0}
+.lbranks:hover{text-decoration:underline}.lbdlg .lbranks{display:block;margin:6px auto 0;min-height:44px;padding:0 16px}.lbdlg>.lbart{margin:0 0 6px;text-align:center}
+.rkme{display:flex;align-items:center;gap:14px;margin:14px 0 4px;padding:14px 16px;border:1px solid light-dark(#dcc48e,#5d4b26);border-radius:20px;background:linear-gradient(120deg,light-dark(#fff6df,#2c2416),var(--surface) 65%)}.rkme>div{flex:1;min-width:0}.rkme small{font-size:12.5px;color:var(--ink-2)}.rkme b{display:block;margin:0 0 7px;font:700 18px/1.35 var(--serif)}
 .rknav{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;margin:4px -4px 8px;padding:8px 4px;background:var(--bg);scrollbar-width:none}
 .rknav a{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:13px;text-decoration:none}
 .rknav a.me{border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -10319,9 +10436,10 @@ if (LB_URL) {
 .rkok{flex:none;color:var(--ok);font-weight:700}
 .rknum{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .rk.rkcur{border-color:var(--accent);background:var(--accent-soft)}.rk.rkcur .rknum{background:var(--accent);color:var(--accent-ink)}
-.rk.rklock>summary{opacity:.72}
-.lbjoy{flex:none;margin-right:10px;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--gold);background:none;color:var(--ink);font:600 12.5px/1 var(--sans)}
+.rk.rklock>summary .lbav{filter:grayscale(.85);opacity:.6}.rk.rklock .rkn b{color:var(--ink-2)}
+.lbjoy{position:relative;flex:none;min-height:32px;padding:0 14px;border-radius:99px;border:1px solid var(--rb,var(--gold));background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--ink);font:600 12.5px/1 var(--sans)}
 .lbjoy:not(:disabled):hover{background:var(--surface-2)}.lbjoy:not(:disabled):active{transform:scale(.95)}.lbjoy:disabled{border-color:var(--line);color:var(--muted)}
+.lbjoy::after{content:'';position:absolute;inset:-7px -8px}
 .lbjoy:focus-visible,.lbjoybig:focus-visible,.joyw button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lbwho .lamp{vertical-align:-2px;margin-left:4px}.lbph h2 .lamp{vertical-align:-1px;margin-left:6px}
 .lbjoybig{margin:12px 0 0;min-height:44px;padding:0 22px;border-radius:99px;border:0;background:var(--accent);color:var(--accent-ink);font:700 15px/1 var(--sans)}.lbjoybig:disabled{background:var(--surface-2);color:var(--muted)}
