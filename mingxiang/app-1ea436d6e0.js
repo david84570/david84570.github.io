@@ -147,6 +147,8 @@ function merge(remote) {
     l.own = [...new Set([...(l.own || []), ...(r.own || [])])];
     for (const k of ['spent', 'ded', 'seenE', 'lamp']) l[k] = Math.max(l[k] || 0, r[k] || 0);
   }
+  // 爬塔慶祝過的段（road.js 的 rdfx）：兩邊聯集，任一邊記過就算記過；一邊沒有這欄就用另一邊
+  if (remote.rdfx && typeof remote.rdfx === 'object' && !Array.isArray(remote.rdfx)) { const l = S.rdfx = (S.rdfx && typeof S.rdfx === 'object' && !Array.isArray(S.rdfx)) ? S.rdfx : {}; for (const k of Object.keys(remote.rdfx)) if (remote.rdfx[k]) l[k] = 1; }
   if (remote.goal && (!S.goal || remote.goal.n > S.goal.n)) S.goal = remote.goal;
   if (remote.hall) { // 禮佛：天數多的為準；讚佛、懺悔各取多的
     const a = S.hall || {}, b = remote.hall, more = k => Math.max(a[k] || 0, b[k] || 0);
@@ -442,17 +444,19 @@ const BK_PAR = 4, BK_TRY = 30000, BK_WAIT = 25000, BK_ROW = 3; // 背景同時�
 const bkFile = id => `book/${id}-${DATA.bf[id][0]}.json`;
 const bkLack = ids => [...new Set(ids)].filter(id => DATA.bf && DATA.bf[id] && !bkDone.has(id));
 const cardLack = ids => bkLack(ids.map(id => byId[id]).filter(c => c && c._).map(bkOf));
-const bkDone = new Set(), bkJobs = {}, bkFail = {};
+const bkDone = new Set(), bkGone = new Set(), bkJobs = {}, bkFail = {};
+// 404＝索引指的檔名已經不在了（多半是這頁還是舊版）：這次開啟不再重試這本，bkFail 設 Infinity 讓各處的「隔 30 秒再試」都略過；重新整理拿到新索引就會好
 function bkFetch(id) {
+  if (bkGone.has(id)) { bkFail[id] = Infinity; return Promise.reject(new Error(`${bkFile(id)} 404`)); }
   return bkJobs[id] ||= (async () => {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), BK_WAIT);
     try {
       const res = await fetch(bkFile(id), { signal: ctl.signal });
-      if (!res.ok) throw new Error(`${bkFile(id)} ${res.status}`);
+      if (!res.ok) { if (res.status === 404) bkGone.add(id); throw new Error(`${bkFile(id)} ${res.status}`); }
       const rows = await res.json();
       rows.forEach(r => { if (byId[r.id]) Object.assign(byId[r.id], r, { _: 0 }); });
       bkDone.add(id); delete bkFail[id];
-    } catch (e) { bkFail[id] = Date.now(); throw e; } finally { clearTimeout(timer); delete bkJobs[id]; }
+    } catch (e) { bkFail[id] = bkGone.has(id) ? Infinity : Date.now(); throw e; } finally { clearTimeout(timer); delete bkJobs[id]; }
   })();
 }
 const bkEnsure = ids => Promise.all(bkLack(ids).map(bkFetch));
@@ -617,7 +621,7 @@ function home() {
 }
 
 /* ---------- 書封面（線裝書）；書櫃與藏經閣在 shelf.js ---------- */
-const SHELF_COLOR = { intro: '#24405f', sutra: '#7d2b1f', vinaya: '#35553a', yog: '#563a68', mad: '#1f5552', tt: '#6a5527', abhi: '#4a4038', adv: '#2f3a66', practice: '#7a4a1c', fun: '#8a3d55', pure: '#2c5f74', thera: '#8a5a12', chan: '#3d4a3a' };
+const SHELF_COLOR = { intro: '#24405f', sutra: '#7d2b1f', vinaya: '#35553a', yog: '#563a68', mad: '#1f5552', tt: '#6a5527', abhi: '#4a4038', adv: '#2f3a66', practice: '#7a4a1c', fun: '#8a3d55', pure: '#2c5f74', thera: '#8a5a12', agama: '#6b3f22', hist: '#465063', chan: '#3d4a3a' };
 // 中文直排的封面標籤放不下長書名（第一行會被切掉）：依「・」只留前幾段，全名在點開的小卡
 const COVER_MAX = 14;
 function coverTitle(name) {
@@ -1168,17 +1172,15 @@ const FAMILIAR = 3; // 進度頁「熟悉中」的門檻（box ≥ 3）
 const cardLv = id => { const s = S.cards[id]; if (!s || !(s.r >= 1)) return 0; return s.b >= MASTER ? 3 : s.b >= FAMILIAR ? 2 : 1; };
 const cardsOfBook = Object.fromEntries(BOOKS.map(b => [b.id, DATA.cards.filter(c => bkOf(c) === b.id).map(c => c.id)]));
 const bookLv = bid => { const ids = cardsOfBook[bid]; return ids && ids.length ? Math.min(...ids.map(cardLv)) : 0; };
-// 盾牌＝一套獎章：多冊的經（'*牌組'）、書架（'*s.書架'，至少兩本書，且不和某部經完全相同）；各本都到這一級就得到
-// 12-06 站主：經典、唯識、中觀整架範圍太大，不設書架盾牌（一部經就值得一面）；以前拿到的仍留在 S.badges，福報照算
-const NO_SHELF_SHIELD = ['sutra', 'yog', 'mad', 'thera'];
+// 盾牌＝一套獎章：多冊的經（'*牌組'）、四面書架盾牌（'*s.代號'）；各本都到這一級就得到
+// 書架盾牌的成員固定在 books.BADGE_SHELF（每本書的 bs 欄），不跟書架走：書換架、書架改名，已得的盾牌都不變
 const SETS = [
   ...DATA.decks.map(d => ({ key: '*' + d.id, d, books: BOOKS.filter(b => b.d === d.id) })).filter(x => x.books.length > 1),
-  ...SHELVES.filter(sh => !NO_SHELF_SHIELD.includes(sh.id)).map(sh => ({ key: '*s.' + sh.id, sh, books: BOOKS.filter(b => b.shelf === sh.id) }))
-    .filter(x => x.books.length > 1 && new Set(x.books.map(b => b.d)).size > 1),
+  ...Object.values(BOOKS.filter(b => b.bs).reduce((m, b) => { (m[b.bs] = m[b.bs] || { key: '*s.' + b.bs, sh: { id: b.bs, name: b.bs_n, name_en: b.bs_en }, books: [] }).books.push(b); return m; }, {})),
   // 12-18 系列盾牌：同牌組裡的幾冊（books.SERIES，如基本名相各冊），不改書號也能合成一套
   ...Object.values(BOOKS.filter(b => b.ser).reduce((m, b) => { (m[b.ser] = m[b.ser] || { key: '*' + b.ser, ser: { name: b.ser_n, name_en: b.ser_en }, books: [] }).books.push(b); return m; }, {}))
     .filter(x => x.books.length > 1),
-].sort((a, b) => { const r = x => SHELVES.findIndex(s => s.id === x.books[0].shelf) * 2 + (x.sh ? 0 : 1); return r(a) - r(b); }); // 依書架排，書架盾牌在前
+].sort((a, b) => { const r = x => { const i = SHELVES.findIndex(s => s.id === (x.sh ? x.sh.id : x.books[0].shelf)); return (i < 0 ? SHELVES.length : i) * 2 + (x.sh ? 0 : 1); }; return r(a) - r(b); }); // 依書架排，書架盾牌在前；書架盾牌用固定代號排（進階架取消後排最後），書換架位置不跳
 const setByKey = Object.fromEntries(SETS.map(x => [x.key, x]));
 const badgeOf = key => (S.badges || {})[key];
 function checkBadges() {
@@ -1979,7 +1981,7 @@ const ZUSHI = [
   { id: 'asvaghosa', g: 'in', n: '馬鳴菩薩', ne: 'Aśvaghoṣa', a: '', ae: '', y: '約一至二世紀', s: '大乘論師', se: 'Mahāyāna poet and master',
     b: '中印度人，原是外道論師，後來歸依佛法。善於用詩文弘法，《佛所行讚》以詩體記述佛陀一生。',
     be: 'From central India, at first a non-Buddhist debater who later took refuge. He taught through poetry; the Buddhacarita tells the Buddha’s life in verse.',
-    w: [['佛所行讚', 'Buddhacarita', null], ['大乘起信論', 'Awakening of Faith', 'dqx', '傳']] },
+    w: [['佛所行讚', 'Buddhacarita', null], ['大乘起信論', 'Awakening of Faith', 'dqx', '傳'], ['起信論・序與因緣分', 'Awakening of Faith I', 'qxl.1', '傳'], ['起信論・立義分', 'Awakening of Faith II', 'qxl.2', '傳'], ['起信論・顯示正義', 'Awakening of Faith III', 'qxl.3', '傳'], ['起信論・對治邪執與發趣道相', 'Awakening of Faith IV', 'qxl.4', '傳'], ['起信論・修行信心與勸修利益', 'Awakening of Faith V', 'qxl.5', '傳']] },
   { id: 'maitreya', g: 'in', n: '彌勒菩薩', ne: 'Maitreya', a: '慈氏、阿逸多', ae: 'Ajita', y: '', s: '瑜伽行派（唯識）', se: 'Yogācāra',
     b: '一生補處菩薩，現居兜率內院，當來下生成佛。漢傳相傳無著菩薩上兜率天，請彌勒菩薩說《瑜伽師地論》，是唯識宗的根本論。',
     be: 'The bodhisattva one life from buddhahood, now in Tuṣita heaven. Chinese tradition holds that Asaṅga ascended to Tuṣita and Maitreya spoke the Yogācārabhūmi, the root treatise of Yogācāra.',
@@ -5505,7 +5507,8 @@ function a3Mount() {
     a3G.fx = [...s.querySelectorAll('.a3beam,.a3fire,.a3wind')].map(el => ({ el, k: A3_KIND[/a3(beam|fire|wind)/.exec(el.className)[1]], o: 0, back: el.classList.contains('a3beam') }));
     a3G.sp = [...s.querySelectorAll('.a3sp')].map(el => ({ el, im: el.firstChild, d: A3_SPIN[el.dataset.k], t: 0, on: false }));
     a3Show(im); a3Tick(0); s.classList.add('gl'); if (!a3Run) { a3Run = true; requestAnimationFrame(a3Loop); }
-  }).catch(e => { console.warn(e); a3Off(); });
+  }, () => { delete s.dataset.gl; })   // 圖讀不到（例如離線缺圖）：這幕先用原本的 <img>，不設永久旗標，下次換幕或重畫首頁再試
+    .catch(e => { console.warn(e); a3Off(); });   // 走到這裡是 WebGL 建置本身出錯（著色器編譯等），才永久退場
 }
 let a3Run = false;
 function a3Show(im) {   // 換到這張圖
@@ -5863,7 +5866,8 @@ function studyView() {
   swipeInit(app);
   app.querySelector('#quit').onclick = () => go(sessFrom);
   app.querySelector('#prev')?.addEventListener('click', peekCards);
-  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); studyView(); };
+  // 未翻開、未答完：照舊重出同一張卡的題；已翻開或已答完：不重出題、不重洗選項，只把文字換成另一語言
+  app.querySelector('#slang').onclick = () => { toggleLang(); if (!sess.answered && !sess.cur.revealed) sess.cur.q = makeQ(sess.cur.card); else qSwapLang(sess.cur); studyView(); };
   if (learn) {
     const g = app.querySelector('#gotit'); g.onclick = learnedIt; g.focus({ preventScroll: true });
     // 關掉學習卡模式：這張卡馬上改成直接考
@@ -5884,6 +5888,39 @@ function studyView() {
     const n = app.querySelector('#next'); n.onclick = () => { histPush(sess.cur.id); sess.queue.shift(); scrollTo(0, 0); if (!askLearn()) nextQ(); }; n.focus({ preventScroll: true });
   }
 }
+// 已翻開或已答完時切語言：題型、選項順序都不動，只把答案卡與選項文字換成目前語言；
+// 答完的題連使用者選的那一項一起換，ok/bad 比對才會跟著對上。查不到對應譯文的字串（梵巴文、
+// 填缺字的字詞、帶「也譯作」的合成選項等）保留原文，標記不受影響
+function qSwapLang(cur) {
+  const { q, card } = cur, toEn = isEn(); // toggleLang 之後才呼叫：isEn() 已是切換後的語言
+  const tr = v => {
+    if (typeof v !== 'string') return v;
+    if (card.type === 'qa') { // 問答題：正解、錯答都在同一張卡上，照位置對換
+      const zh = [card.ans, ...(card.x || [])], en = [card.ans_en, ...(card.x_en || [])];
+      const i = (toEn ? zh : en).indexOf(v); return i >= 0 ? ((toEn ? en : zh)[i] ?? v) : v;
+    }
+    const n = v.match(toEn ? /^第(\d+)頌$/ : /^Verse (\d+)$/); // 第幾頌
+    if (n) return toEn ? `Verse ${n[1]}` : `第${n[1]}頌`;
+    if (toEn) { if (gEn[v]) return gEn[v]; } // 品名、分類名
+    else { const g = Object.keys(gEn).find(k => gEn[k] === v); if (g) return g; }
+    for (const c of DATA.cards) { // 名相、解釋、偈句：到全部卡片裡找同一個欄位的另一語言
+      if (toEn) {
+        if (c.t === v && c.e) return c.e;
+        if (c.m === v && c.m_en) return c.m_en;
+        if (c.lines && c.en) { const j = c.lines.indexOf(v); if (j >= 0) { const L = c.en.split(' / '); if (L[j]) return L[j]; } }
+      } else {
+        if (c.e === v && c.t) return c.t;
+        if (c.m_en === v && c.m) return c.m;
+        if (c.lines && c.en) { const j = c.en.split(' / ').indexOf(v); if (j >= 0 && c.lines[j]) return c.lines[j]; }
+      }
+    }
+    return v;
+  };
+  q.answer = tr(q.answer);
+  if (q.opts) q.opts = q.opts.map(tr);
+  if (typeof cur.choice === 'string' && cur.choice !== '\u0000') cur.choice = tr(cur.choice);
+  if ('en' in q) q.en = toEn; // 偈句選項的直排／橫排樣式跟語言走
+}
 function answer(choice) {
   const ok = choice === sess.cur.q.answer;
   grade(ok, choice);
@@ -5892,7 +5929,8 @@ function answer(choice) {
 // 記分：答對升一格、拉長間隔；答錯回到 box 1，同回合三題後再出一次
 function grade(ok, choice) {
   const { id } = sess.cur; const t = today();
-  const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: t }, S.cards[id]);
+  // first＝第一次學的日子：只有真正新建的卡記今天；舊卡缺這欄的補 0，複習才不會被算成今天新學
+  const s = Object.assign({ b: 0, due: 0, r: 0, w: 0, t: 0, first: S.cards[id] ? 0 : t }, S.cards[id]);
   const firstTry = !sess.wrong.has(id);
   if (ok) {
     meritChime(); reviewCount(S.cards[id], t);
@@ -6375,7 +6413,7 @@ function render() {
 const VIEWS = { home, books: () => { caseEdit = null; books(); }, library, me, badges: badgesPage, zushi: zushiPage, settings, dict, stats, wrong, level, fav: favPage, again: againPage, ...(typeof titlesPage === 'function' ? { titles: titlesPage } : {}) };
 const SUBVIEWS = ['books', 'library', 'me', 'badges', 'zushi', 'settings', 'dict', 'stats', 'wrong', 'level', 'fav', 'again', 'titles'];
 const onFinish = []; // 回合結束畫面畫好之後要做的事（排行榜在這裡自動更新成績）
-const FRAME_STORY = {"garland": {"s": ["華鬘是用花串成的花環，印度人戴在頭上或身上。《維摩詰經》說，菩薩的花環是「深心」：一顆深深愛樂佛法、樂於修集一切善法的心。花會謝，深心不會。", "A garland is a wreath of strung flowers, worn in India on the head or body. The Vimalakīrti Sūtra says a bodhisattva’s garland is the deep mind: a heart that deeply loves the Dharma and delights in gathering every kind of good. Flowers fade; the deep mind does not."], "q": [["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "yingluo": {"s": ["瓔珞是珍珠寶石串成的垂飾。佛說如來壽量時，無數菩薩得到大利益，天上就落下天衣，垂下真珠、摩尼珠、如意珠的瓔珞，供養法會。菩薩身上的瓔珞，表示種種功德莊嚴。", "Yingluo are hanging ornaments of pearls and gems. When the Buddha taught the Tathāgata’s lifespan and countless bodhisattvas gained great benefit, heavenly robes fell from the sky, and strands of pearls, maṇi jewels and wish-granting jewels hung down in offering. On a bodhisattva they stand for the adornment of many virtues."], "q": [["又雨千種天衣，垂諸瓔珞、真珠瓔珞、摩尼珠瓔珞、如意珠瓔珞，遍於九方。", "A thousand kinds of heavenly robes rained down, and strands of ornaments, of pearls, of maṇi jewels and of wish-granting jewels hung everywhere in the nine directions.", "《妙法蓮華經・分別功德品》", "Lotus Sūtra, ch. 17 (T262)"]], "earn": null}, "wheel": {"s": ["八根輪輻代表八正道：正見、正思惟、正語、正業、正命、正精進、正念、正定。佛陀成道後轉法輪，這個輪子從此在世間轉動。", "The eight spokes are the noble eightfold path: right view, thought, speech, action, livelihood, effort, mindfulness and concentration. After his awakening the Buddha set the wheel of Dharma turning, and it has turned in the world ever since."], "q": [["三轉法輪於大千，其輪本來常清淨", "Three times he turned the Dharma wheel in the great thousandfold world, a wheel always pure from the beginning.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"], ["調御以一心，遊於八正路。", "With one-pointed mind as the driver, they travel the eightfold right road.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "indra": {"s": ["帝釋天宮殿上掛著一張寶網，每個網目有一顆明珠。每一顆珠子映出其他所有的珠子，珠影裡又映出珠影，沒有窮盡。華嚴宗用它說明法界緣起：一中有一切，一切中有一。", "Over Indra’s palace hangs a net with a bright jewel at every knot. Each jewel reflects all the others, and in each reflection are reflections again, without end. The Huayan school uses it to show how all things arise together: all in one, and one in all."], "q": [["如帝釋網天珠明徹互相影現，影復現影而無窮盡。", "As the heavenly jewels of Indra’s net, clear and bright, appear in one another, and the reflections show reflections again without end.", "《華嚴經探玄記》（法藏）", "Fazang, Record of Exploring the Profundities of the Avataṃsaka (T1733)"]], "earn": null}, "robe": {"s": ["慚是自己覺得不好意思，愧是對別人覺得不好意思。有了慚愧心，就不敢做壞事。佛陀臨入涅槃時說，所有的莊嚴裡，慚愧這件衣服最好。這個外框不能用點數換，要在萬佛殿懺悔。", "Conscience, being ashamed before oneself and before others, is what keeps us from doing wrong. As he was about to enter nirvāṇa the Buddha said that of all adornments this robe is the best. Merit cannot buy this frame: it comes from repenting in the Buddha Hall."], "q": [["慚恥之服，於諸莊嚴最為第一", "The robe of conscience is the foremost of all adornments.", "《佛垂般涅槃略說教誡經》（佛遺教經）", "Sūtra of the Bequeathed Teaching (T389)"], ["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": ["m.cf", 1]}, "patience": {"s": ["《法華經》說，要為人說法，先穿上如來的衣服，這件衣服就是柔和忍辱的心。外框上一格一格的田相，是袈裟的樣子。每天都回來學一點，遇到難的也不放棄，就是在修安忍。這個外框不能用點數換，要連續精進。", "The Lotus Sūtra says that whoever would teach the Dharma should first put on the Tathāgata’s robe, and that robe is a gentle and patient heart. The patches on the frame are the rice-field pattern of the monastic robe. Coming back each day to learn a little, and not giving up when it is hard, is the practice of patience. Merit cannot buy this frame: it comes from a steady streak."], "q": [["如來衣者，柔和忍辱心是", "The Tathāgata’s robe is the gentle and patient heart.", "《妙法蓮華經・法師品》", "Lotus Sūtra, ch. 10 (T262)"]], "earn": ["m.day", 2]}};
+const FRAME_STORY = {"garland": {"s": ["華鬘是用花串成的花環，印度人戴在頭上或身上。《維摩詰經》說，菩薩的花環是「深心」：一顆深深愛樂佛法、樂於修集一切善法的心。花會謝，深心不會。", "A garland is a wreath of strung flowers, worn in India on the head or body. The Vimalakīrti Sūtra says a bodhisattva’s garland is the deep mind: a heart that deeply loves the Dharma and delights in gathering every kind of good. Flowers fade; the deep mind does not."], "q": [["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "yingluo": {"s": ["瓔珞是珍珠寶石串成的垂飾。佛說如來壽量時，無數菩薩得到大利益，天上就落下天衣，垂下真珠、摩尼珠、如意珠的瓔珞，供養法會。菩薩身上的瓔珞，表示種種功德莊嚴。", "Yingluo are hanging ornaments of pearls and gems. When the Buddha taught the Tathāgata’s lifespan and countless bodhisattvas gained great benefit, heavenly robes fell from the sky, and strands of pearls, maṇi jewels and wish-granting jewels hung down in offering. On a bodhisattva they stand for the adornment of many virtues."], "q": [["又雨千種天衣，垂諸瓔珞、真珠瓔珞、摩尼珠瓔珞、如意珠瓔珞，遍於九方。", "A thousand kinds of heavenly robes rained down, and strands of ornaments, of pearls, of maṇi jewels and of wish-granting jewels hung everywhere in the nine directions.", "《妙法蓮華經・分別功德品》", "Lotus Sūtra, ch. 17 (T262)"]], "earn": null}, "wheel": {"s": ["八根輪輻代表八正道：正見、正思惟、正語、正業、正命、正精進、正念、正定。佛陀成道後轉法輪，這個輪子從此在世間轉動。", "The eight spokes are the noble eightfold path: right view, thought, speech, action, livelihood, effort, mindfulness and concentration. After his awakening the Buddha set the wheel of Dharma turning, and it has turned in the world ever since."], "q": [["三轉法輪於大千，其輪本來常清淨", "Three times he turned the Dharma wheel in the great thousandfold world, a wheel always pure from the beginning.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"], ["調御以一心，遊於八正路。", "With one-pointed mind as the driver, they travel the eightfold right road.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": null}, "indra": {"s": ["帝釋天宮殿上掛著一張寶網，每個網目有一顆明珠。每一顆珠子映出其他所有的珠子，珠影裡又映出珠影，沒有窮盡。華嚴宗用它說明法界緣起：一中有一切，一切中有一。", "Over Indra’s palace hangs a net with a bright jewel at every knot. Each jewel reflects all the others, and in each reflection are reflections again, without end. The Huayan school uses it to show how all things arise together: all in one, and one in all."], "q": [["如帝釋網天珠明徹互相影現，影復現影而無窮盡。", "As the heavenly jewels of Indra’s net, clear and bright, appear in one another, and the reflections show reflections again without end.", "《華嚴經探玄記》（法藏）", "Fazang, Record of Exploring the Profundities of the Avataṃsaka (T1733)"]], "earn": null}, "canopy": {"s": ["天蓋是撐在尊貴者頭上的傘蓋，古印度拿它供養佛。毘耶離城五百位長者子各帶一座七寶蓋獻佛，佛的威神力讓五百座寶蓋合成一座，蓋住整個三千大千世界——每個人的一點供養，合起來能覆蔭一切眾生。", "A canopy is the parasol held over an honoured person; ancient India offered it to the Buddha. Five hundred young nobles of Vaiśālī each brought a canopy of seven jewels, and by the Buddha’s power the five hundred merged into one that covered the whole three-thousandfold world — many small offerings, joined, can shelter all beings."], "q": [["佛之威神，令諸寶蓋合成一蓋，遍覆三千大千世界。", "By the Buddha’s majestic power the jeweled canopies merged into a single canopy, covering the whole three-thousandfold world.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"]], "earn": null}, "banner": {"s": ["幢是立在高處的旗，打了勝仗才立起來。經中讚佛「降伏四種魔，勝幡建道場」：勝過煩惱魔、五陰魔、死魔、天魔，才在道場立起這面旗。掛在頭像旁，是提醒自己每天和煩惱的這一仗。", "A banner is raised on high only after a victory. The sūtra praises the Buddha for subduing the four māras — the afflictions, the aggregates, death, and the deva māra — and raising the banner of victory at the seat of awakening. Beside your avatar it recalls the daily battle with the afflictions."], "q": [["降伏四種魔，勝幡建道場。", "He subdued the four kinds of māra and raised the victory banner at the place of awakening.", "《維摩詰所說經・佛國品》", "Vimalakīrti Sūtra, ch. 1 (T475)"]], "earn": null}, "huazang": {"s": ["華藏世界海是《華嚴經》說的世界海：無數世界安住在大蓮華中，一粒微塵裡都看得見整個法界。這是全店最貴的莊嚴——學到這裡，一個名相裡能看見整部佛法，正像一塵中見法界。", "The Flower Treasury ocean of worlds is the Avataṃsaka vision: countless worlds resting in a vast lotus, with the whole Dharma realm visible in every mote of dust. The costliest adornment in the shop — by now you can see the whole Dharma in a single term, as the realm appears in a dust mote."], "q": [["華藏世界所有塵，一一塵中見法界。寶光現佛如雲集，此是如來剎自在。", "In every dust mote of the Flower Treasury worlds the Dharma realm appears; jeweled light reveals Buddhas gathered like clouds — such is the Tathāgata’s freedom among lands.", "《大方廣佛華嚴經・華藏世界品》", "Avataṃsaka Sūtra, Flower Treasury World chapter (T279)"]], "earn": null}, "robe": {"s": ["慚是自己覺得不好意思，愧是對別人覺得不好意思。有了慚愧心，就不敢做壞事。佛陀臨入涅槃時說，所有的莊嚴裡，慚愧這件衣服最好。這個外框不能用點數換，要在萬佛殿懺悔。", "Conscience, being ashamed before oneself and before others, is what keeps us from doing wrong. As he was about to enter nirvāṇa the Buddha said that of all adornments this robe is the best. Merit cannot buy this frame: it comes from repenting in the Buddha Hall."], "q": [["慚恥之服，於諸莊嚴最為第一", "The robe of conscience is the foremost of all adornments.", "《佛垂般涅槃略說教誡經》（佛遺教經）", "Sūtra of the Bequeathed Teaching (T389)"], ["慚愧之上服，深心為華鬘。", "Conscience is the finest robe, the deep mind is the garland.", "《維摩詰所說經・佛道品》", "Vimalakīrti Sūtra, ch. 8 (T475)"]], "earn": ["m.cf", 1]}, "patience": {"s": ["《法華經》說，要為人說法，先穿上如來的衣服，這件衣服就是柔和忍辱的心。外框上一格一格的田相，是袈裟的樣子。每天都回來學一點，遇到難的也不放棄，就是在修安忍。這個外框不能用點數換，要連續精進。", "The Lotus Sūtra says that whoever would teach the Dharma should first put on the Tathāgata’s robe, and that robe is a gentle and patient heart. The patches on the frame are the rice-field pattern of the monastic robe. Coming back each day to learn a little, and not giving up when it is hard, is the practice of patience. Merit cannot buy this frame: it comes from a steady streak."], "q": [["如來衣者，柔和忍辱心是", "The Tathāgata’s robe is the gentle and patient heart.", "《妙法蓮華經・法師品》", "Lotus Sūtra, ch. 10 (T262)"]], "earn": ["m.day", 2]}};
 /* ---------- 福報：點數、福報商店（場景、頭像外框、答對音效、供燈、迴向） ----------
    build 插在 app.html 的 __MERIT__ 位置（onFinish 之後、排行榜 lb.js 之前）。
    點數＝每回合做了幾題就加幾點（12-06 站主：學習、複習、錯題本都算）＋徽章（銅 3、銀再 5、金再 10）＋每天目標 2＋隨喜別人 1＋被隨喜 1，減掉兌換花掉的。
@@ -6399,6 +6437,7 @@ const SHOP = [ // [鍵, 類, 價, 中文名, English]
   // 功德莊嚴（frames.js／frame_story.py）；慚愧上服、忍辱衣是修來的，不用點數
   ['garland', 'fr', 60, '深心華鬘', 'Garland of the deep mind'], ['yingluo', 'fr', 80, '摩尼瓔珞', 'Maṇi pendants'],
   ['wheel', 'fr', 100, '八正道法輪', 'Eightfold Dharma wheel'], ['indra', 'fr', 150, '因陀羅網', 'Indra’s net'],
+  ['canopy', 'fr', 800, '七寶天蓋', 'Jeweled canopy'], ['banner', 'fr', 1500, '尊勝寶幢', 'Banner of victory'], ['huazang', 'fr', 3000, '華藏世界海', 'The Flower Treasury'],
   ['robe', 'fr', 0, '慚愧上服', 'Robe of conscience'], ['patience', 'fr', 0, '忍辱衣', 'Robe of patience'],
   ['wood', 'so', 15, '木魚', 'Wooden fish'], ['inkin', 'so', 15, '引磬', 'Hand bell'], ['bell', 'so', 15, '鐘聲', 'Temple bell'],
 ];
@@ -6730,7 +6769,19 @@ Object.assign(FRAME_ART, (() => {
   const patch = around(PN, (a, k) => { const m = k % 2 ? 25.9 : 28.1; return `<path d="${arc(a, a + w, 23.7, m)}" fill="${k % 3 ? '#a8472c' : '#b65534'}"/><path d="${arc(a, a + w, m, 30.4)}" fill="${k % 3 === 1 ? '#b65534' : '#963c25'}"/>`; });
   const patience = `${ring(27, '#5e2015', 7.6)}<g stroke="#f0c060" stroke-width=".55" stroke-linejoin="round">${patch}</g>${ring(30.5, '#f0c060', .8)}${ring(23.7, '#f0c060', .8)}
     <g transform="translate(5 5.4)"><path d="M-1.4 1.2L-4.6 9.4M1 1.4L-1.6 10" stroke="#f0c060" stroke-width="1.1" stroke-linecap="round"/><circle r="3.5" fill="none" stroke="#7a4a1c" stroke-width="2.3"/><circle r="3.5" fill="none" stroke="#f6dfae" stroke-width="1.5"/></g>`;
-  return { garland, yingluo, wheel, indra, robe, patience };
+  // 七寶天蓋（12-25 高價長期商品）：頂上金蓋遮覆，簷口垂寶珠，蓋頂火焰寶珠
+  const scallop = [-50, -33.3, -16.7, 0, 16.7, 33.3, 50].map(a => at(a, 26.6, '<path d="M-2.1 0Q0 2.6 2.1 0" fill="none" stroke="#8a5d00" stroke-width=".55"/>')).join('');
+  const tassel = '<path d="M0 0V2.6" stroke="#e2b34a" stroke-width=".55"/><path d="M0 2.4Q1.5 4.6 0 6.4Q-1.5 4.6 0 2.4Z" fill="#3fa7a0" stroke="#f4d074" stroke-width=".35"/><circle cy="7.2" r=".5" fill="#f4d074"/>';
+  const canopy = `${ring(25.6, '#e2b34a', .9)}<path d="${arc(-58, 58, 26.4, 31.6)}" fill="#b8860b" stroke="#8a5d00" stroke-width=".6"/>${scallop}${[[-58, 27], [58, 27]].map(([a, r]) => hang(a, r, tassel)).join('')}${[-27, 0, 27].map(a => at(a, 29.2, '<circle r=".95" fill="#c0392b" stroke="#f4d074" stroke-width=".4"/>')).join('')}${hang(0, 33.4, '<path d="M0 1.8Q1.9 -.6 0 -3.2Q-1.9 -.6 0 1.8Z" fill="#e74c3c" stroke="#f4d074" stroke-width=".45"/>')}`;
+
+  // 尊勝寶幢：深紅鑲金的圈，頂上金矛，兩側垂下得勝的幢幡
+  const flag = `<path d="M-2.4 -1H2.4" stroke="#f4d074" stroke-width=".8"/><rect x="-1.7" y="-1" width="3.4" height="8.6" fill="#a3262a" stroke="#f4d074" stroke-width=".45"/><path d="M-1.7 7.6L0 9.8L1.7 7.6Z" fill="#a3262a" stroke="#f4d074" stroke-width=".45"/><path d="M-.6 1.2H.6M-.6 3.2H.6M-.6 5.2H.6" stroke="#f4d074" stroke-width=".4"/>`;
+  const banner = `${ring(26.8, '#7a1f1f', 2.4)}${around(16, a => at(a, 26.8, '<circle r=".7" fill="#f4d074"/>'), 11.25)}${hang(-40, 26.2, flag)}${hang(40, 26.2, flag)}${hang(0, 31.2, '<path d="M0 2.4V-1.2" stroke="#f4d074" stroke-width=".7"/><path d="M0 -3.4L1.2 -1.1H-1.2Z" fill="#f4d074"/>')}`;
+
+  // 華藏世界海：深藍大海上一圈蓮瓣，外圈微塵化作明珠，塵塵之中各見法界
+  const huazang = `${ring(27.6, '#123a63', 6, 'opacity=".88"')}${ring(23.6, '#e2b34a', .6)}${around(18, (a, k) => at(a, 24.9, `<ellipse cy="-1.4" rx="1.5" ry="2.3" fill="${k % 2 ? '#f2b7c6' : '#e89cb0'}" stroke="#a84a68" stroke-width=".3"/>`))}${around(9, (a, k) => at(a, 29.2, `<circle r="${k % 3 ? .75 : 1.1}" fill="#fff" opacity=".92"/><circle r="${k % 3 ? 1.5 : 2}" fill="none" stroke="#9fd2ff" stroke-width=".35" opacity=".75"/>`), 20)}`;
+
+  return { garland, yingluo, wheel, indra, canopy, banner, huazang, robe, patience };
 })());
 
 /* 修來的外框：里程碑到那一級就有，不用點數 */
@@ -6813,6 +6864,7 @@ function mergeMore(r, newer) {
   if (r.protectors) { const a = bkObj(S.protectors), b = bkObj(r.protectors); S.protectors = { ...b, ...a, aff: bkMaxMap(a.aff, b.aff), on: (newer ? b.on ?? a.on : a.on ?? b.on) ?? '' }; } // 護法：結緣度取多的
   if (bkNum(r.joined) > 0) S.joined = Math.min(S.joined || Infinity, bkNum(r.joined));
   if (r.toured) S.toured = true;
+  if (r.rdfx || S.rdfx) S.rdfx = Object.fromEntries([...new Set([...Object.keys(bkObj(S.rdfx)), ...Object.keys(bkObj(r.rdfx))])].map(k => [k, 1])); // 爬塔慶祝過的段（road.js）：取聯集，匯入後才不會把舊慶祝頁一頁接一頁再播
   if (r.fav) { const a = bkObj(S.fav), b = bkObj(r.fav); S.fav = Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, Math.abs(bkNum(a[k])) >= Math.abs(bkNum(b[k])) ? bkNum(a[k]) : bkNum(b[k])])); } // 收藏：較晚的動作為準
   if (newer) for (const k of ['rnd', 'hfold', 'deep', 'title', 'garden', 'rebirth', 'look']) if (r[k] != null) S[k] = r[k];
   if (r.mail) { const a = bkObj(S.mail), b = bkObj(r.mail); S.mail = Object.assign({}, a, { lt: Math.max(bkNum(a.lt), bkNum(b.lt)), jt: Math.max(bkNum(a.jt), bkNum(b.jt)), rd: bkUnion(a.rd, b.rd), del: bkUnion(a.del, b.del) }); }
@@ -8590,7 +8642,7 @@ const JF = {
 };
 const JF_CAST = {
   intro: ['novice', 'child', 'laywoman', 'layman'], practice: ['elder', 'laywoman', 'walker'], fun: ['merchant', 'child', 'granny'], sutra: ['child', 'layman', 'laywoman', 'walker', 'student'],
-  thera: ['bhikkhu', 'merchant', 'brahman'], vinaya: ['novice', 'layman', 'chan', 'laywoman'], yog: ['scholar', 'student', 'brahman', 'debater'], mad: ['debater', 'brahman', 'scholar', 'merchant'],
+  thera: ['bhikkhu', 'merchant', 'brahman'], agama: ['bhikkhu', 'brahman', 'merchant', 'layman'], hist: ['walker', 'merchant', 'chan'], vinaya: ['novice', 'layman', 'chan', 'laywoman'], yog: ['scholar', 'student', 'brahman', 'debater'], mad: ['debater', 'brahman', 'scholar', 'merchant'],
   tt: ['chan', 'walker', 'novice'], abhi: ['scholar', 'bhikkhu', 'debater'], pure: ['elder', 'granny', 'laywoman', 'layman'], chan: ['chan', 'walker', 'novice'], adv: ['student', 'scholar', 'debater'],
 };
 const jfHash = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
@@ -8770,7 +8822,7 @@ body:has(.arn){background:#132229}body:has(.arn.fit){padding-bottom:0}
 .arnpush{flex:1 0 56px;height:10px;border-radius:5px;overflow:hidden;background:var(--surface-2)}.arnpush i{display:block;height:100%;background:linear-gradient(90deg,#e0b55c,#f2d58a);transform-origin:0 50%;transition:transform .6s cubic-bezier(.16,1,.3,1)}
 .arnst{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;font:600 13px/1.3 var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .arnsteps{display:flex;gap:6px;margin:0;padding:0;list-style:none}.arnsteps li{width:10px;height:10px;border-radius:50%;border:1.5px solid #7f9a9b}.arnsteps.many{gap:4px}.arnsteps.many li{width:8px;height:8px}.arntally{white-space:nowrap}.arnhp{display:flex;gap:2px}.arnhp svg{width:15px;height:15px;fill:none;stroke:#7f9a9b;stroke-width:1.8}.arnhp .on{fill:#e58a72;stroke:#e58a72}
-.arndm{position:absolute;right:8px;bottom:8px;padding:1px 7px;border-radius:99px;background:rgba(19,34,41,.86);color:#d6ddd7;font:600 12px/1.5 var(--sans)}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
+.arndm{position:absolute;z-index:5;right:8px;bottom:8px;padding:1px 7px;border-radius:99px;background:rgba(19,34,41,.86);color:#d6ddd7;font:600 12px/1.5 var(--sans)}.arnsteps [data-s=done]{background:#e0b55c;border-color:#e0b55c}.arnsteps [data-s=miss]{border-color:#e0b55c;background:linear-gradient(90deg,#e0b55c 50%,transparent 50%)}.arnsteps [data-s=now]{border-color:#f2d58a;box-shadow:0 0 0 3px rgba(242,213,138,.28)}
 .arng{flex:1;display:flex;flex-direction:column}.arns{position:relative;flex:1 0 auto;display:flex;flex-direction:column;margin-inline:-16px;padding:10px 14px 0;overflow:hidden;background:linear-gradient(#132229,#1d3239 60%,#34565c)}
 .arn:not(.fit) .arns{flex:none}.arn:not(.fit) .arnr{flex:none;height:clamp(170px,30vh,270px)}
 .arnr{position:relative;flex:1 1 var(--row);min-height:var(--row);margin-inline:-14px;container-type:size}
@@ -9167,6 +9219,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
            who 選填。'j:<JF 的鍵>' 或 'd:<ARN_FOES 的鍵>'；不寫就照卡片的書架、那一場的對手
      o   { steps, hp, cap, chain, scene, tally, next, judged(how), done(how), leave() }
            steps 進度點（同 arnDraw，現在這一題標 now）；hp、cap 不寫就不畫命；scene 見 ARN_SCENE；tally、next 不寫就用現成的字
+     half、missed(i) 選填：攻防第一次選錯時叫 missed(選項)；重新進來帶 half＝那個選項，就接著追問
      how  'ok' 一次答到／'late' 追問才答到（只有攻防）／'miss' 糾錯判錯，或追問又錯（這時已經給他看過正解）
      judged(how) 選填：對錯一出來就叫，只叫一次，那時說明還沒畫。要記帳、存檔的寫在這裡，之後按返回、重新整理都躲不掉
      done(how, leaving)：看過說明、按「繼續」才叫，只管換畫面。已經答完卻按 ✕：先 done(how, true) 再 leave()，這時不要再出下一題。沒答完按 ✕：只叫 leave()
@@ -9196,8 +9249,8 @@ function arnStage(it, o) {
     const c = byId[it.id], n = jzWrongs(c, false).length, key = (it.who || '').slice(2);
     stg = { ...stg, card: jzMake(c, it.n < 0 ? -1 : it.n % n, JF[key] ? { ...jfWho(c), k: key } : undefined) };
   } else {
-    const d = arnScene(it.id), r = d.r[arnRound(it)], other = it.who && it.who[0] === 'd' && it.who.slice(2) !== d.foe.a;   // 同一張圖撞到了，闖關會換人代打
-    stg = { ...stg, r, d: other ? { ...d, foe: { ...d.foe, a: it.who.slice(2), n: null } } : d, q: { order: dbOrder(r), miss: [], last: null } };
+    const d = arnScene(it.id), r = d.r[arnRound(it)], half = o.half && (r.o || [])[o.half] ? o.half : 0, other = it.who && it.who[0] === 'd' && it.who.slice(2) !== d.foe.a;   // 同一張圖撞到了，闖關會換人代打
+    stg = { ...stg, r, d: other ? { ...d, foe: { ...d.foe, a: it.who.slice(2), n: null } } : d, q: { order: dbOrder(r), miss: half ? [half] : [], last: half || null } };
   }
   stgPage(); scrollTo(0, 0); return true;
 }
@@ -9206,6 +9259,7 @@ function stgPick(i) {
   const { miss } = stg.q;
   if (i === 0) { stg = { ...stg, how: miss.length ? 'late' : 'ok' }; meritChime(); }
   else stg = { ...stg, how: miss.length ? 'miss' : null, q: { ...stg.q, last: i, miss: [...miss, i] } };
+  if (!stg.how && stg.o.missed) stg.o.missed(i);
   stgJudged();
   stgPage(); scrollTo(0, 0);
 }
@@ -9256,7 +9310,7 @@ function arnReview(ids, o) {
 }
 
 /* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
-const ROAD_SRC = "art/road-20fbc9b107.js", roadStage = arnStage;
+const ROAD_SRC = "art/road-b7f1a06125.js", roadStage = arnStage;
 let roadTo = 'play', roadJob;
 const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
