@@ -60,7 +60,7 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
  cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s}
 .enc:active{transform:scale(.99)}
 .enc .k{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--accent);font-weight:600;letter-spacing:.06em;margin:0 0 6px}
-.enc .k span:last-child{font-weight:400;color:var(--muted);letter-spacing:0}
+.enc .k span:last-child{flex:none;font-weight:400;color:var(--muted);letter-spacing:0}
 .enc blockquote{margin:0;font:500 19px/1.75 var(--serif);color:var(--ink);letter-spacing:.03em;text-wrap:pretty}
 .enc blockquote.v span{display:block}
 .enc blockquote.en{font:500 17px/1.6 var(--serif);letter-spacing:0}
@@ -289,11 +289,11 @@ h1{font:700 30px/1.25 var(--serif);margin:6px 0 4px;letter-spacing:.04em}
 .fnote{display:block;margin-top:4px;font-size:12px;line-height:1.6;color:var(--accent)}.fnote .rfirst{margin-left:0}.fnote:has(.rfirst) .rfirst:not(:first-child){margin-left:6px}
 .hgw{position:absolute;z-index:3;right:14px;display:flex;align-items:center;gap:8px}
 .scene{transition:transform .5s cubic-bezier(.3,.7,.3,1)}
-.hchant{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,230,160,.6);background:rgba(40,24,10,.45);color:#fff3c8;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.hchant[aria-pressed="true"]{background:rgba(226,179,74,.85);color:#2a1606;border-color:#f2d27a}.hchant:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}.hchant:active{transform:scale(.94)}
+.hchant{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid color-mix(in srgb,var(--hl,#ffe6a0) 70%,transparent);background:color-mix(in srgb,var(--hp,#28180a) 62%,transparent);color:var(--hg,#fff3c8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hchant[aria-pressed="true"]{background:color-mix(in srgb,var(--hg,#e2b34a) 88%,transparent);color:var(--hp,#2a1606);border-color:var(--hg,#f2d27a)}.hchant:focus-visible{outline:2px solid var(--hg,#f2c96b);outline-offset:3px}.hchant:active{transform:scale(.94)}
 .yaon{font-size:13px;color:var(--accent);margin-top:-6px!important}
-.hyao{display:flex;align-items:center;gap:4px;padding:4px 12px 4px 4px;border-radius:99px;border:1px solid rgba(255,230,160,.6);background:rgba(40,24,10,.45);color:#fff3c8;font:600 13px/1 var(--sans);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:hyao 2.6s ease-in-out infinite}
-.hyao:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}.hyao:active{transform:scale(.95)}
+.hyao{display:flex;align-items:center;gap:4px;padding:4px 12px 4px 4px;border-radius:99px;border:1px solid color-mix(in srgb,var(--hl,#ffe6a0) 70%,transparent);background:color-mix(in srgb,var(--hp,#28180a) 62%,transparent);color:var(--hg,#fff3c8);font:600 13px/1 var(--sans);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:hyao 2.6s ease-in-out infinite}
+.hyao:focus-visible{outline:2px solid var(--hg,#f2c96b);outline-offset:3px}.hyao:active{transform:scale(.95)}
 @keyframes hyao{50%{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.hyao{animation:none}}
 .yaofly{position:fixed;z-index:130;pointer-events:none;width:64px;height:64px}
@@ -417,8 +417,8 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 @keyframes sxrot{to{transform:rotate(360deg)}}@keyframes sxbub{50%{transform:translateY(-3px) scale(1.3)}to{transform:translateY(-6px) scale(.4);opacity:0}}@keyframes sxr{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(var(--dx),330px) rotate(540deg)}}
 .scene .flk{transform-box:fill-box;transform-origin:50% 100%;animation:flk .9s ease-in-out infinite alternate}@keyframes flk{to{transform:scale(.88,1.12)}}
 .dzhit{position:absolute;z-index:4;background:none;border:0;border-radius:40% 40% 20% 20%;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.dzhit:focus-visible{outline:2px dashed #ffe9a8;outline-offset:2px}
-.csay{box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;animation:csin .45s ease-out}.csay .kar{margin:8px 0 6px}.csay .kar .kb{display:block}.csay .kar .ko{opacity:.92}.csay .kch{opacity:.16;animation:kar .8s var(--d) forwards}.csay .kar .kn{color:#ffe2a0}.csay .kfoot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:auto 0 0}.csay .kfoot cite{margin:0;text-wrap:balance}.csay .kback{flex:none;font:400 11px/1.4 var(--sans,system-ui);opacity:.6}@keyframes kar{60%{opacity:1;text-shadow:0 0 10px rgba(255,214,120,.9)}to{opacity:1;text-shadow:none}}@keyframes csin{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.csay,.csay .kch{animation:none;opacity:1}}
+.dzhit:focus-visible{outline:2px dashed var(--hg,#ffe9a8);outline-offset:2px}
+.csay{box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;animation:csin .45s ease-out}.csay .kar{margin:8px 0 6px}.csay .kar .kb{display:block}.csay .kar .ko{opacity:.92}.csay .kch{opacity:.16;animation:kar .8s var(--d) forwards}.csay .kar .kn{color:var(--hg,#ffe2a0)}.csay .kfoot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:auto 0 0}.csay .kfoot cite{margin:0;text-wrap:balance}.csay .kback{flex:none;font:400 11px/1.4 var(--sans,system-ui);opacity:.6}@keyframes kar{60%{opacity:1;text-shadow:0 0 10px rgba(255,214,120,.9)}to{opacity:1;text-shadow:none}}@keyframes csin{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.csay,.csay .kch{animation:none;opacity:1}}
 .tsay{position:absolute;z-index:4;box-sizing:border-box;padding:7px 11px 6px;border-radius:12px;background:rgba(255,250,236,.94);color:#2e2216;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 1px rgba(232,196,120,.8);font:500 13px/1.5 'Noto Serif TC','Songti TC',serif;pointer-events:none}
 .tsay b{display:block;font:700 11px/1.4 var(--sans,system-ui);letter-spacing:.04em;color:#9a5a1a;margin-bottom:1px}.tsay p{margin:0}.tsay small{display:block;margin-top:3px;font:400 10.5px/1.35 var(--sans,system-ui);color:#8a6a4a}
 .tsay .ttail{position:absolute;left:var(--tx,50%);bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);box-shadow:1px 1px 0 rgba(232,196,120,.8)}.tsay[data-side=l] .ttail,.tsay[data-side=r] .ttail,.tsay[data-side=t] .ttail{display:none}.tsay[data-side=b] .ttail{bottom:auto;top:-6px;box-shadow:-1px -1px 0 rgba(232,196,120,.8)}
@@ -436,22 +436,22 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .hstreak{flex:1;min-width:0;line-height:1.25;font-size:13px;opacity:.95;text-shadow:0 1px 4px rgba(0,0,0,.4)}
 .hlang{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;min-height:34px;padding:0 12px;font-size:12px;font-weight:700;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .hmid{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:4vh 0 18px;scrollbar-width:none}
-.hscene{margin:0 0 16px;text-align:center;font:600 34px/1.2 var(--serif);letter-spacing:.18em;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.hscene{margin:0 0 16px;text-align:center;color:color-mix(in srgb,var(--hg,#fff) 42%,#fff);font:600 34px/1.2 var(--serif);letter-spacing:.18em;text-shadow:0 2px 14px rgba(0,0,0,.45)}
 .hscene.en{letter-spacing:.03em;font-size:32px}
 .hscene{display:flex;align-items:center;justify-content:center;gap:8px}
-.hfold{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,230,160,.7);background:rgba(40,24,10,.45);color:#fff3c8;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .15s}
+.hfold{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid color-mix(in srgb,var(--hl,#ffe6a0) 80%,transparent);background:color-mix(in srgb,var(--hp,#28180a) 62%,transparent);color:var(--hg,#fff3c8);display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .15s}
 .hfold svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
-.hfold:active{transform:scale(.94)}.hfold:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
+.hfold:active{transform:scale(.94)}.hfold:focus-visible{outline:2px solid var(--hg,#f2c96b);outline-offset:3px}
 .hero.fold .hfold svg{transform:rotate(180deg)}.hero.fold .enc,.hero.fold .hgw{display:none}
 @media (prefers-reduced-motion:reduce){.hfold,.hfold svg{transition:none}}
-.hero .enc{background:rgba(12,10,30,.5);border-left:2px solid #e0b55c;margin:0}
-.hero .enc .k{color:#e0b55c}.hero .enc .k span:last-child{color:rgba(255,255,255,.78)}
+.hero .enc{background:color-mix(in srgb,var(--hp,#0c0a1e) 50%,transparent);border-left:2px solid var(--hl,#e0b55c);margin:0}
+.hero .enc .k{color:var(--hl,#e0b55c)}.hero .enc .k span:last-child{color:rgba(255,255,255,.78)}
 .hero .enc blockquote{color:#fff;font-size:18.5px}.hero .enc blockquote.en{font-size:17px}
 .hero .enc cite{color:rgba(255,255,255,.8)}
 .hmid .hnote{margin:8px 0 0;padding:6px 12px;font-size:12.5px;line-height:1.45}
-.hnote{margin:0 0 10px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:left;border:0;width:100%}
-.hbk{border:1px solid #e0b55c}
-.hacts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hacts .urge{box-shadow:inset 0 0 0 1.6px rgba(224,181,92,.55)}.hacts.three{grid-template-columns:repeat(3,1fr);gap:10px}.three .glass{padding:12px 13px}.three .glass span{font-size:16px;letter-spacing:.03em;white-space:nowrap}
+.hnote{margin:0 0 10px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--hp,#0c0a1e) 62%,transparent);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:left;border:0;width:100%}
+.hbk{border:1px solid var(--hl,#e0b55c)}
+.hacts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hacts .urge{box-shadow:inset 0 0 0 1.6px color-mix(in srgb,var(--hg,#e0b55c) 62%,transparent)}.hacts.three{grid-template-columns:repeat(3,1fr);gap:10px}.three .glass{padding:12px 13px}.three .glass span{font-size:16px;letter-spacing:.03em;white-space:nowrap}
 .hlc{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:10px 0 0;padding:8px 12px;border:0;border-radius:12px;background:rgba(12,10,30,.4);color:#fff;font:inherit;font-size:13px;line-height:1.4;text-align:left;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .hlc i{flex:none;position:relative;width:34px;height:20px;border-radius:99px;background:rgba(255,255,255,.28);transition:background var(--dur,.2s)}
 .hlc i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
@@ -466,7 +466,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
  border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
  box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .15s,background .15s;text-align:left}
 .glass span{font-size:17px;font-weight:700;letter-spacing:.06em}
-.glass b{font:700 22px/1 var(--serif);color:#f2c96b;font-variant-numeric:tabular-nums}
+.glass b{font:700 22px/1 var(--serif);color:var(--hg,#f2c96b);font-variant-numeric:tabular-nums}
 .glass:hover{background:rgba(255,255,255,.2)}.glass:active{transform:scale(.97)}
 /* 電腦、平板橫放、矮手機：標題、法語卡、學習按鈕縮小，把高度讓給佛菩薩 */
 @media (min-aspect-ratio:4/5),(max-height:700px){
@@ -481,13 +481,18 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
  .glass{min-height:50px;padding:8px 14px;border-radius:14px}.glass span{font-size:14px}.glass b{font-size:18px}
 }
 .glass[disabled]{opacity:.5}.glass[disabled] b{color:rgba(255,255,255,.7)}
-.glass:focus-visible,.hme:focus-visible,.hlang:focus-visible,.hdock button:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
+.glass:focus-visible,.hme:focus-visible,.hlang:focus-visible,.hdock button:focus-visible{outline:2px solid var(--hg,#f2c96b);outline-offset:3px}
 .hdock{display:flex;justify-content:space-around;margin-top:12px}
 .hdock button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:rgba(255,255,255,.82);font-size:11px;flex:1;min-width:0;min-height:44px;padding:4px 0;white-space:nowrap}
-.hdock button.on{color:#f2c96b}.hero.lite .hdock button.on{color:#8c2f1f}
+.hdock button.on{color:var(--hg,#f2c96b)}.hero.lite .hdock button.on{color:#8c2f1f}
 .hdock button:active{color:#fff}
 /* 白字在中等亮度的場景（極樂、藥師、綠度母）也看得清楚：加一層淡陰影 */
 .hero:not(.lite) .hdock button,.hero:not(.lite) .glass span{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+/* 12-28 每個背景專屬的配色（scenes.js 的 SCENE_HUE）：首頁按鈕、法寶小卡 */
+.hero:not(.lite) .glass{background:color-mix(in srgb,color-mix(in srgb,var(--ht) 48%,var(--hp)) 66%,transparent);border-color:color-mix(in srgb,var(--hl) 62%,transparent)}
+.hero:not(.lite) .glass:hover{background:color-mix(in srgb,color-mix(in srgb,var(--ht) 62%,var(--hp)) 76%,transparent)}
+.yaod{--accent:light-dark(color-mix(in srgb,var(--hl) 46%,#1c0f08),var(--hg));--accent-ink:light-dark(#fff,var(--hp))}
+.yaod .hhint-card{border-top:3px solid var(--hl)}
 /* 12-06 底部是亮色的場景（白雲、淨土地面）：學習／複習按鈕、底部選單改成深色字，免得白字看不見 */
 .hero.lite .glass{background:rgba(255,252,246,.62);border-color:rgba(70,45,30,.2);color:#2b1d38;box-shadow:0 6px 18px rgba(60,35,20,.16)}
 .hero.lite .glass:hover{background:rgba(255,252,246,.78)}
@@ -570,8 +575,8 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .mestats{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 0 16px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .mestats div{text-align:center}.mestats dd{margin:0;font:700 20px/1.2 var(--serif)}.mestats dt{font-size:11.5px;color:var(--muted)}
 .menu+.menu{margin-top:12px}.menu .mdot{width:8px;height:8px;border-radius:50%;background:#ff6b4a;margin-right:4px}
-.hmerit{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(242,201,107,.7);background:rgba(242,201,107,.18);color:#fbe7b0;border-radius:99px;min-height:34px;padding:0 12px 0 9px;font:inherit;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 14px rgba(242,201,107,.25);transition:transform .15s}
-.hmerit{position:relative}.hmerit::after{content:'';position:absolute;inset:-6px 0}.hmerit .i{width:17px;height:17px}.hmerit b{font-weight:700}.hmerit:active{transform:scale(.95)}.hmerit:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
+.hmerit{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--hl,#f2c96b) 75%,transparent);background:color-mix(in srgb,var(--ht,#f2c96b) 24%,transparent);color:var(--hg,#fbe7b0);border-radius:99px;min-height:34px;padding:0 12px 0 9px;font:inherit;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 14px color-mix(in srgb,var(--hl,#f2c96b) 25%,transparent);transition:transform .15s}
+.hmerit{position:relative}.hmerit::after{content:'';position:absolute;inset:-6px 0}.hmerit .i{width:17px;height:17px}.hmerit b{font-weight:700}.hmerit:active{transform:scale(.95)}.hmerit:focus-visible{outline:2px solid var(--hg,#f2c96b);outline-offset:3px}
 .menu{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 14px;border:0;background:none;text-align:left;font-size:15px}
 .menu button+button{border-top:1px solid var(--line)}.menu button span{flex:1}
@@ -622,7 +627,7 @@ function mxFail(){if(window.mxFailed)return;window.mxFailed=1;var n=0;try{n=+ses
 setTimeout(function(){if(!window.mxFailed&&!window.MX_DATA)mxSay('載入中…第一次打開要下載約 1 MB，請稍候。 Loading… the first visit downloads about 1 MB.')},5000);
 </script>
 <script src="data-884ba2b7fa.js" onerror="mxFail()"></script>
-<script src="app-1c5c5beb88.js" onerror="mxFail()"></script>
+<script src="app-bf1d191193.js" onerror="mxFail()"></script>
 <script>try{if(!window.mxFailed)sessionStorage.removeItem("mx-retry")}catch(e){}</script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>
