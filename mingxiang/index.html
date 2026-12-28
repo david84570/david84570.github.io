@@ -606,6 +606,24 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .dgleg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--ink-2)}.dgleg i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid;margin-right:4px;vertical-align:-1px}
 .dgleg i.seg0{border-color:#7a8fb8}.dgleg i.seg1{border-color:#6aa07a}.dgleg i.seg2{border-color:#c79a4a}.dgleg i.seg3{border-color:#b56d8a}
 .whyh{margin:14px 0 4px;font-size:14px;font-weight:700;color:var(--ink-2)}.whyl{margin:0;padding:0;list-style:none}.whyl li{padding:7px 0;border-top:1px solid var(--line);line-height:1.6}.whyl li b{display:block;font-weight:600;color:var(--ink-2)}.whyl li b .gi{color:var(--bad,#c0392b);margin-right:6px}.whyl li span{font-size:15px}
+/* 答題背景（quiz_bg.js）：答題、結束頁一律深色，跟首頁的夜景接得上；其他頁照手機設定 */
+:root.qz{color-scheme:dark;--bg:color-mix(in oklab,#14120f 45%,var(--qp));
+--surface:color-mix(in oklab,#211d19 62%,color-mix(in oklab,var(--qp),#fff 9%));
+--surface-2:color-mix(in oklab,#2a2520 50%,color-mix(in oklab,var(--qp),#fff 14%));
+--line:color-mix(in oklab,#3a332c 60%,var(--qt));--muted:#aaa094}
+:root.qz .prog{background:color-mix(in oklab,var(--surface-2),#fff 6%)}
+#qbg{position:fixed;inset:auto 0 0;height:75vh;z-index:-1;pointer-events:none;opacity:0;transition:opacity .35s;--w:50vw;--qf:linear-gradient(#000,#000)}
+#qbg i{position:absolute;bottom:0;width:var(--w);height:100%;background:var(--ql);-webkit-mask:var(--qi) 0 100%/200% auto no-repeat;mask:var(--qi) 0 100%/200% auto no-repeat}
+#qbg i:first-child{left:0}#qbg i+i{right:0;-webkit-mask-position:100% 100%;mask-position:100% 100%}
+.qask #qbg{opacity:.62}.qask .next::before{display:none}
+@media(min-width:900px){#qbg{--w:min(calc(50vw - 270px),470px)}
+#qbg i{-webkit-mask-image:var(--qi),linear-gradient(90deg,#000 62%,transparent);mask-image:var(--qi),linear-gradient(90deg,#000 62%,transparent);-webkit-mask-size:200% auto,100% 100%;mask-size:200% auto,100% 100%;-webkit-mask-composite:source-in;mask-composite:intersect}
+#qbg i+i{-webkit-mask-image:var(--qi),linear-gradient(-90deg,#000 62%,transparent);mask-image:var(--qi),linear-gradient(-90deg,#000 62%,transparent)}
+#qbg.one i:first-child{display:none}#qbg.one i+i{-webkit-mask-size:100% auto,100% 100%;mask-size:100% auto,100% 100%;-webkit-mask-image:var(--qi),linear-gradient(-90deg,#000 88%,transparent);mask-image:var(--qi),linear-gradient(-90deg,#000 88%,transparent)}}
+.qfin{margin:0 calc(50% - 50vw);height:min(46vh,430px);overflow:hidden;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)}
+.qfin img{display:block;width:100%;height:100%;object-fit:cover}.qfin+.done{padding-top:6px}
+@media(prefers-reduced-motion:no-preference){.qfin img{animation:qfin 1.6s ease-out}}@keyframes qfin{from{opacity:0;transform:scale(1.06)}}
+@media print{#qbg{display:none}}
 </style>
 </head>
 <body>
@@ -627,7 +645,7 @@ function mxFail(){if(window.mxFailed)return;window.mxFailed=1;var n=0;try{n=+ses
 setTimeout(function(){if(!window.mxFailed&&!window.MX_DATA)mxSay('載入中…第一次打開要下載約 1 MB，請稍候。 Loading… the first visit downloads about 1 MB.')},5000);
 </script>
 <script src="data-3428875235.js" onerror="mxFail()"></script>
-<script src="app-c2d4ad4560.js" onerror="mxFail()"></script>
+<script src="app-3be03c92ed.js" onerror="mxFail()"></script>
 <script>try{if(!window.mxFailed)sessionStorage.removeItem("mx-retry")}catch(e){}</script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>
