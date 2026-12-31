@@ -127,8 +127,11 @@ let db = null, docPath = null, syncState = 'local', saveTimer = null, writing = 
 // 下載版（不在 Claude 裡）沒有帳號同步，進度只在這個瀏覽器：請瀏覽器保留，並定期提醒備份
 const LOCAL_ONLY = !(window.claude && window.claude.use);
 if (LOCAL_ONLY) navigator.storage?.persist?.().catch(() => {});
-const BK_DAYS = 14, BK_MIN = 20; // 距上次備份 14 天、且已有 20 張卡的紀錄才提醒
-const needBackup = () => (LOCAL_ONLY || syncState === 'error') && Object.keys(S.cards).length >= BK_MIN && Date.now() - (S.bk || 0) > BK_DAYS * 864e5;
+const BK_DAYS = 14, BK_DAYS_WK = 5, BK_MIN = 20; // 距上次備份 14 天、且已有 20 張卡的紀錄才提醒
+// Safari（iPhone 上的瀏覽器都算）會清掉七天沒打開的網站資料，加到主畫面的不受影響：還沒加的人改成 5 天提醒
+const inHome = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const webkitTab = () => !inHome() && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/Safari\//.test(navigator.userAgent) && !/Chrom|Android|Edg/.test(navigator.userAgent)));
+const needBackup = () => (LOCAL_ONLY || syncState === 'error') && Object.keys(S.cards).length >= BK_MIN && Date.now() - (S.bk || 0) > (webkitTab() ? BK_DAYS_WK : BK_DAYS) * 864e5;
 let openBackup = false;
 
 function merge(remote) {
@@ -455,6 +458,7 @@ function bkFetch(id) {
       if (!res.ok) { if (res.status === 404) bkGone.add(id); throw new Error(`${bkFile(id)} ${res.status}`); }
       const rows = await res.json();
       rows.forEach(r => { if (byId[r.id]) Object.assign(byId[r.id], r, { _: 0 }); });
+      if ((byBook[id] || []).some(c => c._)) throw new Error(`${bkFile(id)} 缺題`); // 斷網時拿到的是上一版，少了新題：有的先用，這本還算沒下載完
       bkDone.add(id); delete bkFail[id];
     } catch (e) { bkFail[id] = bkGone.has(id) ? Infinity : Date.now(); throw e; } finally { clearTimeout(timer); delete bkJobs[id]; }
   })();
@@ -563,6 +567,7 @@ const ICON = {
   shop: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3c2.5 3 2.6 6.4 0 9.6C9.4 9.4 9.5 6 12 3zM4.5 9.5c3.6.3 6 2.5 7.5 6-4.4.4-7.3-1.8-7.5-6zM19.5 9.5c-3.6.3-6 2.5-7.5 6 4.4.4 7.3-1.8 7.5-6zM5 19h14"/></svg>',
   hall: '<svg class="i" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v10h14V10M3 20h18M10 20v-5a2 2 0 0 1 4 0v5"/></svg>',
   fb: '<svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>',
+  path: '<svg class="i" viewBox="0 0 24 24"><path d="M12 21v-7M12 14c0-4-6-3-6-8M12 14c0-4 6-3 6-8"/><circle cx="6" cy="4.500" r="1.800"/><circle cx="18" cy="4.500" r="1.800"/></svg>',
   gear: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.6 1.5M17.2 16l2.6 1.5M4.2 17.5 6.8 16M17.2 8l2.6-1.5"/><circle cx="12" cy="12" r="6.5"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
 };
@@ -590,19 +595,19 @@ function home() {
   if (!S.onboarded) return welcome();
   const p = plan(), lp = lamp(), rv = p.rev;
   const goalHit = !p.fresh.length && p.more > 0; // 今天的目標達成，但還有新卡可學：鼓勵，不鎖按鈕
-  const rl = roundOf('learn'), rr = roundOf('review'); // 上次沒走完的那一輪
+  const rl = roundOf('learn') || roundOf('mix'), rr = roundOf('review'), allIn = !rl && !p.fresh.length && !goalHit, rvDone = !rr && !p.due.length && reviewedToday(); // 上次沒走完的那一輪
   const dock = [['home', T('首頁', 'Home')], ['hall', T('萬佛殿', 'Hall')], ['books', T('我的書', 'Books')], ['dict', T('詞典', 'Dictionary')], ['stats', T('進度', 'Progress')]].concat(PROFILE.board ? [['board', T('排行', 'Board')]] : []);
   app.innerHTML = `<section class="hero${sceneLite() ? ' lite' : ''}${S.hfold ? ' fold' : ''}" style="${hueCss()}" aria-label="${T('首頁', 'Home')}">${sceneSvg()}<div class="hin">
     <header class="htop">
       <button class="hme${PROFILE.mail && PROFILE.mail() ? ' hnew' : ''}" id="gome" aria-label="${T('個人檔案', 'Profile')}${PROFILE.mail && PROFILE.mail() ? T('（好友有新消息）', ' (new from friends)') : ''}">${avatarHtml(40)}</button>
-      <div class="hleft"><span class="hstreak">${lampIcon(lp)}${lampText(lp)}</span>${dpPill()}</div>
+      <div class="hleft"><span class="hstreak">${lampIcon(lp)}${lampText(lp)}</span><span class="hpills">${dpPill()}${pathPill()}</span></div>
       ${typeof meritBal === 'function' ? `<button class="hmerit" id="gomerit" aria-label="${T(`福報商店，${meritBal()} 點`, `Merit shop, ${meritBal()} points`)}">${ICON.shop}<b>${meritBal()}</b></button>` : ''}
     </header>
     <div class="hmid"><p class="hscene${isEn() ? ' en' : ''}"><span>${esc(sceneName())}</span>${foldBtn()}</p>${encHtml()}${goalHit ? `<p class="hnote">${goalMsg()}</p>` : ''}</div>
-    ${needBackup() ? `<button class="hnote hbk" id="gobk">${T('進度只存在這個瀏覽器，點這裡備份 ›', 'Progress lives only in this browser. Tap to back up ›')}</button>` : ''}
+    ${needBackup() ? `<button class="hnote hbk" id="gobk">${webkitTab() ? T('七天沒打開，瀏覽器可能清掉進度。點這裡備份\u00a0›', 'Your browser may clear progress after seven days away. Back\u00a0up\u00a0›') : T('進度只存在這個瀏覽器，點這裡備份\u00a0›', 'Progress lives only in this browser. Back\u00a0up\u00a0›')}</button>` : ''}
     <div class="hacts three">
-      <button class="glass" id="learn" ${rl || p.fresh.length || goalHit ? '' : 'disabled'}><span>${rl ? T('接著學', 'Resume') : goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${rl ? roundTxt(rl) : goalHit ? T(`${S.daily} 題`, `${S.daily} done`) + ' ' + gl('check') : p.fresh.length}</b></button>
-      <button class="glass${!rr && !rv.met && rv.now ? ' urge' : ''}" id="review" ${rr || p.due.length ? '' : 'disabled'}><span>${rr ? T('接著複習', 'Review') : rv.met ? T('再複習', 'More review') : T('複習', 'Review')}</span><b>${rr ? roundTxt(rr) : rv.met ? T(`${REVIEW_DAY} 題`, `${REVIEW_DAY} done`) + ' ' + gl('check') : rv.now}</b></button>
+      <button class="glass" id="learn" ><span>${rl ? T('接著學', 'Resume') : goalHit ? T('繼續學', 'Keep going') : T('學習', 'Learn')}</span><b>${rl ? roundTxt(rl) : goalHit ? T(`${S.daily} 題`, `${S.daily} done`) + ' ' + gl('check') : allIn ? T('加新書', 'Books') : p.fresh.length}</b></button>
+      <button class="glass${!rr && !rv.met && rv.now ? ' urge' : rvDone ? ' okd' : ''}" id="review" ${rr || p.due.length ? '' : 'disabled'}><span>${rr ? T('接著複習', 'Review') : rv.met ? T('再複習', 'More review') : T('複習', 'Review')}</span><b>${rr ? roundTxt(rr) : rv.met ? T(`${REVIEW_DAY} 題`, `${REVIEW_DAY} done`) + ' ' + gl('check') : rvDone ? T(`${rvDone} 題`, `${rvDone}`) + ' ' + gl('check') : rv.now}</b></button>
       <button class="glass" id="gogames"><span>${T('小遊戲', 'Games')}</span><b>${T('玩一下', 'Play')}</b></button>
     </div>
     <nav class="hdock" aria-label="${T('更多', 'More')}">${dock.map(([v, n]) => `<button data-go="${v}"${v === 'home' ? ' class="on" aria-current="page"' : ''}>${ICON[v]}<span>${n}</span></button>`).join('')}</nav>
@@ -610,9 +615,10 @@ function home() {
   app.querySelector('.hfold').onclick = () => heroFold(!S.hfold);
   bindEnc();
   sceneHook();
-  app.querySelector('#learn').onclick = () => (goalHit && !rl ? goalDialog() : startMode('learn'));
+  app.querySelector('#learn').onclick = () => (allIn ? go('library') : goalHit && !rl ? goalDialog() : startMode(rl ? rl.mode : 'learn')); // 書都學完了：去藏經閣加書
   app.querySelector('#review').onclick = () => startMode('review');
   app.querySelector('#godaily').onclick = () => go('daily');
+  app.querySelector('#gopath').onclick = () => openPath('home');
   app.querySelector('#gome').onclick = () => go('me');
   app.querySelector('#gomerit')?.addEventListener('click', () => { shopTab = 'sc'; go('shop'); });
   app.querySelector('#gogames').onclick = () => openGames('home');
@@ -650,6 +656,7 @@ function me() {
   const study = (PROFILE.mail ? [['mail', ICON.friends, T('好友・通知・信件', 'Friends · notices · letters'), PROFILE.mail() ? '<i class="mdot"></i>' : '']] : [])
     .concat([['daily', lotusStamp(24, false), T('每日功課', 'Daily practice'), `<em class="metl">${T(`本週蓮華印 ${dpWeekLotus()}`, `${dpWeekLotus()} this week`)}</em>`]])
     .concat(SKY_SRC ? [['sky', lotusStamp(24, true), T('點亮法界', 'Light up the Dharma realm'), '']] : [])
+    .concat([['path', ICON.path, T('學習地圖', 'Learning map'), `<em class="metl">${esc(pathName(pathNow().r))}</em>`]])
     .concat([['books', ICON.books, T('我的書', 'My books'), ''], ['stats', ICON.stats, T('學習進度・備份', 'Progress · backup'), '']])
     .concat(PROFILE.board ? [['board', ICON.board, T('排行榜', 'Leaderboard'), '']] : [])
     .concat(hasMerit ? [['hall', ICON.hall, T('萬佛殿', 'Buddha hall'), '']] : [])
@@ -676,6 +683,7 @@ function bindMeRows() {
     const k = b.dataset.row;
     if (k === 'lang') { toggleLang(); render(); } else if (k === 'redo') redoWizard(); else if (k === 'look') wkPick(); else if (k === 'tour') { go('home'); setTimeout(startTour, 350); }
     else if (k === 'sky') openSky('me');
+    else if (k === 'path') openPath('me');
     else { if (k === 'shop' && typeof shopTab !== 'undefined') shopTab = 'sc'; go(k); }
   });
   app.querySelector('#meback')?.addEventListener('click', () => go('me'));
@@ -899,7 +907,9 @@ function caseCover(it) {
 }
 /* 書多時依書架分類收合（12-23）：最上面放最近在學的，其餘一架一列，點開才看封面 */
 const CASE_FLAT_MAX = 6, CASE_RECENT = 3; // 幾套以內不分類；最近在學列幾套
-const caseOpen = new Set();
+// 哪幾架開著：記在這台裝置，不進進度存檔
+const CASE_KEY = 'mx-case', caseOpen = new Set((() => { try { const a = JSON.parse(localStorage.getItem(CASE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })());
+const caseKeep = () => { try { localStorage.setItem(CASE_KEY, JSON.stringify([...caseOpen])); } catch (e) { /* 存不進去就這次有效 */ } };
 const lastSeen = ids => ids.reduce((m, id) => (byBook[id] || []).reduce((x, c) => Math.max(x, st(c.id).t || 0), m), 0);
 const caseRecent = items => items.map(it => ({ it, t: lastSeen(it.ids) })).filter(x => x.t).sort((a, b) => b.t - a.t).slice(0, CASE_RECENT).map(x => x.it);
 const caseGroups = items => SHELVES.map(sh => ({ sh, items: items.filter(it => bookById[it.ids[0]].shelf === sh.id) })).filter(g => g.items.length);
@@ -926,14 +936,17 @@ function caseBody(items) {
     <div class="csgs"><p class="h2">${T('依書架', 'By shelf')}</p><button id="csall">${allOpen ? T('全部收起', 'Close all') : T('全部展開', 'Open all')}</button></div>
     ${groups.map(caseGroup).join('')}${caseEdit ? '' : `<button class="more csadd" id="golib">＋ ${T(`從藏經閣加書（共 ${BOOKS.length} 本）`, `Add books from the library (${BOOKS.length})`)}</button>`}`;
 }
+// 放下的書有幾題到期：放著不會出題，加回來才接著複習
+const dueIn = id => (byBook[id] || []).filter(c => st(c.id).b > 0 && st(c.id).due <= today()).length;
 function books() {
   const items = caseItems(), n = S.books.length;
   const paused = BOOKS.filter(b => !isOnBook(b.id) && bookStat([b.id]).seen > 0);
   const shown = pausedAll ? paused : paused.slice(0, PAUSED_MAX);
   app.innerHTML = `<div class="cshd"><div><p class="eyebrow">${T(`${n} 本在學`, `${n} ${n === 1 ? 'book' : 'books'} in progress`)}</p><h1>${T('我的書櫃', 'My bookcase')}</h1></div>${n > 1 ? `<button class="csed" id="csed" aria-pressed="${!!caseEdit}">${caseEdit ? T('完成', 'Done') : T('整理', 'Organize')}</button>` : ''}</div>
   <p class="lead">${caseEdit ? T('點要移出的書，可以一次選好幾本。進度都會保留。', 'Tap the books to remove; pick as many as you like. Progress is kept.') : T('只放你正在學的書。點一本看進度，或把它移出。', 'Only the books you are studying. Tap one to see progress or remove it.')}</p>
+  ${caseEdit ? '' : pathEntry()}
   ${caseBody(items)}
-  ${caseEdit ? '' : `${paused.length ? `<p class="h2">${T('學過、先放下的書', 'Set aside for now')}</p><div class="pslist">${shown.map(b => { const s = bookStat([b.id]); return `<div class="lrow">${miniCover(b)}<button class="lmeta" data-sheet="${b.id}">${b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<b>${esc(bTitle(b))}</b><span class="sub">${T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`)}</span></button><button class="badd" data-add="${b.id}" aria-label="${esc(T('加回書櫃：', 'Put back: ') + bFull(b))}">${T('加回', 'Put back')}</button></div>`; }).join('')}</div>${paused.length > PAUSED_MAX ? `<button class="bslink" id="psall" aria-expanded="${pausedAll}">${pausedAll ? T('收起', 'Show fewer') : T(`看全部 ${paused.length} 本 ›`, `Show all ${paused.length} ›`)}</button>` : ''}` : ''}
+  ${caseEdit ? '' : `${paused.length ? `<p class="h2">${T('學過、先放下的書', 'Set aside for now')}</p><div class="pslist">${shown.map(b => { const s = bookStat([b.id]); return `<div class="lrow">${miniCover(b)}<button class="lmeta" data-sheet="${b.id}">${b.dn ? `<span class="bkof">${esc(bSeries(b))}</span>` : ''}<b>${esc(bTitle(b))}</b><span class="sub">${T(`學過 ${s.seen} / ${s.n}`, `${s.seen} / ${s.n} learned`)}${dueIn(b.id) ? T(`・${dueIn(b.id)} 題該複習了`, ` · ${dueIn(b.id)} due for review`) : ''}</span></button><button class="badd" data-add="${b.id}" aria-label="${esc(T('加回書櫃：', 'Put back: ') + bFull(b))}">${T('加回', 'Put back')}</button></div>`; }).join('')}</div>${paused.length > PAUSED_MAX ? `<button class="bslink" id="psall" aria-expanded="${pausedAll}">${pausedAll ? T('收起', 'Show fewer') : T(`看全部 ${paused.length} 本 ›`, `Show all ${paused.length} ›`)}</button>` : ''}` : ''}
   <p class="h2">${T('每天目標（新名相；達成後仍可繼續學）', 'Daily goal (new terms; you can keep going after it)')}</p>
   <div class="seg" role="radiogroup" aria-label="${T('每天目標', 'Daily goal')}">${GOALS.map(k => `<button role="radio" aria-checked="${S.daily === k}" class="${S.daily === k ? 'on' : ''}" data-daily="${k}">${k === UNLIMITED ? T('不限', 'No limit') : k}</button>`).join('')}</div>
   <button class="hlc flat" id="hlc" role="switch" aria-checked="${learnOn()}"><span>${learnOn() ? T('學習卡：開（新卡先讀解釋再考）', 'Study cards: on (read new cards before the quiz)') : T('學習卡：關（新卡直接考，適合讀過原文的人）', 'Study cards: off (new cards are quizzed directly)')}</span><i aria-hidden="true"></i></button>
@@ -947,13 +960,13 @@ function books() {
     caseEdit = new Set(has ? [...caseEdit].filter(i => !ids.includes(i)) : [...caseEdit, ...ids]);
     books(); app.querySelector(`[data-case="${b.dataset.case}"]`)?.focus({ preventScroll: true });
   });
-  app.querySelectorAll('[data-csg]').forEach(b => b.onclick = () => { const k = b.dataset.csg; caseOpen.has(k) ? caseOpen.delete(k) : caseOpen.add(k); books(); app.querySelector(`[data-csg="${k}"]`)?.focus({ preventScroll: true }); });
+  app.querySelectorAll('[data-csg]').forEach(b => b.onclick = () => { const k = b.dataset.csg; caseOpen.has(k) ? caseOpen.delete(k) : caseOpen.add(k); caseKeep(); books(); app.querySelector(`[data-csg="${k}"]`)?.focus({ preventScroll: true }); });
   app.querySelectorAll('[data-csall],[data-pick]').forEach(b => b.onclick = () => {
     const key = b.dataset.csall ? 'csall' : 'pick', ids = b.dataset[key].split(','), has = ids.every(i => caseEdit.has(i));
     caseEdit = new Set(has ? [...caseEdit].filter(i => !ids.includes(i)) : [...caseEdit, ...ids]);
     books(); app.querySelector(`[data-${key}="${b.dataset[key]}"]`)?.focus({ preventScroll: true });
   });
-  if (q('#csall')) q('#csall').onclick = () => { const ks = caseGroups(items).map(g => g.sh.id), all = ks.every(k => caseOpen.has(k)); ks.forEach(k => (all ? caseOpen.delete(k) : caseOpen.add(k))); books(); q('#csall').focus({ preventScroll: true }); };
+  if (q('#csall')) q('#csall').onclick = () => { const ks = caseGroups(items).map(g => g.sh.id), all = ks.every(k => caseOpen.has(k)); ks.forEach(k => (all ? caseOpen.delete(k) : caseOpen.add(k))); caseKeep(); books(); q('#csall').focus({ preventScroll: true }); };
   if (q('#csed')) q('#csed').onclick = () => { document.querySelector('.utoast')?.remove(); caseEdit = caseEdit ? null : new Set(); books(); };
   if (caseEdit) {
     q('#cscancel').onclick = () => { caseEdit = null; books(); };
@@ -961,6 +974,7 @@ function books() {
     return;
   }
   q('#golib').onclick = () => go('library');
+  bindPathEntry('books');
   if (q('#psall')) q('#psall').onclick = () => { pausedAll = !pausedAll; books(); };
   app.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => bookSheet(b.dataset.sheet));
   app.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addBooks([b.dataset.add]));
@@ -1759,11 +1773,11 @@ const CONCEPT = [
     { l: ['前五識', 'First five'], it: [['t', '眼耳鼻舌身識', 'five sense consciousnesses'], '→', 'wsx37'] }],
     note: ['六七因上轉，五八果上圓：第六、第七識在見道起轉，前五、第八識到佛果才圓滿', 'The 6th and 7th turn on the path; the 5 senses and the 8th are fully turned only at buddhahood'] },
   { t: ['五位百法', 'Five groups, one hundred dharmas'], rows: [
-    { l: ['8', '8'], it: ['jc236', ['t', '八識', 'eight consciousnesses']] },
-    { l: ['51', '51'], it: ['jc237', ['g', 'cwsl|遍行', '遍行 5', 'Universal 5'], ['g', 'cwsl|別境', '別境 5', 'Specific 5'], ['g', 'cwsl|善', '善 11', 'Wholesome 11'], ['g', 'cwsl|根本煩惱', '根本煩惱 6', 'Root afflictions 6'], ['g', 'cwsl|隨煩惱', '隨煩惱 20', 'Secondary 20'], ['g', 'cwsl|不定', '不定 4', 'Indeterminate 4']] },
-    { l: ['11', '11'], it: ['jc238', ['t', '五根・五境', 'five faculties, five objects'], ['g', 'jc|法處所攝色', '法處所攝色', 'form in the dharma base']] },
-    { l: ['24', '24'], it: ['jc239', ['g', 'bf|心不相應行', '得、命根……不和合性', 'possession … disharmony']] },
-    { l: ['6', '6'], it: ['jc240', ['g', 'bf|無為法', '虛空……真如', 'space … suchness']] }],
+    { l: ['8 種', '8'], it: ['jc236', ['t', '八識', 'eight consciousnesses']] },
+    { l: ['51 種', '51'], it: ['jc237', ['g', 'cwsl|遍行', '遍行 5', 'Universal 5'], ['g', 'cwsl|別境', '別境 5', 'Specific 5'], ['g', 'cwsl|善', '善 11', 'Wholesome 11'], ['g', 'cwsl|根本煩惱', '根本煩惱 6', 'Root afflictions 6'], ['g', 'cwsl|隨煩惱', '隨煩惱 20', 'Secondary 20'], ['g', 'cwsl|不定', '不定 4', 'Indeterminate 4']] },
+    { l: ['11 種', '11'], it: ['jc238', ['t', '五根・五境', 'five faculties, five objects'], ['g', 'jc|法處所攝色', '法處所攝色', 'form in the dharma base']] },
+    { l: ['24 種', '24'], it: ['jc239', ['g', 'bf|心不相應行', '得、命根……不和合性', 'possession … disharmony']] },
+    { l: ['6 種', '6'], it: ['jc240', ['g', 'bf|無為法', '虛空……真如', 'space … suchness']] }],
     note: ['一切最勝故，與此相應故，二所現影故，三位差別故，四所顯示故', 'Mind is supreme; mental factors accompany it; form is their reflection; non-associated factors are their positions; the unconditioned is what the four reveal'] },
   { t: ['六因與五果', 'Six causes and five results'], rows: [
     { l: ['', ''], it: ['ks29', '→', 'ks30'] },
@@ -1778,7 +1792,7 @@ const CONCEPT = [
     { l: ['', ''], it: ['cwx67', '→', 'jc36', 'jc37', 'jc38'] },
     { l: ['', ''], it: ['cwx68', '→', 'jc39', 'jc40'] }],
     note: ['成唯識論：無明、行能引；識到受五支是所引；愛、取、有能生；生、老死是所生', 'Cheng weishi lun: ignorance and formations project; consciousness through feeling are projected; craving, grasping, becoming produce; birth and aging-death are produced'] },
-  { t: ['十地・十度・十障・十真如', 'Ten grounds, perfections, hindrances, suchnesses'],
+  { t: ['十地・十度・十障・十真如', 'Ten grounds, perfections, hindrances, suchnesses'], cols: [['地', 'Ground'], ['所修的度', 'Perfection'], ['所斷的障', 'Hindrance'], ['所證的真如', 'Suchness']],
     rows: Array.from({ length: 10 }, (_, i) => ({ l: [`${i + 1}`, `${i + 1}`], it: [`cwx${92 + i}`, `cwx${102 + i}`, `cwx${112 + i}`, `cwx${122 + i}`] })),
     note: ['每一地以一度為主修，斷一重障，證一真如', 'On each ground one perfection is chiefly practised, one hindrance cut and one suchness realised'] },
   { t: ['三十七道品（依修行次第）', 'The 37 aids to awakening, by stage'], rows: [
@@ -1850,8 +1864,7 @@ function diagramsOf(c, hl) {
   if (!c) return [];
   return [diagramHTML(c, hl), ...conceptsOf(c).map(K => conceptHTML(K, c, hl))].filter(Boolean);
 }
-// 詞典「概念圖」：全部概念圖一次看
-const conceptGallery = () => `<div class="dggal">${CONCEPT.map(K => conceptHTML(K, {}, false)).join('')}</div>`;
+// 詞典裡的概念圖（目錄、大圖）在 concept_view.js
 /* 有次第的組（12-10）：k:'steps' 依序編號加箭頭；rows 分段 [起, 迄, 中, 英]，段與段之間 ↓；head 是開頭幾張總名，不編號 */
 Object.assign(DIAG, {
   'jc|八勝處': { k: 'steps', rows: [[0, 2, '內有色想', 'With inner form'], [2, 4, '內無色想', 'Without inner form'], [4, 8, '四色', 'Four colours']], note: ['由淺入深：先保留自身的色想觀外色，從少到多；再滅自身色想觀外色；最後觀青黃赤白，所觀愈廣，心愈能制伏', 'From shallow to deep: first viewing outer forms while keeping the perception of one’s own body, few then many; then without it; finally the four colours. The wider the object, the firmer the mastery'] },
@@ -2233,8 +2246,8 @@ function tourSteps() {
       '「學習」學新的名相，數字是今天還剩幾個；「複習」複習到期的。答錯的同一回合會再出現，之後間隔越拉越長，記得越牢。想換換腦筋就點「小遊戲」：到那爛陀寺辯論、把名相排回次第、連連看，或猜一句話是哪一家說的。',
       '“Learn” brings new terms; the number is how many are left today. “Review” brings back the ones that are due. A missed term returns in the same round, then at growing intervals. For a change of pace, open “Games”: debate at Nālandā, put terms in order, match pairs, or tell which school a line comes from.'],
     ['.hdock', '下方功能列', 'The bottom bar',
-      '萬佛殿可以禮佛供養；「我的書」加書、改每天目標；詞典查名相；「進度」看熟了多少，也在那裡備份（進度只存在這個瀏覽器）。',
-      'Bow and make offerings in the Hall; add books and set your daily goal in My books; look up terms in the Dictionary; see how far you have got in Progress, and back up there (progress lives only in this browser).'],
+      '萬佛殿可以禮佛供養；「我的書」加書、改每天目標；詞典查名相；「進度」看熟了多少，也在那裡備份（進度只存在這個瀏覽器）。' + (PROFILE.board ? '「排行」看大家的修學，要不要上榜由你決定。' : ''),
+      'Bow and make offerings in the Hall; add books and set your daily goal in My books; look up terms in the Dictionary; see how far you have got in Progress, and back up there (progress lives only in this browser).' + (PROFILE.board ? ' Board shows how everyone is practising; joining is up to you.' : '')],
     ['.htop', '上方', 'The top bar',
       `左上頭像是個人檔案：徽章、${PROFILE.board ? '好友、' : ''}切換中文／English，也能重看這個導覽。頭像旁的「功課」每天三件小事，做完就點亮蓮華印。右上是福報商店。`,
       `Your avatar opens your profile: badges, ${PROFILE.board ? 'friends, ' : ''}switching between English and 中文, and this tour again. “Daily” beside it has three small tasks a day; finish them to light a Lotus Stamp. The merit shop is on the right.`],
@@ -5672,7 +5685,7 @@ const readFirst = lv => lv >= READ_FIRST_LV ? `<span class="rfirst">${T('建議�
 const LC_WIN = 10, LC_WRONG = 5;
 function askLearn() {
   const r = sess.recent || [], wrong = r.filter(x => !x).length;
-  if (learnOn() || wrong < LC_WRONG || S.lcNo === today()) return false;
+  if (learnOn() || wrong < LC_WRONG || S.lcNo === today() || document.querySelector('body > .hhint')) return false; // 已經問了就不再疊一層
   sess.recent = [];
   const box = document.createElement('div');
   box.className = 'hhint'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'hhint-h');
@@ -5681,7 +5694,7 @@ function askLearn() {
     <button class="big" id="hhint-ok">${T('打開學習卡', 'Turn on study cards')}</button>
     <button class="lcoff" id="hhint-no">${T('先不用，今天不再問', 'Not now, don’t ask again today')}</button></div>`;
   document.body.appendChild(box);
-  const done = on => { if (on) setLearnCards(true); else { S.lcNo = today(); save(); } box.remove(); nextQ(); };
+  const done = on => { if (on) setLearnCards(true); else { S.lcNo = today(); save(); } box.remove(); if (sess) nextQ(); }; // 已離開答題頁：只記下選擇
   box.querySelector('#hhint-ok').onclick = () => done(true);
   box.querySelector('#hhint-no').onclick = () => done(false);
   box.onkeydown = e => { if (e.key === 'Escape') done(false); };
@@ -5756,7 +5769,8 @@ function finishWelcome(decks, daily, level = wz.level || 'new') {
 }
 // 新手只看一頁（12-10）：語言、程度、興趣、每天目標都在這一頁；名字等第一回合學完再問，導覽縮成四步
 // 想專攻經論的人（deep）多一頁自己挑書
-function wzLang(lang) { S.lang = lang; save(); document.documentElement.lang = T('zh-Hant-TW', 'en'); }
+const pageLang = () => { document.documentElement.lang = T('zh-Hant-TW', 'en'); document.title = T('名相刷題', 'Buddhist Terms Drill'); };
+function wzLang(lang) { S.lang = lang; save(); pageLang(); }
 // 想專攻經論的人：把所選主題底下的經論一本本列出來，自己勾要讀哪幾本（不預設全開）
 function textPicker(step, rec) {
   wz.texts = (wz.texts || []).filter(id => rec.includes(bookById[id]?.d)); // 取消的主題，它的書也一起拿掉
@@ -5830,7 +5844,7 @@ function addBonus(extra = ROUND) {
 const goalMsg = () => T(`今天的 ${S.daily} 題已經學完了，做得很好！想再學，按「繼續學」改成不限量。`, `You have finished today’s ${S.daily} new terms. Well done! To learn more, tap “Keep going” and switch to no limit.`);
 let sessFrom = 'home'; // 答題從哪一頁進來，結束就回那一頁
 function startSession(mode = 'mix') {
-  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky'].includes(view) ? view : 'home';
+  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky', 'path', 'logic'].includes(view) ? view : 'home';
   const old = roundOf(mode); // 上次沒走完的這一輪：接著走
   if (old) { sess = old; view = 'study'; location.hash = 'study'; nextQ(); return; }
   const p = plan();
@@ -5882,7 +5896,7 @@ function learnBody(card) {
 /* 桌機快捷鍵（12-22）：1–4 選答案；回想題 1 忘了、2 記得；Enter／空白鍵按主要按鈕。小鍵帽只在有滑鼠的裝置顯示 */
 const KEYCAP = k => `<kbd class="kc" aria-hidden="true">${k}</kbd>`;
 document.addEventListener('keydown', e => {
-  if (view !== 'study' || !sess || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (view !== 'study' || !sess || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open],body > .hhint')) return;
   const a = document.activeElement, on = a && a !== document.body && a.matches('input:not([type=checkbox]),textarea,select,[contenteditable]');
   if (on) return;
   const n = /^[1-4]$/.test(e.key) ? +e.key : 0;
@@ -6042,11 +6056,11 @@ function detail(c, verdict, choice) {
   const alx = (c.al || []).map((a, i) => [a, i]).filter(([a]) => fold(a) !== fold(c.s));
   const also = alx.length ? `<p class="also"><i>${T('英文也譯作：', 'Also translated: ')}</i>${alx.map(([a, i]) => `${esc(a)}${T(`（${esc(alsoSrc(c.als[i]))}）`, ` (${esc(alsoSrc(c.als[i]))})`)}`).join(T('；', '; '))}</p>` : '';
   if (en) return `<section class="det">${favBtn(c)}${head}<div class="dt en">${esc(c.e || c.t)}</div>
-    <div class="tri">${c.s ? `<span><i>${pl ? 'Pāli' : 'Skt'}</i> ${esc(c.s)}</span>` : ''}<span><i>Ch.</i> ${esc(c.t)}</span><span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramsOf(c, true).join('')}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
+    <div class="tri">${c.s ? `<span><i>${pl ? 'Pāli' : 'Skt'}</i> ${esc(c.s)}</span>` : ''}<span><i>Ch.</i> ${esc(c.t)}</span><span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
     ${plainWrap(c, quiz, `${also}${enq ? `<blockquote class="quote en">${esc(c.q)}</blockquote>` : ''}${btq(c)}${cite}
     ${c.p ? '' : `<p class="plain"><b>Meaning:</b> ${esc(c.m_en)}</p>`}<p class="plain">${lx('b_en')}</p>${whyList(c)}`)}</section>`;
   return `<section class="det">${favBtn(c)}${head}<div class="dt">${esc(c.t)}</div>
-    <div class="tri">${c.s ? `<span><i>${pl ? T('巴', 'Pā') : T('梵', 'Skt')}</i> ${esc(c.s)}</span>` : ''}${c.e ? `<span><i>${T('英', 'En')}</i> ${esc(c.e)}</span>` : ''}<span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramsOf(c, true).join('')}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
+    <div class="tri">${c.s ? `<span><i>${pl ? T('巴', 'Pā') : T('梵', 'Skt')}</i> ${esc(c.s)}</span>` : ''}${c.e ? `<span><i>${T('英', 'En')}</i> ${esc(c.e)}</span>` : ''}<span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
     ${plainWrap(c, quiz, `${also}<blockquote class="quote ${enq ? 'en' : ''}">${esc(c.q)}</blockquote>${btq(c)}${cite}
     ${enq ? `<p class="plain"><b>中文：</b>${esc(c.m)}</p>` : ''}<p class="plain">${lx('b')}</p>
     ${c.n ? `<p class="mn">${lx('n')}</p>` : ''}${whyList(c)}`)}</section>`;
@@ -6180,16 +6194,28 @@ let dictInit = false;
 function openStudying() {
   S.books.forEach(id => { const b = bookById[id]; if (!b) return; dictOpen.add(b.d); if (multiBk(b.d)) bookOpen.add(id); });
 }
+// 搜尋不分大小寫、不計梵文附加符號（alaya 也找得到 ālaya）。每張卡要找的字先整理好存著，不必每打一個字就重算一遍；題目下載後 c._ 會變，重新整理
+const dictNorm = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const dictIdx = new Map(), DICT_CHUNK = 400, DICT_TYPE_MS = 140;
+function dictText(c) {
+  const k = c._ ? 1 : 0, old = dictIdx.get(c.id);
+  if (old && old.k === k) return old.s;
+  const s = [c.t, c.s, c.e, c.m, c.m_en, c.p, c.p_en, c.b_en, c.q, c.g, c.g_en, c.ask, c.ans, c.ask_en, c.ans_en, c.en, c.al && c.al.join(' '), c.lines && c.lines.join('')].filter(Boolean).map(dictNorm).join('\n');
+  dictIdx.set(c.id, { k, s }); return s;
+}
+let dictWarmed = false;
+function dictWarm(i = 0) { // 打開詞典後分批先整理，打第一個字就不用等
+  if (view !== 'dict' || i >= DATA.cards.length) { dictWarmed = i >= DATA.cards.length; return; }
+  DATA.cards.slice(i, i + DICT_CHUNK).forEach(dictText); setTimeout(() => dictWarm(i + DICT_CHUNK), 16);
+}
 function dict(partial = false) {
   if (!dictInit) { dictInit = true; if (!dictOpen.size && !bookOpen.size) openStudying(); }
-  // 搜尋不分大小寫、不計梵文附加符號（alaya 也找得到 ālaya）
-  const norm = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const q = norm(dictQ.trim());
+  const q = dictNorm(dictQ.trim());
   const cats = catsOf();
   const buSel = dictDeck.startsWith('bu:') ? dictDeck.slice(3) : '';  // 經典書架的部（CBETA 分類）
   const buOk = b => !buSel || (b.bu || []).includes(buSel);
   const inScope = d => dictDeck === 'all' || dictDeck === d || (dictDeck.startsWith('cat:') && cats.find(c => 'cat:' + c[0] === dictDeck)?.[3].includes(d)) || (!!buSel && BOOKS.some(b => b.d === d && buOk(b)));
-  const hit = c => !q || !(c._ && c.type === 'qa') && [c.t, c.s, c.e, c.m, c.m_en, c.p, c.p_en, c.b_en, c.q, c.g, c.g_en, c.ask, c.ans, c.ask_en, c.ans_en, c.en, c.al && c.al.join(' '), c.lines && c.lines.join('')].some(v => v && norm(v).includes(q));
+  const hit = c => !q || !(c._ && c.type === 'qa') && dictText(c).includes(q);
   const color = c => { const b = st(c.id).b; return b >= MASTER ? 'var(--ok)' : b > 0 ? 'var(--accent)' : ''; };
   // 英文列表省掉開頭的「According to …,」，展開後仍見全文
   const qShort = t => { const m = String(t || '').match(/^According to [^,?]{3,80}, (.+)$/); return m ? m[1][0].toUpperCase() + m[1].slice(1) : t; };
@@ -6252,11 +6278,12 @@ function dict(partial = false) {
     <input class="search" id="q" type="search" placeholder="${T('搜尋名相、梵文、英文或原文', 'Search terms, Sanskrit, English or source text')}" value="${esc(dictQ)}" aria-label="${T('搜尋', 'Search')}">
     <div id="dbody">${body}</div>`;
     const inp = app.querySelector('#q');
-    let composing = false;
-    const run = () => { if (dictQ !== inp.value) { dictQ = inp.value; dict(true); } };
+    let composing = false, timer = 0;
+    if (!dictWarmed) dictWarm();
+    const run = () => { clearTimeout(timer); if (document.contains(inp) && dictQ !== inp.value) { dictQ = inp.value; dict(true); } };
     inp.addEventListener('compositionstart', () => { composing = true; });
     inp.addEventListener('compositionend', () => { composing = false; run(); });
-    inp.addEventListener('input', e => { if (!composing && !e.isComposing) run(); });
+    inp.addEventListener('input', e => { if (!composing && !e.isComposing) { clearTimeout(timer); timer = setTimeout(run, DICT_TYPE_MS); } }); // 停一下才找，連打不會一字一卡
   }
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { dictDeck = b.dataset.f; dict(); });
   // 開關後若標題已捲到畫面上方，捲回標題，免得收起後找不到位置
@@ -6270,7 +6297,7 @@ function dict(partial = false) {
     const ks = uaMap[b.dataset.ua] || [], all = ks.every(k => unitOpen.has(k));
     ks.forEach(k => all ? unitOpen.delete(k) : unitOpen.add(k)); dict(); });
   // 概念圖：把清單換成全部概念圖，再按一次回來
-  app.querySelector('#dMaps')?.addEventListener('click', e => { if (e.currentTarget.classList.toggle('on')) app.querySelector('#list').innerHTML = conceptGallery(); else dict(); });
+  app.querySelector('#dMaps')?.addEventListener('click', e => { if (e.currentTarget.classList.toggle('on')) app.querySelector('#list').innerHTML = conceptIndex(); else dict(); });
   app.querySelector('#dToc')?.addEventListener('click', () => {
     scoped.forEach(d => { multiBk(d.id) ? dictOpen.add(d.id) : dictOpen.delete(d.id); BOOKS.filter(b => b.d === d.id).forEach(b => bookOpen.delete(b.id)); }); // 只打開多冊的題庫看冊目，其餘一行一部
     unitOpen.clear(); openEntry = null; dict(); });
@@ -6313,7 +6340,7 @@ function stats() {
     <p class="note">${sync}</p>
     <details class="backup" id="bkbox" ${openBackup || needBackup() ? 'open' : ''}><summary>${T('備份或搬移進度', 'Back up or move progress')}</summary>
       <p class="note">${T(`上次備份：${S.bk ? new Date(S.bk).toLocaleDateString('zh-TW') : '還沒有'}`, `Last backup: ${S.bk ? new Date(S.bk).toLocaleDateString('en') : 'never'}`)}</p>
-      ${LOCAL_ONLY ? `<p class="note">${T('這個網頁版的進度只存在這個瀏覽器。在 iPhone 上，網站太久沒開，Safari 可能會清掉它的資料；把網頁「加入主畫面」再從主畫面打開，比較不會被清。最保險的還是定期存備份檔。', 'Progress on this web version lives only in this browser. On iPhone, Safari may clear a site\'s data if you have not opened it for a while; adding the page to your Home Screen and opening it from there makes that less likely. Saving a backup file now and then is the safest.')}</p>` : ''}
+      ${LOCAL_ONLY ? `<p class="note">${T('這個網頁版的進度只存在這個瀏覽器。在 iPhone 上，網站七天沒開，Safari 可能會清掉它的資料；把網頁「加入主畫面」再從主畫面打開，比較不會被清。最保險的還是定期存備份檔。', 'Progress on this web version lives only in this browser. On iPhone, Safari may clear a site\'s data if you have not opened it for seven days; adding the page to your Home Screen and opening it from there makes that less likely. Saving a backup file now and then is the safest.')}</p>` : ''}
       ${LOCAL_ONLY ? `<p class="h2" style="margin-top:6px">${T('備份檔（建議）', 'Backup file (recommended)')}</p>
       <div class="bkrow"><button class="more" id="bkfile">${T('存備份檔', 'Save backup file')}</button><button class="more" id="bkpick">${T('從備份檔還原', 'Restore from file')}</button></div>
       <input type="file" id="bkin-file" class="bkfile" accept=".json,application/json,text/plain" aria-label="${T('選擇備份檔', 'Choose a backup file')}">` : ''}
@@ -6342,7 +6369,7 @@ const bkName = id => { const b = bookById[id] || DATA.decks.find(d => d.id === i
 function startDrill(ids) {
   const round = shuffle(ids).slice(0, ROUND);
   if (!round.length) return;
-  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky'].includes(view) ? view : 'home';
+  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky', 'path', 'logic'].includes(view) ? view : 'home';
   sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), learned: new Set(), cur: null, answered: false, free: true };   // 專練不動複習排程
   view = 'study'; location.hash = 'study'; nextQ(); scrollTo(0, 0);
 }
@@ -6447,7 +6474,7 @@ function level() {
 function toggleLang() { S.lang = isEn() ? 'zh' : 'en'; save(); }
 function syncTabs() {
   qbg();
-  document.documentElement.lang = T('zh-Hant-TW', 'en');
+  pageLang();
   tabbar.setAttribute('aria-label', T('主選單', 'Main menu'));
   document.getElementById('tb-home').textContent = T('首頁', 'Home');
   document.getElementById('tb-hall').textContent = T('萬佛殿', 'Hall');
@@ -6462,7 +6489,7 @@ function syncTabs() {
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop();
   if (typeof chantStop === 'function' && view !== 'home') chantStop(); // 離開首頁就停念佛音效 // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => { const on = b.dataset.v === (['judge', 'road', 'games', 'gord', 'gmatch', 'gwho'].includes(view) ? gmFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' ? 'books' : view === 'daily' ? 'home' : view); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  tabbar.querySelectorAll('button').forEach(b => { const on = b.dataset.v === (['judge', 'road', 'games', 'gord', 'gmatch', 'gwho', 'logic', 'logicq'].includes(view) ? gmFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' || view === 'path' ? 'books' : view === 'daily' ? 'home' : view); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
 function render() {
   syncTabs();
@@ -6787,7 +6814,9 @@ const SHOP_DEF = { gift: 0, scene: 'desert', frame: '', sound: '', lamp: 0, spen
 // 同一個物件一直用下去（只補缺的欄位），免得各處拿到不同的副本
 function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; if (!s.of || typeof s.of !== 'object' || Array.isArray(s.of)) s.of = {}; if (!Array.isArray(s.tab)) s.tab = []; if (!Array.isArray(s.dlog)) s.dlog = []; return s; }
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
-const meritEarned = () => (shopS().gift || 0) + (shopS().study || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + joyBonus() + ((S.hall && S.hall.days) || 0);
+// 邏輯訓練：每題第一次答對 1 點，直接從紀錄算，兩支手機合併不會重複
+const meritLogic = () => Object.values((S.logic && S.logic.q) || {}).filter(x => x && x[0] > 0).length;
+const meritEarned = () => (shopS().gift || 0) + meritLogic() + (shopS().study || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + joyBonus() + ((S.hall && S.hall.days) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
 const owns = (cls, key) => key === '' || (cls === 'sc' && (key === 'desert' || key === 'lotus')) || (cls === 'fr' && frameEarned(key)) || shopS().own.includes(cls + ':' + key);
 function meritSpend(n) { const s = shopS(); if (meritBal() < n) return false; s.spent += n; save(); if (typeof msSoon === 'function') msSoon(); return true; }
@@ -7227,7 +7256,13 @@ function markRedo(l, cards) {
   const p = bkObj(l), had = Object.entries(bkObj(cards)).filter(([, c]) => bkNum(bkObj(c).r) >= 1).map(([id]) => id);
   return !l || !had.length || Object.values(bkObj(p.won)).some(v => bkNum(v)) ? l : { ...p, redo: 1, had: bkUnion(p.had, had) };
 }
+// 邏輯訓練 S.logic（logic_open.js）：次數取多的；最後錯成哪一類跟著較晚的答錯時間，同一時刻取字母較後的。誰併誰結果都一樣
+function mergeLogic(l, r) {
+  const a = bkObj(bkObj(l).q), b = bkObj(bkObj(r).q), row = x => { const v = bkArr(x); return [bkNum(v[0]), bkNum(v[1]), bkNum(v[2]), String(v[3] || '').slice(0, 12)]; };
+  return { q: Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => { const x = row(a[k]), y = row(b[k]), z = y[2] > x[2] || (y[2] === x[2] && y[3] > x[3]) ? y : x; return [k, [Math.max(x[0], y[0]), Math.max(x[1], y[1]), z[2], z[3]]]; })) };
+}
 function mergeMore(r, newer) {
+  if (r.logic) S.logic = mergeLogic(S.logic, r.logic);
   if (r.shop) S.shop = mergeShop(shopS(), bkObj(r.shop), newer);
   for (const k of ['use', 'bestStreak', 'szGoal', 'lvSeen', 'msInit', 'bk']) if (r[k] != null) S[k] = Math.max(bkNum(S[k]), bkNum(r[k]));
   for (const k of ['msrv', 'jtier', 'zu', 'dbt']) if (r[k]) S[k] = bkMaxMap(S[k], r[k]);
@@ -7919,7 +7954,8 @@ function offerView(k0) {
     dlg.querySelectorAll('[data-ovk]').forEach(b => b.onclick = () => { k = b.dataset.ovk; draw(); dlg.querySelector('[aria-current]').focus(); });
     dlg.querySelector('.ovgo').onclick = () => { if (!offerGive(k)) return; meritChime(shopS().sound || 'inkin'); draw(true); ovRefresh(); (dlg.querySelector('.ovgo:not([disabled])') || dlg.querySelector('.ovback')).focus(); };
   };
-  const close = () => { dlg.close(); dlg.remove(); document.body.classList.remove('ovopen'); };
+  const close = () => dlg.close();
+  dlg.addEventListener('close', () => { dlg.remove(); document.body.classList.remove('ovopen'); }); // 按返回鍵離開也會走這裡，殿堂才會再出現
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   draw(); document.body.append(dlg); document.body.classList.add('ovopen'); dlg.showModal();
   if (!hallOffers) hallFetchOffers().then(() => { if (dlg.open) draw(); });
@@ -8525,7 +8561,7 @@ function hall() {
   hallAt = null; hallBusy = false; hallOffers = null; hallPos = { x: 200, y: 720 };
   app.innerHTML = `<section class="hall" aria-label="${T('萬佛殿', 'Hall of Ten Thousand Buddhas')}">${hallScene()}
     <header class="hall-top"><button class="hall-back" id="hback" aria-label="${T('回首頁', 'Home')}"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the Jeweled Hall, City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span>${hallIs3() ? wkBtn() : ''}</header>
+      <div><h1>${T('萬佛殿', 'Buddha Hall')}</h1><small>${T('依萬佛聖城萬佛寶殿意境繪製', 'After the City of Ten Thousand Buddhas')}</small></div><span class="hall-count" id="hcount"></span>${hallIs3() ? wkBtn() : ''}</header>
     <button class="hdoor l" id="hdoorl">${HALL_DOOR}<span>${T('往生<br>延生堂', 'Rebirth & Long-Life Hall')}</span></button>
     <button class="hdoor r" id="hdoorr">${HALL_DOOR}<span>${T('禪園', 'Zen Garden')}</span></button>
     <div class="hall-bot"><p class="hall-ded" id="hded" hidden>${T('願以此功德，普及於一切，我等與眾生，皆共成佛道。', 'May this merit reach every being, and may we and all beings together realize the Buddha way.')}<cite>${T('《法華經・化城喻品》', 'Lotus Sūtra, ch. 7')}</cite></p>
@@ -8599,7 +8635,7 @@ SUBVIEWS.push('hall');
 @media (prefers-reduced-motion:reduce){.hall *{animation:none!important;transition:none!important}}
 .hall-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(#1a0a06e6,#1a0a0600);pointer-events:none}
 .hall-top>*{pointer-events:auto}.hall-top div{flex:1;min-width:0}.hall-top h1{margin:0;font:600 20px/1.25 var(--serif);letter-spacing:.08em;color:#fff}
-.hall-top small{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hall-count{font-size:12.5px;opacity:.85;white-space:nowrap}
+.hall-top small{display:block;font-size:11px;line-height:1.3;opacity:.7;text-wrap:balance}.hall-count{font-size:12.5px;opacity:.85;white-space:nowrap}
 .hall-back{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center}
 .hall-back:focus-visible{outline:2px solid #f2c96b;outline-offset:3px}
 .hall-bot{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);pointer-events:none}
@@ -9681,7 +9717,7 @@ function arnReview(ids, o) {
 }
 
 /* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
-const ROAD_SRC = "art/road-cd9e4996d9.js", roadStage = arnStage;
+const ROAD_SRC = "art/road-b98dc793be.js", roadStage = arnStage;
 let roadTo = 'play', roadJob;
 const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
@@ -9762,6 +9798,7 @@ function gamesPage() {
   app.innerHTML = `<button class="wback" id="gmb">‹ ${gmFrom === 'stats' ? T('進度', 'Progress') : T('首頁', 'Home')}</button><h1>${T('小遊戲', 'Games')}</h1>
     <button class="gmhero" data-gm="debate"${wkArt('tower/gate') ? ` style="--gmbg:url('${wkArt('tower/gate')}')"` : ''}><span><b>${T('辯論', 'Debate')}</b><small>${T('走進那爛陀寺，一層一層往上論', 'Walk into Nālandā and debate your way up')}</small></span><i aria-hidden="true">›</i></button>
     <div class="gmlist">
+      ${LOGIC_SRC ? row('logic', T('邏輯訓練', 'Logic practice'), T('拆開一個推論，看理由站不站得住', 'Take an argument apart and test its reason'), lgLine() && `<em>${lgLine()}</em>`) : ''}
       ${row('gord', T('次第排順序', 'Put them in order'), T('十二因緣、九次第定、十地……拖一拖，排回原來的次第', 'Twelve links, nine attainments, ten grounds: drag each back into its place'), best('ord', n => T(`最多排對 ${n} 組`, `Best: ${n} sets`)))}
       ${row('gmatch', T('連連看', 'Match up'), isEn() ? 'Sixteen tiles, eight pairs: terms with meanings, or Sanskrit with English' : '十六格八對：名相配意思，或中文配英文', best('mt', n => T(`最快 ${n} 秒`, `Fastest: ${n} s`)))}
       ${row('gwho', T('這是哪一家？', 'Which school?'), T('同一個名相，唯識、俱舍、南傳說法不同。看敘述，認出是誰說的', 'One term, three accounts. Read a statement and tell who says it'), best('who', n => T(`最高 ${n}／${GM_WHO_N}`, `Best: ${n} of ${GM_WHO_N}`)))}
@@ -9769,7 +9806,7 @@ function gamesPage() {
     <label class="gmfree"><input type="checkbox" id="gmfree"${gmTimed() ? '' : ' checked'}><span>${T('排順序和連連看不限時，慢慢玩', 'No time limit for ordering and matching')}</span></label>`;
   app.querySelector('#gmb').onclick = () => go(gmFrom);
   app.querySelector('#gmfree').onchange = e => gmSave({ free: e.target.checked ? 1 : 0 });
-  app.querySelectorAll('[data-gm]').forEach(x => x.onclick = () => (x.dataset.gm === 'debate' ? openDebate('games') : go(x.dataset.gm)));
+  app.querySelectorAll('[data-gm]').forEach(x => x.onclick = () => (x.dataset.gm === 'debate' ? openDebate('games') : x.dataset.gm === 'logic' ? openLogic('games') : go(x.dataset.gm)));
 }
 
 /* ---------- 次第排順序 ---------- */
@@ -10003,7 +10040,7 @@ const QBG_ONE = new Set(['bodhi', 'vulture', 'potalaka', 'duobao', 'yuhua', 'cav
 const QBG_POS = { nalanda: 52, debate: 52, dana: 52, yuhua: 66, tusita: 48, yaoshi: 46, guanyin: 60, sukhavati: 56, dizang: 58, bodhi: 56, wenshu: 54, puxian: 54, potalaka: 58, duobao: 64, vimalakirti: 62 }; // 結束頁裁切的上下位置（%），沒寫的是 50
 const qbgArt = k => (typeof A3 === 'object' && A3 && A3[k]) || '';
 function qbg() {
-  const root = document.documentElement, game = gmScene(view), key = game || sceneKey(), hue = SCENE_HUE[key], on = !!hue && (!!game || view === 'study' || view === 'done'); // 小遊戲各有自己的場景（games.js）
+  const root = document.documentElement, game = gmScene(view), key = game || sceneKey(), hue = SCENE_HUE[key], on = !!hue && (!!game || view === 'study' || view === 'done' || view === 'logicq'); // 小遊戲各有自己的場景（games.js）
   root.classList.toggle('qz', on); gmBackdrop(game);
   if (!on) { root.classList.remove('qask'); return; }
   const cur = view === 'study' && sess && sess.cur, art = qbgArt('quiz/' + key);
@@ -10022,7 +10059,7 @@ onFinish.push(() => {
 
 /* 點亮法界（星圖）入口：星圖的資料和畫面在 art/sky-*.js，打開才下載。SKY_SRC 由 build 填，只有公開版有。
    花開幾分直接從學習紀錄算（S.cards 的格數），不另外存進度；mx-sky 只記「上次看星圖時各朵的樣子」，用來演出新開的花，掉了也沒關係，不進備份。 */
-const SKY_SRC = "art/sky-a8e0304381.js", SKY_KEY = 'mx-sky';
+const SKY_SRC = "art/sky-836c86659e.js", SKY_KEY = 'mx-sky';
 const skyOf = b => (b >= MASTER ? 3 : b >= 3 ? 2 : b >= 1 ? 1 : 0); // 0 花苞、1 初開、2 半開（熟悉）、3 盛開（已熟）
 const skyTerms = () => DATA.cards.filter(c => !c.type);
 const skyNow = () => Object.fromEntries(Object.entries(S.cards).filter(([id, s]) => s.b > 0 && byId[id] && !byId[id].type).map(([id, s]) => [id, skyOf(s.b)]));
@@ -10063,6 +10100,338 @@ if (SKY_SRC) {
     if (more) more.before(b); else if (done) done.append(b); else first?.before(b);
   });
 }
+
+/* 詞典的概念圖（12-29）：先看目錄，點一張才打開，一張圖用一整個畫面；圖的內容在 diagram.js 的 CONCEPT。
+   排法跟著內容：有 cols 的排成表格（窄的時候一列一塊），一條龍的次第往下走，其餘有箭頭的左右對齊，沒箭頭的列名在上、名相在下。
+   名相可以點開看解釋（data-pop）；虛的項目沒有卡片，只是文字。答題時左右滑的主題圖仍用 diagram.js 原來的排法。 */
+const cmSplit = it => it.reduce((a, x) => x === '→' ? [...a, []] : [...a.slice(0, -1), [...a[a.length - 1], x]], [[]]);
+const cmText = x => Array.isArray(x) ? T(x[x.length - 2], x[x.length - 1]) : byId[x] ? dgName(byId[x]) : '';
+function cmItem(x, c) {
+  if (Array.isArray(x)) return `<span class="cmx${c && x[0] === 'g' && x[1] === `${c.d}|${c.g}` ? ' on' : ''}">${esc(cmText(x))}</span>`;
+  return byId[x] ? `<button class="cmt${c && x === c.id ? ' on' : ''}" data-pop="${x}">${esc(cmText(x))}</button>` : '';
+}
+const CM_TILE = 5; // 名相都不超過五個字的一列，每格一樣寬，上下才對得齊
+function cmCell(items, c, even = true) {
+  const n = Math.max(...items.map(x => cmText(x).length));
+  return `<div class="cmw${even && !isEn() && items.length > 2 && n <= CM_TILE ? ' eq' : ''}" style="--n:${n}">${items.map(x => cmItem(x, c)).join('')}</div>`;
+}
+const cmArrow = '<span class="cma" aria-hidden="true"></span>';
+function cmRow(r, c, flow) {
+  const label = r.l[0] ? `<b class="cml">${esc(T(r.l[0], r.l[1]))}</b>` : '', cells = cmSplit(r.it);
+  if (cells.length > 3) return `<div class="cmr">${label}<ol class="cmseq">${cells.map(x => `<li>${cmCell(x, c)}</li>`).join('')}</ol></div>`;
+  if (cells.length === 1) return `<div class="cmr">${label}${cmCell(cells[0], c)}</div>`;
+  const from = cells.slice(0, -1).map(x => cmCell(x, c, false)).join(cmArrow); // 兩段箭頭的，前兩段放左邊，最後一段和別列對齊
+  return `<div class="cmr${flow ? ' flow' : ''}">${label}<div class="cmf"><div class="cmfrom">${from}</div>${cmArrow}${cmCell(cells[cells.length - 1], c)}</div></div>`;
+}
+const cmTable = (K, c) => `<div class="cmtb" role="table" style="--c:${K.cols.length}"><div class="cmth" role="row"><i role="columnheader"></i>${K.cols.map(h => `<b role="columnheader">${esc(T(h[0], h[1]))}</b>`).join('')}</div>
+  ${K.rows.map(r => `<div class="cmtr" role="row"><b class="cmno" role="rowheader">${esc(T(r.l[0], r.l[1]))}</b>${r.it.map((x, i) => `<div class="cmtd" role="cell"><small aria-hidden="true">${esc(T(K.cols[i][0], K.cols[i][1]))}</small>${cmItem(x, c)}</div>`).join('')}</div>`).join('')}</div>`;
+function cmBody(K, c) {
+  const flow = K.rows.some(r => cmSplit(r.it).length > 1);
+  return `${K.cols ? cmTable(K, c) : `<div class="cmrows">${K.rows.map(r => cmRow(r, c, flow)).join('')}</div>`}${K.note ? `<p class="cmn">${esc(T(K.note[0], K.note[1]))}</p>` : ''}`;
+}
+const cmTitle = K => esc(T(K.t[0], K.t[1]));
+const conceptIndex = () => `<div class="cmidx">${CONCEPT.map((K, i) => `<button data-cmap="${i}"><b>${cmTitle(K)}</b><i aria-hidden="true">›</i></button>`).join('')}</div>`;
+// 單一名相頁：出現在哪幾張概念圖，打開時標出這個名相
+const conceptLinks = c => conceptsOf(c).map(K => `<button class="cmlk" data-cmap="${CONCEPT.indexOf(K)}" data-cmc="${c.id}">${gl('grid')}<span><small>${T('概念圖', 'Concept map')}</small>${cmTitle(K)}</span><i aria-hidden="true">›</i></button>`).join('');
+function conceptOpen(i, c) {
+  document.querySelector('dialog.cmap')?.remove();
+  const from = document.activeElement, d = document.createElement('dialog'), n = CONCEPT.length; let at = i;
+  d.className = 'cmap';
+  const draw = () => {
+    d.setAttribute('aria-label', T(CONCEPT[at].t[0], CONCEPT[at].t[1]));
+    d.innerHTML = `<header><h2>${cmTitle(CONCEPT[at])}</h2><button class="cmcl" aria-label="${T('關閉', 'Close')}">×</button></header><div class="cmb">${cmBody(CONCEPT[at], c)}</div>
+      <footer><button class="cmgo" data-go="-1">‹ ${T('上一張', 'Previous')}</button><span aria-live="polite">${at + 1} / ${n}</span><button class="cmgo" data-go="1">${T('下一張', 'Next')} ›</button></footer>`;
+    d.querySelector('.cmb .on')?.scrollIntoView({ block: 'center' });
+  };
+  d.addEventListener('click', e => {
+    if (e.target === d || e.target.closest('.cmcl')) { d.close(); return; }
+    const b = e.target.closest('[data-go]'); if (!b) return;
+    at = (at + +b.dataset.go + n) % n; draw(); d.querySelector('.cmb').scrollTop = 0; d.querySelector(`[data-go="${b.dataset.go}"]`).focus();
+  });
+  d.addEventListener('keydown', e => e.stopPropagation()); // 別讓答題的快捷鍵跟著動
+  d.addEventListener('close', () => { d.remove(); from?.focus?.({ preventScroll: true }); });
+  document.body.append(d); draw(); d.showModal(); d.querySelector('.cmb .on')?.scrollIntoView({ block: 'center' });
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-cmap]'); if (b) conceptOpen(+b.dataset.cmap, byId[b.dataset.cmc]); });
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.cmidx{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));column-gap:24px;border-top:1px solid var(--line)}
+.cmidx button{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:start;cursor:pointer}
+.cmidx b{flex:1;font:700 18px/1.4 var(--serif)}.cmidx i,.cmlk i{font-style:normal;font-size:20px;color:var(--muted)}
+.cmidx button:hover b,.cmidx button:focus-visible b,.cmlk:hover,.cmlk:focus-visible{color:var(--accent)}
+.cmlk{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:10px 0 4px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:none;color:var(--ink);font:700 16px/1.4 var(--serif);text-align:start;cursor:pointer}
+.cmlk span{flex:1}.cmlk small{display:block;font:400 12.5px/1.4 system-ui,sans-serif;color:var(--muted)}.cmlk .gi{color:var(--accent)}
+dialog.cmap{flex-direction:column;box-sizing:border-box;width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog.cmap[open]{display:flex}dialog.cmap::backdrop{background:rgba(8,6,4,.5)}
+.cmap header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 8px 10px 18px;border-bottom:1px solid var(--line)}
+.cmap h2{flex:1;margin:0;font:700 22px/1.35 var(--serif);letter-spacing:.02em;text-wrap:balance}
+.cmcl{flex:none;width:44px;height:44px;border:0;background:none;color:var(--ink-2);font-size:26px;line-height:1;cursor:pointer}
+.cmb{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 18px 28px;container-type:inline-size}
+.cmap footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.cmgo{min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:15px;font-weight:600;cursor:pointer}.cmgo:hover,.cmcl:hover{background:var(--surface-2)}
+.cmr{padding:14px 0;border-bottom:1px solid var(--line)}
+.cml{display:block;margin-bottom:8px;font-size:14px;line-height:1.4;color:var(--accent)}
+.cmw{display:flex;flex-wrap:wrap;gap:8px;min-width:0}.cmw.eq{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,calc(var(--n)*16px + 18px))}
+.cmt,.cmx{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;max-width:100%;padding:6px 12px;border-radius:10px;font-size:16px;line-height:1.35;text-align:center;overflow-wrap:break-word;text-wrap:balance}
+.cmw.eq>*{padding-inline:2px}
+.cmt{border:0;background:var(--surface-2);color:var(--ink);cursor:pointer;transition:background .15s}.cmt:hover{background:var(--accent-soft)}
+.cmx{border:1px dashed color-mix(in srgb,var(--ink-2) 32%,transparent);color:var(--ink-2)}
+.cmt.on,.cmx.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.cmf{display:grid;grid-template-columns:minmax(0,5fr) 18px minmax(0,7fr);align-items:center;gap:10px}
+.cmfrom{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.cmfrom>.cma{margin-left:22px;transform:rotate(90deg)}
+.cma{flex:none;position:relative;width:18px;height:10px}.cma::before{content:'';position:absolute;left:0;right:1px;top:4.25px;height:1.5px;background:var(--muted)}.cma::after{content:'';position:absolute;right:1px;top:1.5px;width:6px;height:6px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+
+.cmf .cmt,.cmf .cmx{padding-inline:8px}:lang(en) .cmf .cmt,:lang(en) .cmf .cmx{padding-inline:5px;font-size:15px}.cmf .cmw.eq>*{padding-inline:2px}
+.cmseq{list-style:none;margin:0;padding:0;counter-reset:s}.cmseq li{counter-increment:s;position:relative;display:flex;align-items:center;gap:14px;padding:5px 0}
+.cmseq li::before{content:counter(s);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:14px;font-weight:700;z-index:1}
+.cmseq li+li::after{content:'';position:absolute;left:13px;bottom:50%;height:100%;width:2px;background:var(--accent-soft)}
+.cmn{max-width:44em;margin:20px 0 0;font-size:15.5px;line-height:1.8;color:var(--ink-2);text-align:start;text-wrap:pretty}
+.cmth{display:none}.cmtr{display:grid;grid-template-columns:repeat(calc(var(--c) - 1),minmax(0,1fr));gap:8px;padding:16px 0;border-bottom:1px solid var(--line)}
+.cmno{grid-area:1/1/2/-1;width:34px;align-self:center;font:700 24px/1 var(--serif);color:var(--accent)}
+.cmtd{display:flex;flex-direction:column;min-width:0}.cmtd small{font-size:12.5px;line-height:1.6;color:var(--muted);text-align:center}.cmtd>:last-child{flex:1;width:100%;padding-inline:6px}
+.cmno+.cmtd{grid-area:1/1/2/-1;margin-left:34px}.cmno+.cmtd small{display:none}.cmno+.cmtd>:last-child{justify-content:flex-start;padding-inline:12px;font:700 18px/1.35 var(--serif)}
+@container (max-width:619px){.cmtr:lang(en){grid-template-columns:minmax(0,1fr)}.cmtr:lang(en) .cmtd{flex-direction:row;align-items:center;gap:10px}.cmtr:lang(en) .cmtd small{flex:0 0 74px;text-align:start}.cmtr:lang(en) .cmtd>:last-child{justify-content:flex-start;text-align:start;padding-inline:12px}}
+@container (min-width:620px){
+.cmr{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:0 18px;align-items:center}.cmr>.cml{margin:0}.cmr>:only-child{grid-column:1/-1}
+.cmf{grid-template-columns:minmax(0,4fr) 18px minmax(0,8fr);gap:14px}.cmfrom{flex-direction:row;align-items:center;justify-content:flex-end}.cmfrom .cmw{justify-content:flex-end}.cmf .cmt,.cmf .cmx,:lang(en) .cmf .cmt,:lang(en) .cmf .cmx{padding-inline:11px}.cmf .cmw.eq>*{padding-inline:2px}.cmfrom>.cma{margin:0;transform:none}
+.cmseq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}.cmseq li{flex-direction:column;gap:8px;padding:0}.cmseq li+li::after{left:calc(-50% - 10px);bottom:auto;top:13px;width:calc(100% + 10px);height:2px}.cmseq .cmw{justify-content:center}
+.cmth,.cmtr{display:grid;grid-template-columns:34px repeat(var(--c),minmax(0,1fr));gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.cmth b{font-size:14px;color:var(--accent);text-align:center}.cmtd small{display:none}.cmno,.cmno+.cmtd{grid-area:auto;margin:0}.cmtd>:last-child,.cmno+.cmtd>:last-child{justify-content:center}}
+@media (min-width:700px){dialog.cmap{width:min(92vw,920px);height:auto;max-height:min(88vh,860px);margin:auto;border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.45)}.cmap header{padding:16px 14px 14px 30px}.cmap h2{font-size:26px}.cmb{padding:6px 30px 32px}.cmap footer{padding:10px 20px}}
+.det>.dg{margin:14px -8px 6px;padding:16px 14px}.det>.dg .dgw{gap:9px 8px}.det>.dg .dgc{padding:7px 12px;font-size:15px}.det>.dg .dgp .dgc{padding:4px 8px;font-size:14px}.det>.dg .dgcy{width:min(100%,380px)}.det>.dg .dgr{margin:10px 0}.det>.dg .dgc{white-space:normal}.det>.dg .dgw:has(.dgno){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}.det>.dg .dgw:has(.dgno) .dgar{display:none}.det>.dg .dgw:has(.dgno) .dgc{display:flex;align-items:center;gap:4px;border-radius:12px;text-align:start}
+.det>.dg .dgn{font-size:14px;line-height:1.7;text-align:start}
+@media (max-width:480px){.det>.dg .dgr{display:block}.det>.dg .dgr>b{display:block;margin-bottom:6px;text-align:start;font-size:13px;color:var(--accent)}}
+@media (prefers-reduced-motion:reduce){.cmt{transition:none}}
+</style>`);
+
+/* ---------- 學習地圖（12-29）：入門走到岔路口，再選一條路往下走 ----------
+   路和站的內容在 path_data.py，一站就是一冊書。走到哪裡直接從學習紀錄算（S.cards），不另外存進度，存檔格式不變；
+   mx-path 只記這台裝置上次走哪條路、哪一站，掉了就從最近讀的書推回來。不鎖站，會的可以跳過去。 */
+const PATHS = [{"id":"intro","tier":0,"n":["佛法入門","Foundations"],"sub":["從三寶、四諦走到菩薩行","From the Three Jewels to the bodhisattva path"],"st":[[["認識佛法","Meeting the Dharma"],[["jc.1","先知道三寶是誰，苦從哪裡來、怎麼止息。後面每一站都會用到。","Who the Three Jewels are, where suffering comes from and how it ends. Every later stop uses this."],["jl.1","知道三寶以後，接著看「歸依」是什麼意思。","Once you know the Three Jewels, see what it means to take refuge in them."],["djr.2","第一部經，只有八段，每天想一條就好。","Your first sūtra: eight short passages, one to reflect on each day."]]],[["開始修行","Beginning to practise"],[["jl.7","身、口、意各要注意什麼，先有一張清楚的單子。","A clear list of what to watch in body, speech and mind."],["jl.2","十善之後看五戒：在家人每天的生活怎麼守。","After the ten wholesome paths, the five precepts for daily lay life."],["fm.4","第一次打坐的準備：姿勢、呼吸，心散亂時怎麼辦。","Getting ready to sit: posture, breath, and what to do when the mind wanders."],["fm.9","另一種常見的功課：念佛要怎麼念。","Another common practice: how to recollect the Buddha."],["fm.2","功課做完要迴向，看懂那首偈子在說什麼。","Practice ends with dedicating merit. Learn what the verse says."]]],[["看懂道理","Seeing how it fits"],[["jc.2","五蘊、十二處、十八界：佛經怎樣把身心拆開來看。","Aggregates, sense bases and elements: how the sūtras take body and mind apart."],["jc.3","十二因緣說明苦怎樣一步步生起。","The twelve links show how suffering arises step by step."],["jc.4","眾生往哪裡去，戒定慧又怎樣帶人離開輪迴。","Where beings are reborn, and how the three trainings lead out."],["djr.1","五蘊、十二處、十八界、十二因緣、四諦，《心經》全部用到，正好拿來驗收。","The Heart Sūtra uses the aggregates, sense bases, elements, twelve links and four truths, so it is a good test of what you have learned."]]],[["看見整條路","The whole path"],[["jc.6","從開始修行到證果，中間有哪些項目和位次。","The factors and stages between starting out and the fruits of the path."],["jc.7","佛有哪些功德，菩薩怎樣修六度。走完就到岔路口。","The Buddha’s qualities and the six perfections. After this you reach the fork."]]]]},{"id":"sutra","tier":1,"n":["大乘經典","Mahāyāna sūtras"],"sub":["從〈普門品〉讀到《楞嚴經》","From the Universal Gate chapter to the Śūraṅgama"],"st":[[["常誦的短經","Short texts often recited"],[["dfh.5","觀世音菩薩為什麼叫這個名字，怎樣示現度人。","Why Avalokiteśvara has this name, and the forms taken to help beings."],["dys","藥師佛的十二大願，和為病人祈求的方法。","The Medicine Buddha’s twelve vows and how to pray for the sick."],["ddz","地藏菩薩救母的故事，說明因果與度亡。","In past lives Kṣitigarbha saves his mother: cause and effect, and helping the dead."]]],[["般若","Prajñā"],[["djr.1","兩百多字的般若，先弄懂「色即是空」。","Prajñā in a page: start with “form is emptiness”."],["djg.1","同樣是般若，這裡從「心要怎麼安住」問起。","Prajñā again, now from the question of how the mind should abide."],["djg.2","接著讀下半部和「如夢幻泡影」等名句。","The second half, with “like a dream, an illusion, a bubble”."]]],[["法華","The Lotus Sūtra"],[["dfh.1","火宅、窮子兩個故事，帶出「只有一佛乘」。","The burning house and the lost son introduce the One Vehicle."],["dfh.2","三草二木、化城、衣中寶珠。","The herbs and trees, the phantom city, the jewel in the robe."],["dfh.3","寶塔涌出、龍女成佛，直到如來壽量。","The jewelled stūpa, the dragon girl, and the Buddha’s lifespan."],["dfh.4","常不輕、藥王等菩薩的事蹟。","The bodhisattvas Never Disparaging, Medicine King and others."]]],[["維摩與華嚴","Vimalakīrti and the Avataṃsaka"],[["wmj.1","心淨則佛土淨；維摩詰藉生病說法。","When the mind is pure the land is pure; Vimalakīrti teaches through illness."],["wmj.2","悲心怎樣不帶執著。","How compassion can be free of clinging."],["wmj.3","不二法門與維摩詰的默然。","Non-duality and Vimalakīrti’s silence."],["hy.1","八十卷很長，先看七處九會的全圖。","The text is long, so begin with a map of its assemblies."],["scx.1","跟著善財去參訪，從第一位善知識開始。","Follow Sudhana from his first teacher."],["scx.2"],["scx.3"]]],[["楞嚴","The Śūraṅgama Sūtra"],[["lyj.1"],["lyj.2"],["lyj.3"],["lyj.4"],["lyj.5"],["lyj.6"],["lyj.7"],["lyj.8"],["lyj.9"],["lyj.10"]]]]},{"id":"pure","tier":1,"n":["淨土","Pure Land"],"sub":["信、願、行，從《阿彌陀經》開始","Faith, vows and practice, starting with the Amitābha Sūtra"],"st":[[["先認識淨土","Getting to know the Pure Land"],[["jt.12","信願行、往生、自力他力，先把詞弄懂。","Faith, vows, practice, rebirth, self-power and other-power: learn the words first."],["jt.1","極樂世界的樣子，和持名的方法。","What the Land of Bliss is like, and holding the name."],["fm.9","比較幾部經怎麼說「念佛」和「一心不亂」。","How several texts describe recollection and the undivided mind."]]],[["淨土的經","The sūtras"],[["jt.2","阿彌陀佛成佛以前發的四十八願。","The forty-eight vows made before Amitābha became a Buddha."],["jt.3","十六觀與九品往生。","The sixteen contemplations and nine grades of rebirth."],["jt.5","「都攝六根，淨念相繼」出自這一章。","“Gather in the six faculties, pure recollection in unbroken succession” comes from this chapter."],["jt.4","普賢十大願，最後導歸極樂。","Samantabhadra’s ten vows, which lead to the Land of Bliss."]]],[["祖師怎麼解釋","What the masters say"],[["jt.7","先看十個常見的疑問。","Ten common doubts, answered."],["jt.6","蕅益大師講信願與持名。","Ouyi on faith, vows and holding the name."],["jt.11","善導大師與「二河白道」。","Shandao and the white path between two rivers."],["jt.10","道綽大師分聖道、淨土兩門。","Daochuo distinguishes the Path of Sages from the Pure Land gate."]]],[["論","The treatises"],[["szp","「易行道」出自這裡，曇鸞大師後來據此分難行、易行二道。","The source of the “easy path”; Tanluan later drew on it to set out the hard and easy paths."],["jt.8","世親菩薩的五念門。","Vasubandhu’s five gates of mindfulness."],["jt.9","曇鸞大師把前面兩部接起來講。","Tanluan brings the two treatises together."]]]]},{"id":"vinaya","tier":1,"n":["在家學戒","Precepts for lay people"],"sub":["三歸五戒到菩薩戒","From refuge and the five precepts to the bodhisattva precepts"],"note":["這條路幫你讀懂戒條。要不要受、遇到事情怎麼判斷，請問法師。","This road helps you read the precepts. For receiving them, or for your own situation, ask a monastic."],"st":[[["三歸五戒","Refuge and five precepts"],[["jl.1","受戒從歸依開始。","Receiving precepts begins with refuge."],["jl.2","每一條戒的內容和理由。","What each precept covers, and why."],["wjs","律典怎樣從動機、對象、結果分輕重。","How a Vinaya text weighs intention, object and outcome."]]],[["十善與八戒","Ten wholesome paths and eight precepts"],[["jl.7","把戒的精神放到身、口、意。","The spirit of the precepts in body, speech and mind."],["jl.3","一日一夜，試著過接近出家人的生活。","One day and night lived close to monastic life."]]],[["在家菩薩戒","Lay bodhisattva precepts"],[["upx.1","先讀《優婆塞戒經》談發心。","First read what the Upāsaka Precepts Sūtra says about the resolve."],["upx.2","受菩薩戒以前要準備什麼。","What to prepare before receiving the bodhisattva precepts."],["upx.3","布施、三歸、五戒到智慧，逐一問答。","Questions and answers from giving and refuge to wisdom."],["jl.4","讀過經，再認識六重、二十八輕。","With the sūtra read, learn the six major and twenty-eight minor precepts."]]],[["兩部菩薩戒","Two bodhisattva codes"],[["jl.5","十重四十八輕，漢地常受的戒本。","Ten major and forty-eight minor: the code widely received in China."],["jl.6","看發心怎樣影響犯與不犯。","How intention affects whether a precept is broken."]]]]},{"id":"early","tier":1,"n":["佛陀與早期教法","The Buddha and early teachings"],"sub":["從佛陀的一生讀到阿含經","From the life of the Buddha to the Āgamas"],"st":[[["佛陀的一生","The Buddha’s life"],[["bcx.1","太子為什麼離開王宮。","Why the prince left the palace."],["bcx.2","訪師、苦行，到菩提樹下成道。","Teachers, austerity, and awakening under the Bodhi tree."],["bcx.3","第一次說法，弟子一位位來到。","The first teaching, and the disciples who came."],["bcx.4","最後的教誨與入滅。","The last teachings and the final nirvāṇa."]]],[["短句的教誨","Teachings in short verses"],[["djr.4","佛入滅前的叮嚀，接在佛傳後面讀。","The Buddha’s parting instructions, read right after his life."],["dhp.1","先背《法句經》最有名的二十幾首。","The best-known verses of the Dhammapada."],["dhp.2"],["dhp.3"],["dhp.4"],["dhp.5"]]],[["雜阿含經","Saṃyuktāgama"],[["zax.1"],["zax.2"],["zax.3"],["zax.4"],["zax.5"],["zax.6"],["zax.7"],["zax.8"]]],[["中阿含經","Madhyamāgama"],[["zhx.1"],["zhx.2"],["zhx.3"],["zhx.4"]]]]},{"id":"yog","tier":2,"n":["唯識","Yogācāra"],"sub":["百法、三十頌，再到《成唯識論》","Hundred Dharmas, Thirty Verses, then the Cheng weishi lun"],"to":"yg","st":[[["把心認清楚","Knowing the mind"],[["wsrm","八識、種子、三性，沒有基礎也能讀。","Eight consciousnesses, seeds and three natures, for readers with no background."],["bf.1","一百種法分五類，先看總表。","A hundred dharmas in five groups: see the overview first."],["bf.2","五十一個心所，每天的情緒都在裡面。","Fifty-one mental factors, your daily moods among them."],["bf.3","不是心也不是物質的，放在哪裡。","Where to put what is neither mind nor matter."],["wyl","同樣的名相，看世親菩薩怎樣下定義。","Many of the same terms, defined by Vasubandhu."]]],[["八識與三十頌","Eight consciousnesses and the Thirty Verses"],[["bsz","八個識各跟哪些心所相應。","Which mental factors go with which consciousness."],["song.2","讀頌以前，先認識二十個名相。","Twenty terms to know before the verses."],["song.1","把三十首頌背熟，《成唯識論》就是解釋它。","Learn the thirty verses by heart; the Cheng weishi lun explains them."]]],[["回答質疑，讀根本經","Objections, and the root sūtra"],[["esl","沒有外境，為什麼大家看見一樣的東西？","If there are no external objects, why do we see the same things?"],["jsm.1","三相與三無自性。","The three characteristics and three kinds of naturelessness."],["jsm.2","止觀怎麼修，影像唯識是什麼意思。","How to practise calm and insight, and why images are only consciousness."]]],[["成唯識論","Cheng weishi lun"],[["cwx.1","破我執、法執，再講第八識。","Refuting self and dharmas, then the eighth consciousness."],["cwx.2","末那識，和生死為什麼相續。","Manas, and why birth and death continue."],["cwx.3","加行位、見道、十地，到轉識成智。","The preparatory stage, the path of seeing, the ten grounds and the four wisdoms."],["cwx.4","練習說出理由。","Practise giving the reasons."]]]]},{"id":"mad","tier":2,"n":["中觀","Madhyamaka"],"sub":["從日常例子講的「空」，讀到三論","From everyday examples of emptiness to the three treatises"],"to":"zd","st":[[["先懂「空」","What emptiness means"],[["zrm","用瓶子、拳頭、種子說明空，也分清空和沒有。","Pots, fists and seeds explain emptiness, and why it is not nothingness."],["djr.1","回到經文，看「色即是空」。","Back to the sūtra: “form is emptiness”."],["djg.1","不執著，在布施和度眾生上怎麼做。","Not clinging, applied to giving and helping beings."],["djg.2"]]],[["龍樹的偈頌","Nāgārjuna’s verses"],[["zl","先背重要的偈頌：八不、二諦、中道。","Learn the key verses: eight negations, two truths, middle way."],["sem","十二個角度說同一件事，當作練習。","Twelve angles on one point, good for practice."]]],[["一品一品推理","Following the arguments"],[["zlz.1","第一到十七品。","Chapters 1–17."],["zlz.2","第十八到二十七品，並整理論證方法。","Chapters 18–27, with a summary of the methods."],["zlz.3","既然都空，為什麼還要修行？","If all is empty, why practise?"]]],[["百論與三論玄義","The other treatises"],[["bl","看提婆菩薩怎樣和各派學者問答。","Āryadeva in debate with other schools."],["slx","吉藏大師把三部論合起來看。","Jizang reads the three treatises together."]]]]},{"id":"med","tier":2,"n":["止觀","Calm and insight"],"sub":["從怎麼坐，走到《摩訶止觀》","From how to sit to the Great Calming and Contemplation"],"note":["書能幫你認識方法和名詞。實際用功，最好有老師指導。","Books teach the methods and terms. For actual practice, find a teacher."],"st":[[["坐下來","Sitting down"],[["fm.4","姿勢、呼吸、昏沉、散亂。","Posture, breath, dullness and distraction."],["xzg","智者大師寫給初學的打坐手冊。","Zhiyi’s handbook for beginners."],["lmm","數、隨、止、觀、還、淨。","Counting, following, stopping, contemplating, turning, purity."]]],[["分清止和觀","Telling calm from insight"],[["fm.5","九種心住：心怎樣安定下來。","Nine abidings: how the mind settles."],["fm.6","從觀無常開始的幾種觀法。","Basic contemplations, beginning with impermanence."],["jc.5","四禪、四無色定、四無量心的名詞。","Terms for the dhyānas, formless states and four immeasurables."]]],[["禪定的次第","The order of meditation"],[["fcd.1","禪定名相照次第排好。","Meditation terms in order."],["fcd.2","解脫道與菩薩道的名相。","Terms of the liberation and bodhisattva paths."],["scz.1","修禪以前要具備什麼，再看四禪。","What meditation requires beforehand, then the four dhyānas."],["scz.2","四無量心、四空定，再到十六特勝、九想、背捨等觀法。","The four immeasurables and formless attainments, then the sixteen special practices, nine contemplations and liberations."]]],[["摩訶止觀","The Great Calming and Contemplation"],[["mzx.1"],["mzx.2"],["mzx.3"],["mzx.4"],["mzx.5"],["mzx.6"],["mzx.7"],["mzx.8"],["mzx.9"],["mzx.10"]]]]},{"id":"yg","tier":3,"n":["瑜伽師地論跟讀","Reading the Yogācārabhūmi"],"sub":["卷一到卷四十三，一卷一站","Fascicles 1 to 43, one at a time"],"st":[[["五識身地與意地","The five consciousnesses and mind"],[["yg.1"],["yg.2"],["yg.3"]]],[["有尋有伺等三地","The three stages of thought"],[["yg.4"],["yg.5"],["yg.6"],["yg.7"],["yg.8"],["yg.9"],["yg.10"]]],[["三摩呬多地等","Meditative equipoise and more"],[["yg.11"],["yg.12"],["yg.13"]]],[["聞、思、修所成地","Hearing, reflection and cultivation"],[["yg.14"],["yg.15"],["yg.16"],["yg.17"],["yg.18"],["yg.19"],["yg.20"]]],[["聲聞地、獨覺地","The grounds of the hearers and solitary buddhas"],[["yg.21"],["yg.22"],["yg.23"],["yg.24"],["yg.25"],["yg.26"],["yg.27"],["yg.28"],["yg.29"],["yg.30"],["yg.31"],["yg.32"],["yg.33"],["yg.34"]]],[["菩薩地","The ground of the bodhisattvas"],[["yg.35"],["yg.36"],["yg.37"],["yg.38"],["yg.39"],["yg.40"],["yg.41"],["yg.42"],["yg.43"]]]]},{"id":"zd","tier":3,"n":["大智度論跟讀","Reading the Dazhidu lun"],"sub":["卷一到卷三十四，一卷一站","Fascicles 1 to 34, one at a time"],"st":[[["法會的開始","The assembly gathers"],[["zd.1"],["zd.2"],["zd.3"],["zd.4"],["zd.5"],["zd.6"],["zd.7"],["zd.8"],["zd.9"],["zd.10"]]],[["六度","The six perfections"],[["zd.11"],["zd.12"],["zd.13"],["zd.14"],["zd.15"],["zd.16"],["zd.17"],["zd.18"]]],[["道品與觀法","Factors of the path and contemplations"],[["zd.19"],["zd.20"],["zd.21"],["zd.22"],["zd.23"]]],[["佛的功德","The qualities of a Buddha"],[["zd.24"],["zd.25"],["zd.26"],["zd.27"]]],[["神通、迴向、十八空等","Superknowledges, dedication, the eighteen emptinesses and more"],[["zd.28"],["zd.29"],["zd.30"],["zd.31"],["zd.32"],["zd.33"],["zd.34"]]]]}];
+const PATH_KEY = 'mx-path', PATH_LEG = 10; // 一小段＝這一冊接下來的 10 題
+const pathById = Object.fromEntries(PATHS.map(r => [r.id, r]));
+const pathStops = r => r.st.flatMap(([, ss]) => ss.map(s => s[0]));
+const pathMark = () => { try { const m = JSON.parse(localStorage.getItem(PATH_KEY)); return m && pathById[m.r] ? m : null; } catch (e) { return null; } };
+const pathSave = m => { try { localStorage.setItem(PATH_KEY, JSON.stringify(m)); } catch (e) { console.warn('學習地圖的位置沒存到', e); } };
+const pathLeft = id => { const s = bookStat([id]); return s.n - s.seen; };
+const pathDone = id => pathLeft(id) === 0;
+let pathJob = 0, pathFrom = 'home', pathRoad = null, pathSel = null; // pathRoad 空的＝看全圖
+const openPath = (from, road = null) => { pathFrom = from; pathRoad = road; pathSel = null; go('path'); };
+
+// 在這條路的哪一站：接著上次那一站往後找還沒走完的，後面都走完了再補前面跳過的；全走完回 null
+function pathAt(r, from) {
+  const ss = pathStops(r), i = Math.max(0, ss.indexOf(from));
+  return [...ss.slice(i), ...ss.slice(0, i)].find(id => !pathDone(id)) || null;
+}
+const pathRecent = r => { const t = id => Math.max(0, ...(byBook[id] || []).map(c => st(c.id).t || 0)); return pathStops(r).reduce((m, id) => (t(id) > m.t ? { id, t: t(id) } : m), { id: null, t: 0 }); };
+// 現在走哪條路：選過的優先；沒選過就看最近讀的書在哪條路上，都沒有就從入門開始
+function pathNow() {
+  const m = pathMark(); if (m) return { r: pathById[m.r], at: pathAt(pathById[m.r], m.s) };
+  const best = PATHS.map(r => ({ r, ...pathRecent(r) })).reduce((a, b) => (b.t > a.t ? b : a), { r: PATHS[0], id: null, t: 0 });
+  return { r: best.r, at: pathAt(best.r, best.id) };
+}
+const pathHere = r => { const m = pathMark(); return pathAt(r, m && m.r === r.id ? m.s : pathRecent(r).id); };
+const pathName = r => T(r.n[0], r.n[1]);
+const pathCount = r => { const ss = pathStops(r); return { n: ss.length, k: ss.filter(pathDone).length }; };
+const pathStopsTxt = r => { const { n, k } = pathCount(r); return k ? T(`走過 ${k}／${n} 站`, `${k} of ${n} stops`) : T(`${n} 站`, `${n} stops`); };
+
+// 開始走一小段：放進書櫃，先學這一冊還沒學的；都學過了就練最不熟的
+function pathGo(r, id) {
+  const cs = byBook[id] || [], fresh = cs.filter(c => !(st(c.id).b > 0)).slice(0, PATH_LEG);
+  const ids = (fresh.length ? fresh : [...cs].sort((a, b) => st(a.id).b - st(b.id).b).slice(0, PATH_LEG)).map(c => c.id);
+  if (!ids.length) return;
+  pathSave({ r: r.id, s: id, d: pathDone(id) ? 1 : 0 });
+  if (!isOnBook(id)) setBooks([...S.books, id]);
+  if (bkLack([id]).length) undoToast(T('正在下載這一冊…', 'Downloading this book…'));
+  const job = ++pathJob, scr = app.firstElementChild, live = () => job === pathJob && view === 'path' && scr.isConnected; // 下載時離開或改按別站，就不要突然開始
+  bkEnsure([id]).then(() => { if (live()) { document.querySelector('.utoast')?.remove(); startDrill(ids); } },
+    () => live() && undoToast(T('還沒下載，請確認網路，再按一次。', 'Not downloaded yet. Check your connection and try again.')));
+}
+const pathGoTxt = id => { const s = bookStat([id]); return s.seen === s.n ? T('再練 10 題', 'Practise 10 more') : s.seen ? T('接著走', 'Continue') : T('從這一站開始', 'Start here'); };
+const pathSky = () => (wkArt('sky/night') ? ` style="--sk:url('${wkArt('sky/night')}')"` : '');
+
+/* 你在這裡：全圖最上面、也放在我的書上面 */
+function pathCard() {
+  const { r, at } = pathNow(), ss = pathStops(r);
+  if (!at) return `<section class="pthere"${pathSky()}><small>${esc(pathName(r))}</small><h2>${T('這條路走完了', 'You have walked this road')}</h2><p>${r.to ? T(`接下來可以走「${pathById[r.to].n[0]}」。`, `Next you could take ${pathById[r.to].n[1]}.`) : T('從下面再選一條路。', 'Choose another road below.')}</p></section>`;
+  const b = bookById[at], s = bookStat([at]);
+  return `<section class="pthere"${pathSky()}><small>${T('你在這裡', 'You are here')} · ${esc(pathName(r))}</small><h2>${esc(bTitle(b))}</h2>
+    <p>${T(`第 ${ss.indexOf(at) + 1} 站，共 ${ss.length} 站`, `Stop ${ss.indexOf(at) + 1} of ${ss.length}`)}${s.seen ? T(`・學過 ${s.seen}／${s.n} 題`, ` · ${s.seen} of ${s.n} learned`) : T(`・${s.n} 題`, ` · ${s.n} questions`)}</p>
+    <button class="ptgo" data-pgo="${r.id}|${at}">${pathGoTxt(at)}</button></section>`;
+}
+const pathRow = (r, here) => {
+  const { n, k } = pathCount(r);
+  return `<button class="ptrow${r.id === here ? ' here' : ''}${k === n ? ' done' : ''}" data-road="${r.id}"><i class="ptdot" aria-hidden="true"></i><span><b>${esc(pathName(r))}</b><small>${esc(T(r.sub[0], r.sub[1]))}</small><em>${pathStopsTxt(r)}</em></span><u aria-hidden="true">›</u></button>`;
+};
+const PATH_TIER = [null, ['岔路口：入門之後，選一條', 'The fork: pick one after the foundations'], ['有基礎再走', 'Once you have a footing'], ['長路，一卷一卷讀', 'Long roads, fascicle by fascicle']];
+function pathMap() {
+  const here = pathNow().r.id;
+  app.innerHTML = `<button class="wback" id="ptback">‹ ${T('返回', 'Back')}</button><h1>${T('學習地圖', 'Learning map')}</h1>
+  ${pathCard()}
+  <div class="ptmap"><div class="pttrunk">${PATHS.filter(r => !r.tier).map(r => pathRow(r, here)).join('')}</div>
+  ${[1, 2, 3].map(t => `<p class="ptfork"><i aria-hidden="true"></i>${T(PATH_TIER[t][0], PATH_TIER[t][1])}</p><div class="ptbr">${PATHS.filter(r => r.tier === t).map(r => pathRow(r, here)).join('')}</div>`).join('')}</div>
+  <p class="note">${T('一站就是一冊書，每一題都學過就算走完。順序是建議，會的可以直接跳站。', 'Each stop is one book, finished once you have learned every question. The order is a suggestion; skip ahead whenever you like.')}</p>`;
+  app.querySelectorAll('[data-road]').forEach(b => b.onclick = () => { pathRoad = b.dataset.road; pathSel = null; pathPage(); scrollTo(0, 0); requestAnimationFrame(pathReveal); });
+}
+const pathRing = id => { const s = bookStat([id]); return `<i class="ptst${s.seen === s.n ? ' full' : ''}" style="--p:${s.seen ? Math.max(8, Math.round(s.seen / s.n * 100)) : 0}" aria-hidden="true">${s.seen === s.n ? gl('check') : ''}</i>`; };
+function pathStop(r, s, here) {
+  const [id, zh, en] = s, b = bookById[id], x = bookStat([id]), open = (pathSel ?? here) === id;
+  const state = id === here ? T('你在這裡', 'You are here') : x.seen === x.n ? T('走完了', 'Finished') : x.seen ? `${x.seen}／${x.n}` : '';
+  return `<li class="${open ? 'open' : ''}${id === here ? ' here' : ''}"><button class="ptsh" data-stop="${id}" aria-expanded="${open}">${pathRing(id)}<span>${state ? `<small>${state}</small>` : ''}<b>${esc(bTitle(b))}</b>${zh ? `<em>${esc(T(zh, en))}</em>` : ''}</span></button>
+    ${open ? `<div class="ptbody">${b.bl ? `<p>${esc(T(b.bl, b.bl_en))}</p>` : ''}<p class="ptnum">${T(`共 ${x.n} 題・學過 ${x.seen}・已熟 ${x.m}`, `${x.n} questions · ${x.seen} learned · ${x.m} mastered`)}</p>
+      <button class="big" data-pgo="${r.id}|${id}">${pathGoTxt(id)}</button><button class="bslink" data-sheet="${id}">${T('看這本書 ›', 'About this book ›')}</button></div>` : ''}</li>`;
+}
+function pathRoadPage(r) {
+  const here = pathHere(r), next = r.to && pathById[r.to];
+  app.innerHTML = `<button class="wback" id="ptback">‹ ${T('學習地圖', 'Learning map')}</button><p class="eyebrow">${pathStopsTxt(r)}</p><h1 class="pth1">${esc(pathName(r))}</h1><p class="lead">${esc(T(r.sub[0], r.sub[1]))}</p>
+  ${r.note ? `<p class="ptnote">${esc(T(r.note[0], r.note[1]))}</p>` : ''}
+  ${r.st.map(([t, ss], i) => `<section class="ptsec"><h2><i>${i + 1}</i>${esc(T(t[0], t[1]))}</h2><ol>${ss.map(s => pathStop(r, s, here)).join('')}</ol></section>`).join('')}
+  <button class="more" id="ptnext">${next ? T(`再往下走：${next.n[0]} ›`, `Further on: ${next.n[1]} ›`) : r.tier ? T('看其他的路 ›', 'See the other roads ›') : T('到岔路口看看 ›', 'On to the fork ›')}</button>`;
+  app.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => { pathSel = b.getAttribute('aria-expanded') === 'true' ? '' : b.dataset.stop; keepY(pathPage); app.querySelector(`[data-stop="${b.dataset.stop}"]`)?.focus({ preventScroll: true }); });
+  app.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => bookSheet(b.dataset.sheet));
+  app.querySelector('#ptnext').onclick = () => { pathRoad = next ? next.id : null; pathSel = null; pathPage(); scrollTo(0, 0); };
+}
+const bindPathGo = () => app.querySelectorAll('[data-pgo]').forEach(b => b.onclick = () => { const [r, id] = b.dataset.pgo.split('|'); pathGo(pathById[r], id); });
+function pathPage() {
+  const r = pathById[pathRoad];
+  if (r) pathRoadPage(r); else pathMap();
+  bindPathGo();
+  app.querySelector('#ptback').onclick = () => { if (!r) return go(pathFrom); pathRoad = null; pathSel = null; pathPage(); scrollTo(0, 0); };
+}
+// 打開一條長路時，直接捲到現在這一站
+const pathReveal = () => { const e = app.querySelector('.ptsec li.here'); if (e && e.getBoundingClientRect().top > innerHeight * .8) e.scrollIntoView({ block: 'center' }); };
+
+/* 入口：一行「學習地圖・下一站」 */
+const pathEntry = () => { const { r, at } = pathNow(); return `<button class="ptent" id="ptent"${pathSky()}><span><small>${T('學習地圖', 'Learning map')} · ${esc(pathName(r))}</small><b>${at ? esc(bTitle(bookById[at])) : T('選下一條路', 'Choose the next road')}</b></span><i aria-hidden="true">›</i></button>`; };
+// 首頁上方的小按鈕，和「功課」並排；窄螢幕只留圖示
+const pathPill = () => { const { r, at } = pathNow(), t = at ? bTitle(bookById[at]) : pathName(r); return `<button class="dly-pill ptpill" id="gopath" aria-label="${esc(T(`學習地圖，你在：${t}`, `Learning map. You are at: ${t}`))}">${ICON.path}<span>${T('地圖', 'Map')}</span></button>`; };
+const bindPathEntry = from => app.querySelector('#ptent')?.addEventListener('click', () => openPath(from));
+
+VIEWS.path = pathPage; SUBVIEWS.push('path');
+// 做完一輪：從地圖出發的，帶回路上；平常自己讀，剛好把這一站讀完了也說一聲
+onFinish.push(() => {
+  const m = pathMark(), from = sessFrom === 'path'; if (!m) return;
+  const r = pathById[m.r], done = pathDone(m.s); if (!bookById[m.s] || (!from && (!done || m.d))) return;
+  const next = done ? pathAt(r, m.s) : m.s, name = id => bTitle(bookById[id]);
+  if (done && !m.d) pathSave({ ...m, d: 1 });
+  const box = document.createElement('section'); box.className = 'ptfin'; box.id = 'ptfin';
+  box.innerHTML = `<p>${done ? T(`「${esc(name(m.s))}」這一站走完了。`, `You have finished the stop “${esc(name(m.s))}”.`) : T(`「${esc(name(m.s))}」還有 ${pathLeft(m.s)} 題。`, `“${esc(name(m.s))}”: ${pathLeft(m.s)} questions to go.`)}</p>
+    <button class="big" id="ptnextgo">${!next ? T('這條路走完了，看地圖', 'Road complete. See the map') : done ? T(`下一站：${esc(name(next))}`, `Next stop: ${esc(name(next))}`) : T('接著走', 'Continue')}</button>${from ? `<button class="more" id="ptmapgo">${T('回學習地圖', 'Back to the map')}</button>` : ''}`;
+  if (from) app.querySelectorAll('.big').forEach(x => { x.className = 'more'; });
+  const s3 = app.querySelector('.stats3'); if (s3) s3.after(box); else app.append(box);
+  box.querySelector('#ptnextgo').onclick = () => { if (!next) return openPath('home'); if (!done) { openPath('home', r.id); return pathGo(r, next); } pathSave({ r: r.id, s: next, d: 0 }); openPath('home', r.id); requestAnimationFrame(pathReveal); };
+  box.querySelector('#ptmapgo')?.addEventListener('click', () => openPath('home', r.id));
+});
+document.head.insertAdjacentHTML('beforeend', `<style>
+.pthere,.ptent{border:1px solid #6d5c38;border-radius:18px;background:linear-gradient(90deg,#071020e0,#07102080),var(--sk,none) center 34%/cover #0b1730;color:#f4ead6}
+.pthere{padding:20px 20px 18px;margin:14px 0 26px}.pthere small{font-size:13px;color:#e0c287;letter-spacing:.04em}.pthere h2{font:700 27px/1.35 'Songti TC','Noto Serif TC','PMingLiU',serif;color:#f7dfa9;margin:4px 0 4px;text-wrap:balance}.pthere p{margin:0;font-size:15px;color:#e4dfd4}
+.ptgo{display:block;width:100%;min-height:50px;margin-top:16px;border:0;border-radius:13px;background:#e9bf6c;color:#1c1408;font:700 17px/1.2 inherit;cursor:pointer}.ptgo:active{transform:scale(.98)}.ptgo:focus-visible,.ptent:focus-visible{outline:2px solid #f0cf8a;outline-offset:3px}
+.ptent{display:flex;width:100%;align-items:center;gap:12px;min-height:68px;margin:12px 0 18px;padding:10px 18px;font:inherit;text-align:left;cursor:pointer}.ptent span{flex:1;min-width:0}.ptent small{display:block;font-size:13px;color:#e0c287}.ptent b{display:block;font:700 18px/1.4 'Songti TC','Noto Serif TC','PMingLiU',serif;color:#f7dfa9}.ptent i{font-style:normal;font-size:24px;color:#f0cf8a}.ptent:hover{border-color:#f0cf8a}
+.ptmap{--ln:light-dark(#c39a4c,#a8874a);position:relative}.ptmap::before{content:'';position:absolute;left:12px;top:0;bottom:0;width:3px;border-radius:3px;background:var(--ln)}
+.ptrow{position:relative;display:flex;align-items:center;width:100%;min-height:84px;padding:10px 4px 10px 42px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.ptrow span{flex:1;min-width:0}
+.ptrow b{display:block;font:700 20px/1.35 'Songti TC','Noto Serif TC','PMingLiU',serif}.ptrow small{display:block;font-size:14px;line-height:1.5;color:var(--ink-2)}.ptrow em{font-style:normal;font-size:13px;color:var(--muted)}.ptrow u{text-decoration:none;font-size:22px;color:var(--muted);padding:0 6px}
+.ptrow:hover b{color:var(--accent)}.ptdot{position:absolute;left:4px;top:50%;width:19px;height:19px;margin-top:-10px;border-radius:50%;background:var(--bg);border:3px solid var(--ln);box-sizing:border-box}
+.pttrunk .ptdot{left:0;width:27px;height:27px;margin-top:-14px}.ptbr .ptrow{padding-left:72px}.ptbr .ptdot{left:40px}
+.ptbr .ptrow::before{content:'';position:absolute;left:12px;top:calc(50% - 26px);width:28px;height:26px;border:solid var(--ln);border-width:0 0 3px 3px;border-bottom-left-radius:22px;box-sizing:border-box}
+.pttrunk .ptrow::before,.ptbr:last-child .ptrow:last-child::after{content:'';position:absolute;left:11px;width:5px;background:var(--bg)}.pttrunk .ptrow::before{top:0;bottom:50%}.ptbr:last-child .ptrow:last-child::after{top:calc(50% - 26px);bottom:0}.ptbr:last-child .ptrow:last-child::before{z-index:1}
+.ptrow.here .ptdot{background:var(--accent);box-shadow:0 0 0 5px var(--accent-soft)}.ptrow.done .ptdot{background:var(--ln)}
+.ptfork{position:relative;margin:14px 0 2px;padding-left:42px;font-size:14px;font-weight:600;color:var(--accent)}.ptfork i{position:absolute;left:7px;top:50%;width:13px;height:13px;margin-top:-7px;background:var(--ln);transform:rotate(45deg)}
+.pth1{margin-top:2px}.ptnote{margin:0 0 6px;padding:10px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-size:14px;line-height:1.7}
+.ptsec{margin-top:26px}.ptsec h2{display:flex;align-items:center;gap:10px;margin:0 0 6px;font:700 19px/1.4 'Songti TC','Noto Serif TC','PMingLiU',serif}.ptsec h2 i{flex:none;font:600 14px/26px var(--sans);width:26px;height:26px;border-radius:50%;text-align:center;background:var(--surface-2);color:var(--ink-2)}
+.ptsec ol{list-style:none;margin:0;padding:0}.ptsec li{position:relative;border-radius:16px}.ptsec li::before{content:'';position:absolute;left:12px;top:0;bottom:0;width:2px;background:var(--line)}.ptsec li:first-child::before{top:26px}.ptsec li:last-child:not(.open)::before{bottom:calc(100% - 26px)}
+.ptsh{position:relative;display:flex;gap:16px;width:100%;min-height:54px;padding:12px 6px 12px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.ptsh span{flex:1;min-width:0}.ptsh b{display:block;font-weight:600;font-size:17px;line-height:1.45}.ptsh em{display:block;font-style:normal;font-size:14px;line-height:1.6;color:var(--ink-2)}.ptsh small{display:block;font-size:13px;color:var(--muted)}.ptsh:hover b{color:var(--accent)}
+.ptst{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,var(--bg) 57%,transparent 60%),conic-gradient(var(--ok) calc(var(--p)*1%),var(--line) 0);color:var(--ok)}.ptst.full{background:var(--ok);color:var(--bg)}.ptst svg{width:15px;height:15px}
+.ptsec li.here .ptst{box-shadow:0 0 0 4px var(--accent-soft),0 0 0 6px var(--accent)}.ptsec li.here small{color:var(--accent);font-weight:600}
+.ptbody{margin:0 0 0 42px;padding:0 6px 14px 0}.ptbody p{margin:0 0 8px;font-size:15px;line-height:1.75}.ptbody .ptnum{font-size:13px;color:var(--muted)}.ptbody .bslink{min-height:44px}
+.hpills{display:flex;gap:7px}.ptpill svg{width:18px;height:18px;flex:none}@media (max-width:359px){.ptpill span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.ptfin{margin:18px 0 6px}.ptfin p{margin:0 0 10px;font-size:16px;text-align:center}
+@media (min-width:900px){.ptbr{display:block}.ptrow{min-height:78px}}
+</style>`);
+
+/* ---------- 邏輯訓練（因明）：入口、解鎖、紀錄 ----------
+   一張安靜的練習紙：一次拆一個論式，沒有人物、沒有命、不計時。題目和拆解畫面在 art/logic-*.js（logic.js），開始做題才下載。
+   紀錄 S.logic = { q: { 題號: [答對次數, 答錯次數, 最後答錯時間, 最後錯成哪一類] } }，合併在 backup.js；不進複習排程。
+   解鎖不另外存，看學習紀錄：某一冊有銅章，或現在每張都答對過（獎章只在開 app 和一回合結束時才記，只看獎章會慢一步）。 */
+const LOGIC_SRC = "art/logic-ff86dc23d0.js", LOGIC_UNITS = [{"id":"trial","t":["試玩三題","Three to try"],"s":["先拆三個論式看看","Take three arguments apart"],"ids":["lt01","lt02","lt03"]},{"id":"mark","t":["辨名相","Terms at work"],"s":["一個詞在論式裡做什麼","What a term is doing in an argument"],"need":"rzl","ids":[]},{"id":"three","t":["立三相","The three marks"],"s":["找出站得住的理由","Find the reason that holds"],"need":"rzl","ids":[]},{"id":"fault","t":["找過失","Find the fault"],"s":["看出理由錯在哪一相","See which mark fails"],"need":"rzl","ids":[]},{"id":"build","t":["自己立量","Build your own"],"s":["自己組宗、因、喻","Put thesis, reason and example together"],"need":"zml","ids":[]}], LG_LEG = 10;
+// 學完某幾冊才開的單元都可以用：還差幾張。lv 1 銅、2 銀、3 金
+const needLeft = (book, lv = 1) => ((badgeOf(book) || {}).l >= lv ? 0 : (cardsOfBook[book] || []).filter(id => cardLv(id) < lv).length);
+const lgQ = () => (S.logic && typeof S.logic === 'object' && S.logic.q && typeof S.logic.q === 'object' ? S.logic.q : {});
+const lgStat = u => { const q = lgQ(), seen = u.ids.filter(i => q[i]); return { n: u.ids.length, ok: seen.filter(i => q[i][0] > 0).length, r: seen.reduce((a, i) => a + q[i][0], 0), w: seen.reduce((a, i) => a + q[i][1], 0) }; };
+const lgOpen = u => !u.need || !needLeft(u.need);
+function lgMark(id, k) { // k：'' 答對，否則是錯成哪一類
+  const q = lgQ(), o = q[id] || [0, 0, 0, ''];
+  S.logic = { ...(S.logic || {}), q: { ...q, [id]: k ? [o[0], o[1] + 1, Date.now(), k] : [o[0] + 1, o[1], o[2], o[3]] } }; save();
+}
+const LG_NUM = ['一', '二', '三', '四'];
+const lgLine = () => { // 小遊戲那一格的狀態
+  const t = LOGIC_UNITS[0], s = lgStat(t), need = LOGIC_UNITS.find(u => u.ids.length && u.need && needLeft(u.need));
+  if (s.ok < s.n) return T(`試玩 ${s.ok}／${s.n}`, `Try it: ${s.ok} of ${s.n}`);
+  return need ? T(`再學 ${needLeft(need.need)} 張，開下一段`, `${needLeft(need.need)} more cards open the next part`) : LOGIC_UNITS.some(u => !u.ids.length) ? T('下一段編寫中', 'Next part being written') : '';
+};
+let lgFrom = 'games', lgJob, lgApp, lgAt = null, lgLoad = 0;
+const openLogic = from => { lgFrom = from; go('logic'); };
+
+function logicPage() {
+  const trial = LOGIC_UNITS[0], s = lgStat(trial), rest = LOGIC_UNITS.slice(1), names = b => esc(bkName(b));
+  const locks = [...new Set(rest.map(u => u.need))];
+  const row = (u, i) => { const st = lgStat(u), open = lgOpen(u), n = LG_NUM[i];
+    return `<li class="${open && st.n ? 'on' : ''}"><i aria-hidden="true">${T(n, i + 1)}</i><span><b>${T(...u.t)}</b><small>${T(...u.s)}</small></span><em>${!st.n ? T('題目編寫中', 'Being written') : open ? `${st.ok}／${st.n}` : ''}</em></li>`; };
+  app.innerHTML = `<button class="wback" id="lgb">‹ ${lgFrom === 'games' ? T('小遊戲', 'Games') : T('返回', 'Back')}</button><h1>${T('邏輯訓練', 'Logic practice')}</h1>
+    <p class="lgsub">${T('把一個推論拆開，看理由站不站得住。不扣命，不計時。', 'Take an argument apart and see whether its reason holds. No lives, no timer.')}</p>
+    <section class="lgtry"><small>${T('不用先學', 'No study needed')}</small><h2>${T(...trial.t)}</h2><p>${s.ok >= s.n ? T('三題都答對過了，想再拆一次也可以。', 'You have solved all three. You can take them apart again.') : T('一個理由要過三關，才算站得住。', 'A reason must pass three tests before it holds.')}</p>
+      <span class="lgdots" role="img" aria-label="${T(`答對過 ${s.ok}／${s.n}`, `${s.ok} of ${s.n} solved`)}">${trial.ids.map(i => `<i class="${(lgQ()[i] || [0])[0] ? 'ok' : ''}"></i>`).join('')}</span>
+      <button class="big" id="lgtry">${s.ok >= s.n ? T('再拆一次', 'Go again') : s.ok || s.w ? T('接著做', 'Continue') : T('開始', 'Start')}</button></section>
+    ${locks.map(b => { const left = needLeft(b), us = rest.filter(u => u.need === b);
+      return `<section class="lgsec"><h2>${left ? T(`學完《${names(b)}》就打開`, `Opens after “${names(b)}”`) : T(`《${names(b)}》學完了`, `“${names(b)}” finished`)}</h2>
+      <ol>${us.map(u => row(u, rest.indexOf(u))).join('')}</ol>
+      ${left ? `<button class="lgneed" data-need="${esc(b)}"><span>${T(`還差 ${left} 張`, `${left} cards to go`)}</span><b>${T('去學', 'Study')}</b><i aria-hidden="true">›</i></button>` : ''}</section>`; }).join('')}`;
+  app.querySelector('#lgb').onclick = () => (lgFrom === 'games' ? go('games') : go('home'));
+  app.querySelector('#lgtry').onclick = () => { const q = lgQ(); lgAt = { u: 'trial', id: trial.ids.find(i => !(q[i] || [0])[0]) || trial.ids[0] }; go('logicq'); };
+  app.querySelectorAll('[data-need]').forEach(x => x.onclick = () => lgStudy(x.dataset.need));
+}
+// 去學那一冊：放進書櫃，接著學還沒答對過的
+function lgStudy(book) {
+  const ids = (cardsOfBook[book] || []).filter(id => cardLv(id) < 1).slice(0, LG_LEG); if (!ids.length) return;
+  if (!isOnBook(book)) setBooks([...S.books, book]);
+  if (bkLack([book]).length) undoToast(T('正在下載這一冊…', 'Downloading this book…'));
+  const job = ++lgLoad, scr = app.firstElementChild, live = () => job === lgLoad && view === 'logic' && scr.isConnected;
+  bkEnsure([book]).then(() => { if (live()) { document.querySelector('.utoast')?.remove(); startDrill(ids); if (sess) sess.lgBook = book; } },
+    () => live() && undoToast(T('還沒下載，請確認網路，再按一次。', 'Not downloaded yet. Check your connection and try again.')));
+}
+const logicLoad = () => (lgJob ||= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = LOGIC_SRC; s.onload = ok; s.onerror = () => { s.remove(); lgJob = null; no(new Error('logic')); }; document.head.append(s);
+}).then(() => { lgApp = MX_LOGIC({ app, T, isEn, esc, gl, toggleLang: () => { toggleLang(); render(); document.getElementById('lgl')?.focus({ preventScroll: true }); }, mark: lgMark, units: LOGIC_UNITS, close: () => go('logic') }); }));
+function logicQPage() {
+  if (!lgAt) { view = 'logic'; history.replaceState(null, '', '#logic'); return render(); }   // 重新整理：回到單元頁
+  if (lgApp) return lgApp(lgAt);
+  const ask = (p, bad) => { app.innerHTML = `<p class="empty" role="${bad ? 'alert' : 'status'}">${p}</p>${bad ? `<button class="big">${T('再試一次', 'Try again')}</button>` : ''}<button class="more">${T('返回', 'Back')}</button>`; app.querySelector('.more').onclick = () => go('logic'); if (bad) app.querySelector('.big').onclick = logicQPage; };
+  ask(T('正在打開題目…', 'Opening the questions…'));
+  logicLoad().then(() => view === 'logicq' && lgApp(lgAt), () => view === 'logicq' && ask(T('還沒下載，請確認網路。', 'Not downloaded yet. Check your connection.'), 1));
+}
+if (LOGIC_SRC) {
+  VIEWS.logic = logicPage; VIEWS.logicq = logicQPage; SUBVIEWS.push('logic', 'logicq');
+  // 做完一輪：從這裡去學的，或剛好把需要的那一冊學完，帶回來
+  onFinish.push(() => {
+    if (!sess) return;
+    const from = sessFrom === 'logic', bad = new Set(sess.wrong || []), ready = b => LOGIC_UNITS.some(u => u.need === b && u.ids.length);
+    // 剛學完：這一冊沒有剩下的，而且這回合有第一次答對的卡
+    const done = b => !needLeft(b) && sess.queue.some(id => cardsOfBook[b].includes(id) && !bad.has(id) && (S.cards[id] || {}).r === 1);
+    const book = sess.lgBook || [...new Set(LOGIC_UNITS.map(u => u.need).filter(Boolean))].find(b => ready(b) && done(b));
+    if (!book) return;
+    const left = needLeft(book), box = document.createElement('section'); box.className = 'ptfin'; box.id = 'lgfin';
+    box.innerHTML = `<p>${left ? T(`《${esc(bkName(book))}》還差 ${left} 張。`, `“${esc(bkName(book))}”: ${left} cards to go.`) : ready(book) ? T('這一冊學完了，邏輯訓練打開了下一段。', 'Book finished. The next part of Logic practice is open.') : T('這一冊學完了。後面的題目還在編寫。', 'Book finished. The next questions are still being written.')}</p><button class="${from ? 'big' : 'more'}" id="lgback">${T('回邏輯訓練', 'Back to Logic practice')}</button>`;
+    if (from) app.querySelectorAll('.big').forEach(x => { x.className = 'more'; });
+    const s3 = app.querySelector('.stats3'); if (s3) s3.after(box); else app.append(box);
+    box.querySelector('#lgback').onclick = () => openLogic(from ? lgFrom : 'home');
+  });
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+.lgsub{margin:4px 0 18px;font-size:16px;line-height:1.7;color:var(--ink-2);text-wrap:pretty}
+.lgtry{padding:18px 20px 20px;border-radius:18px;background:var(--surface);border-top:3px solid var(--accent)}.lgtry small{font-size:13px;color:var(--muted)}.lgtry h2{margin:2px 0;font:700 24px/1.35 var(--serif)}.lgtry p{margin:0 0 10px;font-size:16px;line-height:1.65;color:var(--ink-2)}
+.lgdots{display:flex;gap:8px;margin:0 0 14px}.lgdots i{width:26px;height:5px;border-radius:3px;background:var(--line)}.lgdots i.ok{background:var(--ok)}
+.lgsec{margin-top:28px}.lgsec h2{margin:0;font:700 18px/1.5 var(--serif)}.lgsec ol{list-style:none;margin:4px 0 0;padding:0}
+.lgsec li{display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink-2)}.lgsec li>i{flex:none;width:26px;font:700 20px/1 var(--serif);text-align:center;color:var(--muted)}.lgsec li span{flex:1;min-width:0}.lgsec li b{display:block;font:700 18px/1.4 var(--serif);color:var(--ink)}.lgsec li small{display:block;font-size:14px;line-height:1.5}.lgsec li em{flex:none;font-style:normal;font-size:13px;color:var(--muted)}.lgsec li.on>i{color:var(--accent)}
+.lgneed{display:flex;align-items:center;gap:8px;width:100%;min-height:50px;margin-top:10px;padding:8px 16px;border:0;border-radius:12px;background:var(--accent-soft);color:var(--ink);font:inherit;text-align:start;cursor:pointer}.lgneed span{flex:1}.lgneed b{color:var(--accent)}.lgneed i{font-style:normal;color:var(--accent)}.lgneed:active{transform:scale(.99)}.lgneed:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>`);
 
 if (A3) { // 佛菩薩新背景（scene_bs.py 產生）
   Object.assign(A3_SC, {"wenshu": {"fig": [23, 30, 55, 47], "sga": [53, 49], "mote": 12, "petal": 0, "np": 1, "st": {"fr": [[1, "wenshu"], [2, "wenshu_step2"], [3, "wenshu_step3"], [7, "wenshu_step4"]], "cam": {"1": [50, 50, 1.15], "3": [58, 45, 1.35], "4": [50, 70, 1.18], "5": [40, 54, 1.25], "6": [50, 50, 1.25], "7": [46, 56, 1.25], "8": [38, 60, 1.4], "9": [53, 47, 1.4], "10": [36, 60, 1.45], "11": [45, 56, 1.2], "12": [70, 42, 1.5], "13": [46, 56, 1.25]}, "ch": [], "fx": [[2, 2, "glow", 50, 47, 70], [5, 5, "glow", 38, 74, 40], [6, 6, "beam", 50, 46, 130], [6, 6, "glow", 50, 46, 90], [7, 7, "glow", 44, 58, 60], [8, 8, "glow", 46, 45, 18], [9, 9, "glow", 53, 43, 44], [10, 10, "glow", 36, 60, 34], [11, 11, "rise", 46, 58, 60], [12, 12, "glow", 70, 40, 44], [13, 99, "glow", 70, 42, 56], [13, 99, "petals", 50, 50, 90]]}}, "puxian": {"fig": [24, 37, 46, 36], "sga": [48, 46], "mote": 12, "petal": 0, "np": 1, "st": {"fr": [[1, "puxian_step2"], [6, "puxian_step3"], [7, "puxian"], [10, "puxian_step4"], [12, "puxian_step2"]], "cam": {"1": [50, 42, 1.15], "3": [46, 44, 1.15], "4": [50, 46, 1.25], "7": [52, 50, 1.15], "8": [36, 48, 1.2], "10": [50, 52, 1.1], "11": [40, 48, 1.2], "12": [48, 44, 1.08]}, "ch": [], "fx": [[1, 1, "petals", 50, 45, 90], [1, 1, "glow", 50, 30, 90], [3, 3, "glow", 46, 63, 34], [4, 4, "glow", 50, 43, 76], [5, 5, "dim"], [5, 5, "glow", 48, 54, 80], [6, 6, "glow", 63, 50, 76], [7, 7, "glow", 53, 44, 56], [8, 8, "glow", 31, 67, 26], [9, 9, "glow", 48, 56, 110], [10, 10, "glow", 53, 46, 80], [11, 11, "glow", 40, 64, 30], [12, 12, "sutra_scroll", 74, 72, 20], [13, 99, "glow", 50, 44, 110]]}}, "potalaka": {"fig": [24, 32, 52, 40], "sga": [43, 49], "mote": 12, "petal": 0, "np": 1, "st": {"fr": [[1, "potalaka_step2"], [2, "potalaka_step3"], [5, "potalaka_step4", 12], [8, "potalaka"]], "cam": {"1": [58, 52, 1.15], "2": [50, 60, 1.1], "3": [52, 49, 1.4], "4": [45, 66, 1.35], "5": [70, 58, 1.3], "6": [64, 47, 1.15], "8": [50, 45, 1.3], "9": [36, 48, 1.2], "12": [46, 47, 1.3]}, "ch": [], "fx": [[1, 1, "glow", 40, 52, 44], [2, 2, "glow", 51, 56, 100], [3, 3, "glow", 51, 49, 38], [5, 5, "glow", 62, 84, 50], [6, 6, "glow", 66, 46, 60], [7, 7, "glow", 66, 46, 44], [8, 8, "glow", 50, 40, 50], [10, 10, "beam", 50, 42, 150], [10, 11, "glow", 50, 46, 110], [12, 12, "glow", 43, 49, 34], [13, 99, "glow", 50, 42, 70], [13, 99, "rise", 50, 60, 84]]}}, "duobao": {"fig": [14, 32, 72, 48], "sga": [50, 62], "mote": 12, "petal": 6, "np": 1, "st": {"fr": [[1, "duobao_step2"], [7, "duobao_step3"], [10, "duobao_step4"], [12, "duobao"]], "cam": {"1": [50, 58, 1.5], "2": [50, 47, 1.5], "3": [50, 55, 1.6], "4": [56, 61, 1.9], "5": [47, 58, 1.4], "6": [47, 58, 1.7], "7": [50, 66, 1.25], "10": [45, 56, 1.7], "11": [48, 57, 1.8], "12": [50, 63, 1.25]}, "ch": [], "fx": [[1, 1, "glow", 50, 64, 60], [1, 1, "rise", 50, 52, 70], [2, 2, "glow", 50, 47, 60], [2, 2, "petals", 50, 46, 90], [3, 3, "glow", 50, 54, 34], [4, 4, "glow", 55, 60, 22], [5, 5, "glow", 46, 58, 24], [6, 6, "glow", 46, 56, 14], [6, 6, "glow", 74, 34, 40], [7, 7, "glow", 50, 68, 70], [8, 8, "glow", 50, 64, 130], [9, 9, "glow", 50, 60, 120], [10, 10, "glow", 39, 53, 18], [10, 10, "glow", 50, 57, 50], [11, 11, "glow", 46, 58, 24], [12, 12, "glow", 50, 62, 66], [13, 99, "rise", 50, 60, 84], [13, 99, "petals", 50, 50, 90]]}}, "vimalakirti": {"fig": [7, 30, 88, 46], "sga": [40, 46], "mote": 12, "petal": 10, "np": 1, "st": {"fr": [[1, "vimalakirti_step2"], [7, "vimalakirti_step3"], [9, "vimalakirti"], [11, "vimalakirti_step4"]], "cam": {"1": [22, 60, 1.4], "2": [82, 54, 1.45], "4": [78, 54, 1.3], "5": [24, 60, 1.45], "6": [24, 58, 1.6], "7": [40, 48, 1.2], "9": [42, 42, 1.3], "10": [68, 58, 1.3], "11": [67, 56, 1.4], "12": [24, 59, 1.5]}, "ch": [], "fx": [[1, 1, "veil", 83, 57, 50], [1, 1, "glow", 22, 59, 40], [2, 2, "glow", 83, 50, 40], [4, 4, "glow", 83, 50, 34], [5, 5, "glow", 22, 60, 36], [6, 6, "glow", 22, 60, 60], [6, 6, "rise", 34, 56, 60], [7, 7, "glow", 34, 45, 90], [8, 8, "glow", 50, 55, 140], [9, 9, "glow", 41, 38, 50], [9, 10, "petals", 48, 56, 70], [11, 11, "glow", 66, 54, 40], [12, 12, "glow", 22, 58, 26], [13, 99, "glow", 50, 58, 130]]}}});
@@ -11359,7 +11728,12 @@ tabbar.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => go(b.da
     const y = scrollY; scrollTo(scrollX, y + 1); scrollTo(scrollX, y); pin();
   }, 120));
 })();
-addEventListener('hashchange', () => { const h = location.hash.slice(1); const v = SUBVIEWS.includes(h) ? h : (h === 'study' && sess ? 'study' : 'home'); if (v !== view) { view = v; if (v !== 'study') sess = null; render(); } });
+// 按瀏覽器的返回鍵（或手機右滑返回）換頁：上一頁開著的小卡、提示一起收掉，免得蓋住新的一頁
+function closePops() {
+  document.querySelectorAll('body > .hhint:not(.yaod)').forEach(x => x.remove());
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+}
+addEventListener('hashchange', () => { const h = location.hash.slice(1); const v = SUBVIEWS.includes(h) ? h : (h === 'study' && sess ? 'study' : 'home'); if (v !== view) { closePops(); view = v; if (v !== 'study') sess = null; render(); } });
 view = SUBVIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
 render();
 }
