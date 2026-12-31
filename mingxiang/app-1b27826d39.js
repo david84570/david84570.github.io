@@ -5844,7 +5844,7 @@ function addBonus(extra = ROUND) {
 const goalMsg = () => T(`今天的 ${S.daily} 題已經學完了，做得很好！想再學，按「繼續學」改成不限量。`, `You have finished today’s ${S.daily} new terms. Well done! To learn more, tap “Keep going” and switch to no limit.`);
 let sessFrom = 'home'; // 答題從哪一頁進來，結束就回那一頁
 function startSession(mode = 'mix') {
-  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky', 'path'].includes(view) ? view : 'home';
+  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky', 'path', 'logic'].includes(view) ? view : 'home';
   const old = roundOf(mode); // 上次沒走完的這一輪：接著走
   if (old) { sess = old; view = 'study'; location.hash = 'study'; nextQ(); return; }
   const p = plan();
@@ -6322,6 +6322,7 @@ function stats() {
   const days = Array.from({ length: 30 }, (_, i) => t - 29 + i);
   const max = Math.max(1, ...days.map(d => S.log[d] || 0));
   const wAll = wrongCards(), wWeak = wAll.filter(c => !isFixed(c)).length;
+  const wMore = WSEG.filter(([k]) => (k === 'road' ? !!ROAD_SRC && roadAnyMiss() : k === 'logic' && !!LOGIC_SRC && lgMisses().length)), wAlso = wMore.map(x => T(x[1], x[2])).join(T('、', ', '));
   const weak = wAll.filter(c => !isFixed(c)).sort((a, b) => S.cards[b.id].w - S.cards[a.id].w);
   const sync = (isEn() ? { synced: 'Progress is saved to your Claude account; phone and computer see the same copy.', local: 'Progress is saved in this device\'s browser.', error: 'Cannot reach your account right now; progress is kept on this device and will sync next time.' }
     : { synced: '進度已存到你的 Claude 帳號，手機和電腦看到的是同一份。', local: '進度存在這台裝置的瀏覽器裡。', error: '暫時連不上帳號，進度先存在這台裝置，下次開啟會再同步。' })[syncState];
@@ -6334,8 +6335,8 @@ function stats() {
     <p class="h2">${T('近三十天', 'Last 30 days')}</p>
     <div class="heat" aria-label="${T('近三十天每日答題量', 'Questions answered per day, last 30 days')}">${days.map(d => { const v = S.log[d] || 0; return `<i title="${v} ${T('題', 'answered')}" style="${v ? `background:color-mix(in srgb,var(--accent) ${25 + 75 * v / max}%,transparent)` : ''}"></i>`; }).join('')}</div>
     <p class="h2">${T('錯題本', 'Missed questions')}</p>
-    ${wAll.length ? `<button class="wentry" id="wgo"><span><b>${T(`${wWeak} 題待加強`, `${wWeak} to work on`)}</b><small>${T(`共 ${wAll.length} 題答錯過・依書分類、可以專練`, `${wAll.length} missed in all · sorted by book, ready to drill`)}</small></span><span class="go" aria-hidden="true">›</span></button>
-    ${weak.slice(0, 3).map(c => `<div class="weak"><b>${esc(label(c))}</b><span>${T(`錯 ${S.cards[c.id].w} 次`, `missed ${S.cards[c.id].w}×`)}</span></div>`).join('')}` : `<p class="empty">${T('還沒有答錯的紀錄', 'No misses yet')}</p>`}
+    ${wAll.length ? `<button class="wentry" id="wgo"><span><b>${T(`${wWeak} 題待加強`, `${wWeak} to work on`)}</b><small>${T(`共 ${wAll.length} 題答錯過・依書分類、可以專練`, `${wAll.length} missed in all · sorted by book, ready to drill`)}${wAlso ? `<br>${T(`另有${wAlso}的錯題`, `Also: ${wAlso}`)}` : ''}</small></span><span class="go" aria-hidden="true">›</span></button>
+    ${weak.slice(0, 3).map(c => `<div class="weak"><b>${esc(label(c))}</b><span>${T(`錯 ${S.cards[c.id].w} 次`, `missed ${S.cards[c.id].w}×`)}</span></div>`).join('')}` : wAlso ? `<button class="wentry" id="wgo"><span><b>${T('打開錯題本', 'Open missed questions')}</b><small>${T(`有${wAlso}的錯題`, `From: ${wAlso}`)}</small></span><span class="go" aria-hidden="true">›</span></button>` : `<p class="empty">${T('還沒有答錯的紀錄', 'No misses yet')}</p>`}
     ${plusEntries()}
     <p class="note">${sync}</p>
     <details class="backup" id="bkbox" ${openBackup || needBackup() ? 'open' : ''}><summary>${T('備份或搬移進度', 'Back up or move progress')}</summary>
@@ -6354,7 +6355,7 @@ function stats() {
   bindScope(stats);
   app.querySelector('#skygo')?.addEventListener('click', () => openSky('stats'));
   app.querySelectorAll('[data-plus]').forEach(b => b.onclick = () => (b.dataset.plus === 'games' ? openGames('stats') : go(b.dataset.plus)));
-  app.querySelector('#wgo')?.addEventListener('click', () => go('wrong'));
+  app.querySelector('#wgo')?.addEventListener('click', () => openWrong('stats', wAll.length ? 'cards' : wMore[0][0]));
   app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lvl = +b.dataset.lv; lvOpen = null; go('level'); });
   bindBackup();
   if (openBackup) { openBackup = false; requestAnimationFrame(() => app.querySelector('#bkbox')?.scrollIntoView({ block: 'start' })); } // go() 會先捲回頂端，下一格再捲到備份區
@@ -6369,11 +6370,13 @@ const bkName = id => { const b = bookById[id] || DATA.decks.find(d => d.id === i
 function startDrill(ids) {
   const round = shuffle(ids).slice(0, ROUND);
   if (!round.length) return;
-  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky', 'path'].includes(view) ? view : 'home';
+  sessFrom = ['wrong', 'fav', 'level', 'again', 'stats', 'me', 'books', 'dict', 'daily', 'sky', 'path', 'logic'].includes(view) ? view : 'home';
   sess = { queue: round, total: round.length, done: 0, right: 0, wrong: new Set(), learned: new Set(), cur: null, answered: false, free: true };   // 專練不動複習排程
   view = 'study'; location.hash = 'study'; nextQ(); scrollTo(0, 0);
 }
 function wrong() {
+  if (wSeg === 'road' && ROAD_SRC) return wRoad();   // 論場、邏輯兩段在 logic_miss.js
+  if (wSeg === 'logic' && LOGIC_SRC) return wLogic();
   const all = wrongCards(), fixedN = all.filter(isFixed).length, weakN = all.length - fixedN;
   const list = all.filter(c => wFil === 'all' || (wFil === 'fixed') === isFixed(c));
   const byW = (a, b) => st(b.id).w - st(a.id).w || (st(b.id).wt || st(b.id).t) - (st(a.id).wt || st(a.id).t);
@@ -6399,14 +6402,14 @@ function wrong() {
     }).join('');
   } else body = list.sort(wSort === 'recent' ? byT : byW).map(item).join('');
   const chip = (k, v, cur, n) => `<button class="${cur === v ? 'on' : ''}" data-${k}="${v}">${n}</button>`;
-  app.innerHTML = `<button class="wback" id="wback">‹ ${T('進度', 'Progress')}</button><h1>${T('錯題本', 'Missed questions')}</h1>
+  app.innerHTML = `${wHead()}
     <div class="stats3"><div class="stat"><b>${all.length}</b><small>${T('答錯過', 'missed')}</small></div><div class="stat"><b style="color:var(--bad)">${weakN}</b><small>${T('待加強', 'to work on')}</small></div><div class="stat"><b style="color:var(--ok)">${fixedN}</b><small>${T('已改正', 'fixed')}</small></div></div>
     <p class="note">${T('答錯的題目會退回「剛學」；之後再答對、升到「熟悉中」，就算改正，移到「已改正」。', 'A missed question drops back to "just learned"; once you answer it right again and it reaches "familiar", it counts as fixed.')}</p>
     ${weakN ? `<button class="big" id="wall">${T(`專練待加強的錯題（${Math.min(weakN, ROUND)} 題）`, `Drill questions to work on (${Math.min(weakN, ROUND)})`)}</button>` : ''}
     <div class="filters" role="group" aria-label="${T('篩選', 'Filter')}" style="margin-top:18px">${chip('wf', 'weak', wFil, T(`待加強 ${weakN}`, `To work on ${weakN}`))}${chip('wf', 'fixed', wFil, T(`已改正 ${fixedN}`, `Fixed ${fixedN}`))}${chip('wf', 'all', wFil, T(`全部 ${all.length}`, `All ${all.length}`))}</div>
     <div class="filters sub" role="group" aria-label="${T('排列', 'Sort')}">${chip('ws', 'book', wSort, T('依書分類', 'By book'))}${chip('ws', 'most', wSort, T('最常錯', 'Most missed'))}${chip('ws', 'recent', wSort, T('最近錯', 'Most recent'))}</div>
     ${body}`;
-  app.querySelector('#wback').onclick = () => go('stats');
+  wSegBind();
   app.querySelector('#wall')?.addEventListener('click', () => startDrill(all.filter(c => !isFixed(c)).sort(byW).map(c => c.id)));
   app.querySelectorAll('[data-wf]').forEach(b => b.onclick = () => { wFil = b.dataset.wf; wOpen = null; wrong(); });
   app.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { wSort = b.dataset.ws; wOpen = null; wrong(); });
@@ -6489,7 +6492,7 @@ function syncTabs() {
   if (typeof ambStop === 'function' && view !== 'rebirth' && view !== 'garden') ambStop();
   if (typeof chantStop === 'function' && view !== 'home') chantStop(); // 離開首頁就停念佛音效 // 離開往生延生堂、禪園就停聲音
   document.body.classList.toggle('onhero', view === 'home' && !!S.onboarded);
-  tabbar.querySelectorAll('button').forEach(b => { const on = b.dataset.v === (['judge', 'road', 'games', 'gord', 'gmatch', 'gwho'].includes(view) ? gmFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' || view === 'path' ? 'books' : view === 'daily' ? 'home' : view); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  tabbar.querySelectorAll('button').forEach(b => { const on = b.dataset.v === (['judge', 'road', 'games', 'gord', 'gmatch', 'gwho', 'logic', 'logicq'].includes(view) ? gmFrom : ['wrong', 'level', 'fav', 'again'].includes(view) ? 'stats' : view === 'library' || view === 'path' ? 'books' : view === 'daily' ? 'home' : view); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
 function render() {
   syncTabs();
@@ -6814,7 +6817,10 @@ const SHOP_DEF = { gift: 0, scene: 'desert', frame: '', sound: '', lamp: 0, spen
 // 同一個物件一直用下去（只補缺的欄位），免得各處拿到不同的副本
 function shopS() { const s = S.shop && typeof S.shop === 'object' ? S.shop : (S.shop = {}); if (!Array.isArray(s.own)) s.own = []; for (const k in SHOP_DEF) if (s[k] == null) s[k] = SHOP_DEF[k]; if (!s.of || typeof s.of !== 'object' || Array.isArray(s.of)) s.of = {}; if (!Array.isArray(s.tab)) s.tab = []; if (!Array.isArray(s.dlog)) s.dlog = []; return s; }
 const meritBadges = () => Object.values(S.badges || {}).reduce((a, b) => a + (MERIT_BADGE[b.l] || 0), 0);
-const meritEarned = () => (shopS().gift || 0) + (shopS().study || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + joyBonus() + ((S.hall && S.hall.days) || 0);
+// 邏輯訓練：每題第一次答對 1 點，一段做到 goal 題再加 10 點。直接從紀錄算，兩支手機合併不會重複；goal 是固定數字，以後加題也不會扣回
+const MERIT_LOGIC_UNIT = 10;
+const meritLogic = () => { const q = (S.logic && S.logic.q) || {}, ok = i => q[i] && q[i][0] > 0; return Object.keys(q).filter(ok).length + LOGIC_UNITS.filter(u => u.goal && u.ids.filter(ok).length >= u.goal).length * MERIT_LOGIC_UNIT; };
+const meritEarned = () => (shopS().gift || 0) + meritLogic() + (shopS().study || 0) + meritBadges() + MERIT_GOAL * ((S.goal && S.goal.n) || 0) + ((S.msrv && S.msrv.g) || 0) + ((S.msrv && S.msrv.r) || 0) + joyBonus() + ((S.hall && S.hall.days) || 0);
 const meritBal = () => Math.max(0, meritEarned() - shopS().spent);
 const owns = (cls, key) => key === '' || (cls === 'sc' && (key === 'desert' || key === 'lotus')) || (cls === 'fr' && frameEarned(key)) || shopS().own.includes(cls + ':' + key);
 function meritSpend(n) { const s = shopS(); if (meritBal() < n) return false; s.spent += n; save(); if (typeof msSoon === 'function') msSoon(); return true; }
@@ -7254,7 +7260,13 @@ function markRedo(l, cards) {
   const p = bkObj(l), had = Object.entries(bkObj(cards)).filter(([, c]) => bkNum(bkObj(c).r) >= 1).map(([id]) => id);
   return !l || !had.length || Object.values(bkObj(p.won)).some(v => bkNum(v)) ? l : { ...p, redo: 1, had: bkUnion(p.had, had) };
 }
+// 邏輯訓練 S.logic（logic_open.js）：次數取多的；最後錯成哪一類跟著較晚的答錯時間，同一時刻取字母較後的。誰併誰結果都一樣
+function mergeLogic(l, r) {
+  const a = bkObj(bkObj(l).q), b = bkObj(bkObj(r).q), row = x => { const v = bkArr(x); return [bkNum(v[0]), bkNum(v[1]), bkNum(v[2]), String(v[3] || '').slice(0, 12)]; };
+  return { q: Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => { const x = row(a[k]), y = row(b[k]), z = y[2] > x[2] || (y[2] === x[2] && y[3] > x[3]) ? y : x; return [k, [Math.max(x[0], y[0]), Math.max(x[1], y[1]), z[2], z[3]]]; })) };
+}
 function mergeMore(r, newer) {
+  if (r.logic) S.logic = mergeLogic(S.logic, r.logic);
   if (r.shop) S.shop = mergeShop(shopS(), bkObj(r.shop), newer);
   for (const k of ['use', 'bestStreak', 'szGoal', 'lvSeen', 'msInit', 'bk']) if (r[k] != null) S[k] = Math.max(bkNum(S[k]), bkNum(r[k]));
   for (const k of ['msrv', 'jtier', 'zu', 'dbt']) if (r[k]) S[k] = bkMaxMap(S[k], r[k]);
@@ -9709,7 +9721,7 @@ function arnReview(ids, o) {
 }
 
 /* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
-const ROAD_SRC = "art/road-35fbe86536.js", roadStage = arnStage;
+const ROAD_SRC = "art/road-5d0d93aa47.js", roadStage = arnStage;
 let roadTo = 'play', roadJob;
 const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
@@ -9790,6 +9802,7 @@ function gamesPage() {
   app.innerHTML = `<button class="wback" id="gmb">‹ ${gmFrom === 'stats' ? T('進度', 'Progress') : T('首頁', 'Home')}</button><h1>${T('小遊戲', 'Games')}</h1>
     <button class="gmhero" data-gm="debate"${wkArt('tower/gate') ? ` style="--gmbg:url('${wkArt('tower/gate')}')"` : ''}><span><b>${T('辯論', 'Debate')}</b><small>${T('走進那爛陀寺，一層一層往上論', 'Walk into Nālandā and debate your way up')}</small></span><i aria-hidden="true">›</i></button>
     <div class="gmlist">
+      ${LOGIC_SRC ? row('logic', T('邏輯訓練', 'Logic practice'), T('拆開一個推論，看理由站不站得住', 'Take an argument apart and test its reason'), lgLine() && `<em>${lgLine()}</em>`) : ''}
       ${row('gord', T('次第排順序', 'Put them in order'), T('十二因緣、九次第定、十地……拖一拖，排回原來的次第', 'Twelve links, nine attainments, ten grounds: drag each back into its place'), best('ord', n => T(`最多排對 ${n} 組`, `Best: ${n} sets`)))}
       ${row('gmatch', T('連連看', 'Match up'), isEn() ? 'Sixteen tiles, eight pairs: terms with meanings, or Sanskrit with English' : '十六格八對：名相配意思，或中文配英文', best('mt', n => T(`最快 ${n} 秒`, `Fastest: ${n} s`)))}
       ${row('gwho', T('這是哪一家？', 'Which school?'), T('同一個名相，唯識、俱舍、南傳說法不同。看敘述，認出是誰說的', 'One term, three accounts. Read a statement and tell who says it'), best('who', n => T(`最高 ${n}／${GM_WHO_N}`, `Best: ${n} of ${GM_WHO_N}`)))}
@@ -9797,7 +9810,7 @@ function gamesPage() {
     <label class="gmfree"><input type="checkbox" id="gmfree"${gmTimed() ? '' : ' checked'}><span>${T('排順序和連連看不限時，慢慢玩', 'No time limit for ordering and matching')}</span></label>`;
   app.querySelector('#gmb').onclick = () => go(gmFrom);
   app.querySelector('#gmfree').onchange = e => gmSave({ free: e.target.checked ? 1 : 0 });
-  app.querySelectorAll('[data-gm]').forEach(x => x.onclick = () => (x.dataset.gm === 'debate' ? openDebate('games') : go(x.dataset.gm)));
+  app.querySelectorAll('[data-gm]').forEach(x => x.onclick = () => (x.dataset.gm === 'debate' ? openDebate('games') : x.dataset.gm === 'logic' ? openLogic('games') : go(x.dataset.gm)));
 }
 
 /* ---------- 次第排順序 ---------- */
@@ -10031,7 +10044,7 @@ const QBG_ONE = new Set(['bodhi', 'vulture', 'potalaka', 'duobao', 'yuhua', 'cav
 const QBG_POS = { nalanda: 52, debate: 52, dana: 52, yuhua: 66, tusita: 48, yaoshi: 46, guanyin: 60, sukhavati: 56, dizang: 58, bodhi: 56, wenshu: 54, puxian: 54, potalaka: 58, duobao: 64, vimalakirti: 62 }; // 結束頁裁切的上下位置（%），沒寫的是 50
 const qbgArt = k => (typeof A3 === 'object' && A3 && A3[k]) || '';
 function qbg() {
-  const root = document.documentElement, game = gmScene(view), key = game || sceneKey(), hue = SCENE_HUE[key], on = !!hue && (!!game || view === 'study' || view === 'done'); // 小遊戲各有自己的場景（games.js）
+  const root = document.documentElement, game = gmScene(view), key = game || sceneKey(), hue = SCENE_HUE[key], on = !!hue && (!!game || view === 'study' || view === 'done' || view === 'logicq'); // 小遊戲各有自己的場景（games.js）
   root.classList.toggle('qz', on); gmBackdrop(game);
   if (!on) { root.classList.remove('qask'); return; }
   const cur = view === 'study' && sess && sess.cur, art = qbgArt('quiz/' + key);
@@ -10336,6 +10349,229 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .hpills{display:flex;gap:7px}.ptpill svg{width:18px;height:18px;flex:none}@media (max-width:359px){.ptpill span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .ptfin{margin:18px 0 6px}.ptfin p{margin:0 0 10px;font-size:16px;text-align:center}
 @media (min-width:900px){.ptbr{display:block}.ptrow{min-height:78px}}
+</style>`);
+
+/* ---------- 邏輯訓練（因明）：入口、解鎖、紀錄 ----------
+   一張安靜的練習紙：一次拆一個論式，沒有人物、沒有命、不計時。題目和拆解畫面在 art/logic-*.js（logic.js），開始做題才下載。
+   紀錄 S.logic = { q: { 題號: [答對次數, 答錯次數, 最後答錯時間, 最後錯成哪一類（後來答對了，後面加「+」）] } }，合併在 backup.js；不進複習排程。
+   解鎖不另外存，看學習紀錄：某一冊有銅章，或現在每張都答對過（獎章只在開 app 和一回合結束時才記，只看獎章會慢一步）。 */
+const LOGIC_SRC = "art/logic-bd5b6ee53c.js", LOGIC_UNITS = [{"id":"trial","t":["試玩三題","Three to try"],"s":["先拆三個論式看看","Take three arguments apart"],"ids":["lt01","lt02","lt03"],"ty":"Cwd","cards":{}},{"id":"mark","goal":24,"t":["辨名相","Terms at work"],"s":["一個詞在論式裡做什麼","What a term is doing in an argument"],"need":"rzl","ids":["lm01","lm02","lm03","lm04","lm05","lm06","lm07","lm08","lm09","lm10","lm11","lm12","lm13","lm14","lm15","lm16","lm17","lm18","lm19","lm20","lm21","lm22","lm23","lm24","lm41","lm43","lm53","lm32","lm36","lm27","lm54","lm49","lm30","lm46","lm47","lm50","lm33","lm34","lm29","lm52","lm40","lm38","lm26","lm28","lm44","lm37","lm45","lm51","lm42","lm31","lm39","lm35","lm25","lm48"],"ty":"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm","cards":{"lm15":["zml18"],"lm16":["zml18"],"lm22":["zml22","zml24"],"lm23":["zml24","zml25"],"lm24":["zml27"],"lm50":["zml13"],"lm48":["zml22"]}},{"id":"three","goal":29,"t":["立三相","The three marks"],"s":["找出站得住的理由","Find the reason that holds"],"need":"rzl","ids":["lh01","lh02","lh03","lh04","lh05","lh06","lh07","lh08","lh09","lh10","lh11","lh12","lh13","lh14","lh15","lh16","lh17","lh18","lh19","lh20","lh21","lh22","lh23","lh24","lh25","lh26","lh27","lh28","lh29","lh44","lh41","lh47","lh59","lh33","lh39","lh49","lh53","lh34","lh46","lh48","lh36","lh56","lh40","lh45","lh42","lh51","lh38","lh37","lh57","lh55","lh50","lh31","lh43","lh58","lh54","lh52","lh35","lh32","lh60"],"ty":"DDDDDDDDDDDDDDDDDCCCCCCCCCCCCCDDDCDDDCDDCDDDCDCCDDDDCDDDCDD","cards":{"lh21":["jc34"],"lh28":["gsy04"],"lh29":["gsy04"]}},{"id":"fault","goal":33,"t":["找過失","Find the fault"],"s":["看出理由錯在哪一相","See which mark fails"],"need":"rzl","ids":["lf01","lf02","lf03","lf04","lf05","lf06","lf07","lf08","lf09","lf10","lf11","lf12","lf13","lf14","lf15","lf16","lf17","lf18","lf19","lf20","lf21","lf22","lf23","lf24","lf25","lf26","lf27","lf28","lf29","lf30","lf31","lf32","lf33","lf56","lf59","lf79","lf49","lf95","lf60","lf73","lf81","lf50","lf69","lf80","lf74","lf77","lf75","lf53","lf48","lf84","lf70","lf47","lf65","lf86","lf58","lf72","lf87","lf66","lf90","lf94","lf67","lf85","lf62","lf45","lf57","lf78","lf83","lf71","lf63","lf43","lf88","lf64","lf82","lf44","lf54","lf91","lf96","lf68","lf92","lf89","lf46","lf52","lf76","lf55","lf51","lf61","lf93"],"ty":"ccccccccccccddddddddddddddddddwwwwwcwdwocwocooowwcowocwocoddocowwocoowcocwwddoddwwowwod","cards":{}},{"id":"build","t":["自己立量","Build your own"],"s":["自己組宗、因、喻","Put thesis, reason and example together"],"need":"zml","ids":[],"ty":"","cards":{}}], LG_LEG = 10, LG_RATE = 5;   // 一次學幾張；答過幾次才寫答對率
+// 學完某幾冊才開的單元都可以用：還差幾張。lv 1 銅、2 銀、3 金
+const needLeft = (book, lv = 1) => ((badgeOf(book) || {}).l >= lv ? 0 : (cardsOfBook[book] || []).filter(id => cardLv(id) < lv).length);
+const lgQ = () => (S.logic && typeof S.logic === 'object' && S.logic.q && typeof S.logic.q === 'object' ? S.logic.q : {});
+const lgStat = u => { const q = lgQ(), seen = u.ids.filter(i => q[i]); return { n: u.ids.length, ok: seen.filter(i => q[i][0] > 0).length, r: seen.reduce((a, i) => a + q[i][0], 0), w: seen.reduce((a, i) => a + q[i][1], 0) }; };
+const lgOpen = u => !u.need || !needLeft(u.need);
+function lgMark(id, k) { // k：'' 答對，否則是錯成哪一類
+  const q = lgQ(), o = q[id] || [0, 0, 0, ''], e = meritEarned();
+  S.logic = { ...(S.logic || {}), q: { ...q, [id]: k ? [o[0], o[1] + 1, Date.now(), k] : [o[0] + 1, o[1], o[2], o[3] && !o[3].endsWith('+') ? `${o[3]}+` : o[3]] } };
+  shopS().seenE += meritEarned() - e; save();   // 這裡得的福報，不混進下一回合背卡的「福報 +N」
+}
+// 要先認得幾張名相的題，還沒學過就先不出；下一題先找還沒答對過的
+const lgReady = u => u.ids.filter(i => ((u.cards || {})[i] || []).every(c => cardLv(c) >= 1));
+const lgLack = u => [...new Set(u.ids.flatMap(i => (u.cards || {})[i] || []))].filter(c => cardLv(c) < 1);
+const lgSolved = i => (lgQ()[i] || [0])[0] > 0;
+const lgNext = (u, id) => { const a = lgReady(u), k = a.indexOf(id); return [...a.slice(k + 1), ...a.slice(0, Math.max(0, k))].find(i => !lgSolved(i)) || a[k + 1] || ''; };
+const lgGo = u => { const a = lgReady(u); lgAt = { u: u.id, id: a.find(i => !lgSolved(i)) || a[0] }; go('logicq'); };
+const LG_NUM = ['一', '二', '三', '四'];
+const lgLine = () => { // 小遊戲那一格的狀態
+  const t = LOGIC_UNITS[0], s = lgStat(t), need = LOGIC_UNITS.find(u => u.ids.length && u.need && needLeft(u.need));
+  if (s.ok < s.n) return T(`試玩 ${s.ok}／${s.n}`, `Try it: ${s.ok} of ${s.n}`);
+  const now = LOGIC_UNITS.slice(1).find(u => u.ids.length && lgOpen(u) && lgStat(u).ok < u.ids.length); if (now) return `${T(...now.t)} ${lgStat(now).ok}／${now.ids.length}`;
+  return need ? T(`再學 ${needLeft(need.need)} 張，開下一段`, `${needLeft(need.need)} more cards open the next part`) : LOGIC_UNITS.some(u => !u.ids.length) ? T('下一段編寫中', 'Next part being written') : '';
+};
+const LG_CARDS = '*';   // 這一輪只學幾張名相，不是一整冊
+let lgFrom = 'games', lgJob, lgApp, lgAt = null, lgLoad = 0;
+const openLogic = from => { lgFrom = from; go('logic'); };
+
+function logicPage() {
+  const trial = LOGIC_UNITS[0], s = lgStat(trial), rest = LOGIC_UNITS.slice(1), names = b => esc(bkName(b));
+  const locks = [...new Set(rest.map(u => u.need))];
+  const row = (u, i) => { const st = lgStat(u), open = lgOpen(u), n = LG_NUM[i];
+    const on = open && st.n, lack = on ? lgLack(u) : [], wait = u.ids.length - lgReady(u).length, tag = on ? 'button' : 'div';
+    return `<li class="${on ? 'on' : ''}"><${tag} class="lgrow"${on ? ` data-unit="${u.id}"` : ''}><i aria-hidden="true">${T(n, i + 1)}</i><span><b>${T(...u.t)}</b><small>${T(...u.s)}</small></span><em>${!st.n ? T('題目編寫中', 'Being written') : open ? `${st.ok}／${st.n}${st.r + st.w >= LG_RATE ? `<small>${T(`答對率 ${Math.round(st.r / (st.r + st.w) * 100)}%`, `${Math.round(st.r / (st.r + st.w) * 100)}% right`)}</small>` : ''}` : T(`${st.n} 題`, `${st.n} questions`)}</em>${on ? '<i class="go" aria-hidden="true">›</i>' : ''}</${tag}>${lack.length ? `<button class="lgmore" data-lack="${u.id}">${T(`有 ${wait} 題要先學 ${lack.length} 張名相`, `${wait} questions need ${lack.length} cards first`)}<b>${T('去學', 'Study')}</b></button>` : ''}</li>`; };
+  const weak = lgWeak(), bad = lgMisses().filter(x => !x.fixed).length;
+  const again = s.ok >= s.n && rest.some(u => u.ids.length && lgOpen(u));   // 試玩做完、後面也打開了：試玩移到最下面
+  app.innerHTML = `<button class="wback" id="lgb">‹ ${lgFrom === 'games' ? T('小遊戲', 'Games') : T('返回', 'Back')}</button><h1>${T('邏輯訓練', 'Logic practice')}</h1>
+    <p class="lgsub">${T('把一個推論拆開，看理由站不站得住。不扣命，不計時。', 'Take an argument apart and see whether its reason holds. No lives, no timer.')}</p>
+    ${weak ? lgWeakBox(weak) : ''}${bad ? `<button class="lgbook" id="lgbook"><span>${T(`錯題本：${bad} 題待加強`, `Missed questions: ${bad} to work on`)}</span><i aria-hidden="true">›</i></button>` : ''}
+    <section class="lgtry${again ? ' end' : ''}"><small>${T('不用先學', 'No study needed')}</small><h2>${T(...trial.t)}</h2><p>${s.ok >= s.n ? T('三題都答對過了，想再拆一次也可以。', 'You have solved all three. You can take them apart again.') : T('一個理由要過三關，才算站得住。', 'A reason must pass three tests before it holds.')}</p>
+      <span class="lgdots" role="img" aria-label="${T(`答對過 ${s.ok}／${s.n}`, `${s.ok} of ${s.n} solved`)}">${trial.ids.map(i => `<i class="${(lgQ()[i] || [0])[0] ? 'ok' : ''}"></i>`).join('')}</span>
+      <button class="${weak ? 'more' : 'big'}" id="lgtry">${s.ok >= s.n ? T('再拆一次', 'Go again') : s.ok || s.w ? T('接著做', 'Continue') : T('開始', 'Start')}</button></section>
+    ${locks.map(b => { const left = needLeft(b), us = rest.filter(u => u.need === b);
+      return `<section class="lgsec"><h2>${left ? T(`學完《${names(b)}》就打開`, `Opens after “${names(b)}”`) : T(`《${names(b)}》學完了`, `“${names(b)}” finished`)}</h2>
+      <ol>${us.map(u => row(u, rest.indexOf(u))).join('')}</ol>
+      ${left ? `<button class="lgneed" data-need="${esc(b)}"><span>${T(`還差 ${left} 張`, `${left} cards to go`)}</span><b>${T('去學', 'Study')}</b><i aria-hidden="true">›</i></button>` : ''}</section>`; }).join('')}`;
+  if (again) app.append(app.querySelector('.lgtry'));
+  app.querySelectorAll('[data-unit]').forEach(x => x.onclick = () => lgGo(LOGIC_UNITS.find(u => u.id === x.dataset.unit)));
+  app.querySelectorAll('[data-lack]').forEach(x => x.onclick = () => lgStudyCards(lgLack(LOGIC_UNITS.find(u => u.id === x.dataset.lack)).slice(0, LG_LEG)));
+  app.querySelector('#lgb').onclick = () => (lgFrom === 'games' ? go('games') : go('home'));
+  app.querySelector('[data-weak]')?.addEventListener('click', () => lgRun(weak.ids, 'logic', 'weak'));
+  app.querySelector('#lgbook')?.addEventListener('click', () => openWrong('logic', 'logic'));
+  app.querySelector('#lgtry').onclick = () => lgGo(trial);
+  app.querySelectorAll('[data-need]').forEach(x => x.onclick = () => lgStudy(x.dataset.need));
+}
+// 去學那一冊：放進書櫃，接著學還沒答對過的
+function lgStudy(book) {
+  if (!isOnBook(book)) setBooks([...S.books, book]);
+  lgStudyCards((cardsOfBook[book] || []).filter(id => cardLv(id) < 1).slice(0, LG_LEG), book);
+}
+// 只學指定的幾張：不把整冊放進書櫃
+function lgStudyCards(ids, book) {
+  if (!ids.length) return;
+  const need = book ? [book] : Object.keys(cardsOfBook).filter(b => cardsOfBook[b].some(id => ids.includes(id)));
+  if (bkLack(need).length) undoToast(T('正在下載這一冊…', 'Downloading this book…'));
+  const job = ++lgLoad, scr = app.firstElementChild, live = () => job === lgLoad && view === 'logic' && scr.isConnected;
+  bkEnsure(need).then(() => { if (live()) { document.querySelector('.utoast')?.remove(); startDrill(ids); if (sess) sess.lgBook = book || LG_CARDS; } },
+    () => live() && undoToast(T('還沒下載，請確認網路，再按一次。', 'Not downloaded yet. Check your connection and try again.')));
+}
+const logicLoad = () => (lgJob ||= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = LOGIC_SRC; s.onload = ok; s.onerror = () => { s.remove(); lgJob = null; no(new Error('logic')); }; document.head.append(s);
+}).then(() => { lgApp = MX_LOGIC({ app, T, isEn, esc, gl, toggleLang: () => { toggleLang(); render(); document.getElementById('lgl')?.focus({ preventScroll: true }); }, mark: lgMark, units: LOGIC_UNITS, next: lgNext, close: () => go(lgAt && lgAt.back || 'logic'), redo: ids => lgRun(ids, lgAt.back, 'redo') }); }));
+function logicQPage() {
+  if (!lgAt) { view = 'logic'; history.replaceState(null, '', '#logic'); return render(); }   // 重新整理：回到單元頁
+  if (lgApp) return lgApp(lgAt);
+  const ask = (p, bad) => { app.innerHTML = `<p class="empty" role="${bad ? 'alert' : 'status'}">${p}</p>${bad ? `<button class="big">${T('再試一次', 'Try again')}</button>` : ''}<button class="more">${T('返回', 'Back')}</button>`; app.querySelector('.more').onclick = () => go('logic'); if (bad) app.querySelector('.big').onclick = logicQPage; };
+  ask(T('正在打開題目…', 'Opening the questions…'));
+  logicLoad().then(() => view === 'logicq' && lgApp(lgAt), () => view === 'logicq' && ask(T('還沒下載，請確認網路。', 'Not downloaded yet. Check your connection.'), 1));
+}
+if (LOGIC_SRC) {
+  VIEWS.logic = logicPage; VIEWS.logicq = logicQPage; SUBVIEWS.push('logic', 'logicq');
+  // 做完一輪：從這裡去學的，或剛好把需要的那一冊學完，帶回來
+  onFinish.push(() => {
+    if (!sess) return;
+    const from = sessFrom === 'logic', bad = new Set(sess.wrong || []), ready = b => LOGIC_UNITS.some(u => u.need === b && u.ids.length);
+    // 剛學完：這一冊沒有剩下的，而且這回合有第一次答對的卡
+    const done = b => !needLeft(b) && (sess.hist || []).some(id => cardsOfBook[b].includes(id) && !bad.has(id) && (S.cards[id] || {}).r === 1);
+    const book = sess.lgBook || [...new Set(LOGIC_UNITS.map(u => u.need).filter(Boolean))].find(b => ready(b) && done(b));
+    if (!book) return;
+    const cards = book === LG_CARDS, left = cards ? 0 : needLeft(book), box = document.createElement('section'); box.className = 'ptfin'; box.id = 'lgfin';
+    box.innerHTML = `<p>${cards ? T('學會的名相，已經有題目可以用上了。', 'The terms you have learned now open more questions.') : left ? T(`《${esc(bkName(book))}》還差 ${left} 張。`, `“${esc(bkName(book))}”: ${left} cards to go.`) : ready(book) ? T('這一冊學完了，邏輯訓練打開了下一段。', 'Book finished. The next part of Logic practice is open.') : T('這一冊學完了。後面的題目還在編寫。', 'Book finished. The next questions are still being written.')}</p><button class="${from ? 'big' : 'more'}" id="lgback">${T('回邏輯訓練', 'Back to Logic practice')}</button>`;
+    if (from) app.querySelectorAll('.big').forEach(x => { x.className = 'more'; });
+    const s3 = app.querySelector('.stats3'); if (s3) s3.after(box); else app.append(box);
+    box.querySelector('#lgback').onclick = () => openLogic(from ? lgFrom : 'home');
+  });
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+.lgsub{margin:4px 0 18px;font-size:16px;line-height:1.7;color:var(--ink-2);text-wrap:pretty}
+.lgtry{padding:18px 20px 20px;border-radius:18px;background:var(--surface);border-top:3px solid var(--accent)}.lgtry small{font-size:13px;color:var(--muted)}.lgtry h2{margin:2px 0;font:700 24px/1.35 var(--serif)}.lgtry p{margin:0 0 10px;font-size:16px;line-height:1.65;color:var(--ink-2)}
+.lgdots{display:flex;gap:8px;margin:0 0 14px}.lgdots i{width:26px;height:5px;border-radius:3px;background:var(--line)}.lgdots i.ok{background:var(--ok)}
+.lgsec{margin-top:28px}.lgsec h2{margin:0;font:700 18px/1.5 var(--serif)}.lgsec ol{list-style:none;margin:4px 0 0;padding:0}
+.lgtry.end{margin-top:30px}.lgsec li{border-bottom:1px solid var(--line);color:var(--ink-2)}.lgrow{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:8px 0;border:0;background:none;color:inherit;font:inherit;text-align:start}button.lgrow{cursor:pointer}button.lgrow:active{transform:scale(.99)}.lgrow:focus-visible,.lgmore:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}.lgrow .go{flex:none;font-style:normal;font-size:20px;color:var(--accent)}.lgmore{display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px 0 6px 40px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;text-align:start;cursor:pointer}.lgmore b{color:var(--accent);font-size:14px}.lgsec .lgrow>i:first-child{flex:none;width:26px;font:700 20px/1 var(--serif);text-align:center;color:var(--muted)}.lgsec .lgrow span{flex:1;min-width:0}.lgsec .lgrow b{display:block;font:700 18px/1.4 var(--serif);color:var(--ink)}.lgsec .lgrow small{display:block;font-size:14px;line-height:1.5}.lgsec .lgrow em{flex:none;font-style:normal;font-size:13px;color:var(--muted)}.lgsec .lgrow em{text-align:end}.lgsec .lgrow em small{font-size:12px}.lgsec li.on .lgrow>i{color:var(--accent)}
+.lgneed{display:flex;align-items:center;gap:8px;width:100%;min-height:50px;margin-top:10px;padding:8px 16px;border:0;border-radius:12px;background:var(--accent-soft);color:var(--ink);font:inherit;text-align:start;cursor:pointer}.lgneed span{flex:1}.lgneed b{color:var(--accent)}.lgneed i{font-style:normal;color:var(--accent)}.lgneed:active{transform:scale(.99)}.lgneed:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>`);
+
+/* ---------- 錯題本的「論場」「邏輯」兩段，和常錯專練 ----------
+   錯題本一頁三段，資料各自分開：學習在 S.cards（app.html 的 wrong()），論場在 S.debate_progress（規則在 road_rules.js），邏輯在 S.logic。
+   邏輯：答錯記下錯成哪一類；之後答對，那一類後面加「+」，算改正（logic_open.js 的 lgMark）。加號排在字母後面，兩支手機合併時改正的會留下。
+   一題屬於哪一類看單元清單的 ty，一題一個字母：c 不成、d 不定、w 相違、o 無過、m 辨名相；大寫是「選一個能成立的因」。 */
+const LG_KIND = { cheng: ['不成', 'Unestablished', 'unestablished'], ding: ['不定', 'Inconclusive', 'inconclusive'], wei: ['相違', 'Contradictory', 'contradictory'], ok: ['無過', 'No fault', 'faultless'], ming: ['辨名相', 'Terms at work', ''] };
+const LG_TY = { c: 'cheng', d: 'ding', w: 'wei', o: 'ok', m: 'ming' }, LG_NEAR = { cheng: 'ding', ding: 'wei', wei: 'ding', ok: 'ding' };   // 沒有明顯看成哪一類時，拿哪一類來對照
+const LG_LATE = 12, LG_DAYS = 30, LG_MAIN = 5, LG_SIDE = 3, LG_MIN = 3;   // 看最近幾題錯題、幾天內、專練幾題加幾題對照、少於幾題就不開
+const lgTy = (u, id) => (u.ty || '')[u.ids.indexOf(id)] || 'm';
+const lgIsPick = c => c !== c.toLowerCase();
+function lgMisses() {   // 新的在前
+  const q = lgQ(), out = [];
+  for (const u of LOGIC_UNITS) for (const id of u.ids) {
+    const x = q[id]; if (!x || !(x[1] > 0)) continue;
+    const c = lgTy(u, id), as = String(x[3] || '').replace('+', '');
+    // 選因題錯的是「把這一類當成站得住」，所以看他選了哪一類；其他題看這一題本來是哪一類
+    out.push({ id, u, w: x[1], t: x[2] || 0, k: lgIsPick(c) && LG_KIND[as] ? as : LG_TY[c.toLowerCase()], as: lgIsPick(c) ? 'pick' : as, fixed: String(x[3] || '').endsWith('+') });
+  }
+  return out.sort((a, b) => b.t - a.t);
+}
+const lgTop = xs => xs.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
+const lgMost = xs => { const n = lgTop(xs); return xs.reduce((a, x) => (a === undefined || n[x] > n[a] ? x : a), undefined); };   // 一樣多時取較新的
+function lgWeak() {   // 最近最常錯的一類；沒有哪一類錯到兩題、或都改正了，就沒有
+  const late = lgMisses().filter(x => Date.now() - x.t < LG_DAYS * 864e5).slice(0, LG_LATE), k = lgMost(late.map(x => x.k)), mine = late.filter(x => x.k === k);
+  if (mine.length < 2 || mine.every(x => x.fixed)) return null;   // 都改正了就不再提
+  const as = lgMost(mine.map(x => x.as)), ids = lgDrillIds(k, as);
+  return ids.length < LG_MIN ? null : { k, as, n: mine.length, of: late.length, ids };
+}
+const lgCan = () => LOGIC_UNITS.filter(lgOpen).flatMap(u => lgReady(u).map(id => ({ id, k: LG_TY[lgTy(u, id).toLowerCase()], pick: lgIsPick(lgTy(u, id)) })));
+// 這一類的題：還沒改正的先出，再來是沒做過的；夾幾題他容易看成的那一類，整組打散，才不會照著標題猜
+function lgDrillIds(k, as) {
+  const open = new Set(lgMisses().filter(x => !x.fixed).map(x => x.id)), all = lgCan(), has = x => all.some(y => y.k === x && !y.pick), side = k === 'ming' ? '' : LG_KIND[as] && as !== k && as !== 'ming' && has(as) ? as : LG_NEAR[k];
+  const mis = lgMisses().filter(x => x.k === k).map(x => x.id), rank = id => (open.has(id) ? 0 : lgSolved(id) ? 2 : 1);
+  const take = (list, n) => shuffle(list.map(x => x.id)).sort((a, b) => rank(a) - rank(b)).slice(0, n);
+  const main = take(all.filter(x => x.k === k || mis.includes(x.id)), side ? LG_MAIN : LG_MAIN + LG_SIDE);
+  return shuffle([...main, ...(side ? take(all.filter(x => x.k === side && !x.pick && !main.includes(x.id)), LG_SIDE) : [])]);
+}
+const lgWeakTxt = ({ k, as }) => { const [z, , e] = LG_KIND[k], b = LG_KIND[as];
+  return k === 'ming' ? T('常看錯一個詞在論式裡做什麼', 'You often misread what a term is doing') : as === 'pick' ? T(`常把${z}的因當成站得住`, `You often accept ${e} reasons`)
+    : as === k ? T(`常分不清是哪一種${z}`, `You often mix up the kinds of ${e} reason`) : T(`常把${z}看成${b ? b[0] : '別的'}`, `You often take ${e} reasons for ${b ? b[2] : 'other'} ones`); };
+function lgRun(ids, back, name) { if (ids.length) { lgAt = { list: ids, i: 0, id: ids[0], res: [], back, name }; go('logicq'); } }
+const lgDrill = back => { const w = lgWeak(); if (w) lgRun(w.ids, back, 'weak'); };
+const lgWeakBox = w => `<section class="lgweak"><small>${T('最近常錯', 'Lately')}</small><h2>${lgWeakTxt(w)}</h2><p>${T(`最近錯的 ${w.of} 題裡，有 ${w.n} 題是這一類。`, `${w.n} of your last ${w.of} misses are of this kind.`)}</p><button class="big" data-weak>${T(`常錯專練（${w.ids.length} 題）`, `Practise this (${w.ids.length})`)}</button></section>`;
+
+/* ---- 錯題本：三段 ---- */
+let wSeg = 'cards', wFrom = 'stats', wOpen2 = null, wFil2 = 'weak';
+const WSEG = [['cards', '學習', 'Study'], ['road', '論場', 'Debate'], ['logic', '邏輯', 'Logic']];
+const roadAnyMiss = () => Object.values((S.debate_progress || {}).w || {}).some(n => n > 0);
+const wSegsOn = () => WSEG.filter(([k]) => k === 'cards' || (k === 'road' ? !!ROAD_SRC : !!LOGIC_SRC));
+const wSegHtml = () => (wSegsOn().length < 2 ? '' : `<div class="seg wseg" role="radiogroup" aria-label="${T('哪裡的錯題', 'Where you missed them')}">${wSegsOn().map(([k, z, e]) => `<button role="radio" data-seg="${k}" aria-checked="${wSeg === k}" class="${wSeg === k ? 'on' : ''}">${T(z, e)}</button>`).join('')}</div>`);
+const wBackTxt = () => (wFrom === 'logic' ? T('邏輯訓練', 'Logic practice') : T('進度', 'Progress'));
+function openWrong(from, seg) { wFrom = from; wSeg = seg; wOpen2 = null; go('wrong'); }
+function wSegBind() {
+  app.querySelector('#wback').onclick = () => go(wFrom);
+  app.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { wSeg = b.dataset.seg; wOpen2 = null; wrong(); app.querySelector(`[data-seg="${wSeg}"]`)?.focus({ preventScroll: true }); });
+}
+const wHead = () => `<button class="wback" id="wback">‹ ${wBackTxt()}</button><h1>${T('錯題本', 'Missed questions')}</h1>${wSegHtml()}`;
+// 論場、邏輯兩段共用的版面。rows：[{ id, t 題目, w 錯幾次, fixed, g 分組, body() 打開後的內容 }]
+function wSegList({ rows, top, note, empty }) {
+  const bad = rows.filter(x => !x.fixed).length, show = rows.filter(x => wFil2 === 'all' || (wFil2 === 'fixed') === x.fixed), chip = (v, n) => `<button class="${wFil2 === v ? 'on' : ''}" data-wf2="${v}">${n}</button>`, groups = {};
+  show.forEach(x => (groups[x.g] ||= []).push(x));
+  const item = x => { const on = wOpen2 === x.id; return `<div class="wq${on ? ' open' : ''}"><button class="wqh" data-w2="${esc(x.id)}" aria-expanded="${on}"><span class="wqt">${esc(x.t)}</span><span class="wqn">${T(`錯 ${x.w} 次`, `missed ${x.w}×`)}${x.fixed ? `<i>${T('已改正', 'fixed')}</i>` : ''}</span></button>${on ? `<div class="wqd">${x.body()}</div>` : ''}</div>`; };
+  app.innerHTML = `${wHead()}${rows.length ? `<div class="stats3"><div class="stat"><b>${rows.length}</b><small>${T('答錯過', 'missed')}</small></div><div class="stat"><b style="color:var(--bad)">${bad}</b><small>${T('待加強', 'to work on')}</small></div><div class="stat"><b style="color:var(--ok)">${rows.length - bad}</b><small>${T('已改正', 'fixed')}</small></div></div>
+    <p class="note">${note}</p>${top(bad)}
+    <div class="filters" role="group" aria-label="${T('篩選', 'Filter')}" style="margin-top:18px">${chip('weak', T(`待加強 ${bad}`, `To work on ${bad}`))}${chip('fixed', T(`已改正 ${rows.length - bad}`, `Fixed ${rows.length - bad}`))}${chip('all', T(`全部 ${rows.length}`, `All ${rows.length}`))}</div>
+    ${show.length ? Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([g, xs]) => `<p class="wu">${esc(g)}・${xs.length}</p>${xs.map(item).join('')}`).join('') : `<p class="empty">${wFil2 === 'weak' ? T('錯過的題目都改正了！', 'Every missed question is fixed!') : T('這裡還沒有題目', 'Nothing here yet')}</p>`}` : `<p class="empty">${empty}</p>`}`;
+  wSegBind();
+  app.querySelectorAll('[data-wf2]').forEach(b => b.onclick = () => { wFil2 = b.dataset.wf2; wOpen2 = null; wrong(); });
+  app.querySelectorAll('[data-w2]').forEach(b => b.onclick = () => { const id = b.dataset.w2; wOpen2 = wOpen2 === id ? null : id; wrong(); app.querySelector(`[data-w2="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); });
+}
+// 要先下載才列得出題目：下載中、失敗再試，切到別段就不動
+function wSegWait(job) {
+  const seg = wSeg, here = () => view === 'wrong' && wSeg === seg;
+  const say = (p, bad) => { app.innerHTML = `${wHead()}<p class="empty" role="${bad ? 'alert' : 'status'}">${p}</p>${bad ? `<button class="big" id="wre">${T('再試一次', 'Try again')}</button>` : ''}`; wSegBind(); app.querySelector('#wre')?.addEventListener('click', wrong); };
+  say(T('正在打開錯題…', 'Opening your missed questions…'));
+  job().then(() => { if (!here()) return; const on = document.activeElement && document.activeElement.dataset.seg; wrong(); if (on) app.querySelector(`[data-seg="${on}"]`)?.focus({ preventScroll: true }); }, () => here() && say(T('還沒下載，請確認網路。', 'Not downloaded yet. Check your connection.'), 1));
+}
+function wRoad() {
+  const empty = T('論場還沒有答錯的題目。', 'No misses in Debate yet.');
+  if (!roadAnyMiss()) return wSegList({ rows: [], empty });
+  if (!(window.MX_ROAD && MX_ROAD.misses)) return wSegWait(roadLoad);
+  const rows = MX_ROAD.misses().map(({ id, w, fixed, duel }) => {
+    const c = !duel && byId[id];
+    return { id, w, fixed, g: duel ? T('攻防', 'Exchanges') : bkName(bkOf(c)), t: duel ? T(...duel.t) : label(c), body: () => {
+      if (duel) return `<p>${esc(T(...duel.p))}</p>`;
+      if (!c._) return detail(c, 'recall');
+      const b = bkOf(c), failed = Date.now() - bkFail[b] < BK_TRY, again = () => view === 'wrong' && wSeg === 'road' && wOpen2 === id && wrong(); if (!failed) bkEnsure([b]).then(again, again);   // 隔一會兒再打開會自己重試
+      return `<p class="empty">${failed ? T('還沒下載，請確認網路。', 'Not downloaded yet. Check your connection.') : T('正在下載…', 'Downloading…')}</p>`;
+    } };
+  });
+  wSegList({ rows, empty, note: T('在論場錯過的題。複習時答對三題，補一命。', 'Questions you missed in Debate. Get three right in review to refill one life.'),
+    top: n => (n ? `<button class="big" id="wroad">${T(`複習論場錯題（${Math.min(n, 10)} 題）`, `Review Debate misses (${Math.min(n, 10)})`)}</button>` : '') });
+  app.querySelector('#wroad')?.addEventListener('click', () => { roadTo = 'review'; jzFrom = 'stats'; go('road'); });
+}
+function wLogic() {
+  const ms = lgMisses(), empty = T('邏輯訓練還沒有答錯的題目。', 'No misses in Logic practice yet.');
+  if (!ms.length) return wSegList({ rows: [], empty });
+  if (!lgApp) return wSegWait(logicLoad);
+  const weak = lgWeak(), bad = ms.filter(x => !x.fixed), by = Object.fromEntries(MX_LOGIC_DATA.map(q => [q.id, q]));
+  const rows = ms.filter(x => by[x.id]).map(x => { const q = by[x.id], z = q.z && T(...q.z), y = q.y && T(...q.y);
+    return { ...x, g: T(...LG_KIND[x.k]), t: q.f === 'fault' ? T(`${z}，${y}`, `${z}. ${y}`) : q.f === 'pick' ? T(`宗：${z}。${T(...q.ask)}`, `Thesis: ${z}. ${T(...q.ask)}`) : T(...q.ask), body: () => {
+      const last = LG_KIND[x.as] && x.as !== x.k ? `<p class="lw">${T('上次看成：', 'Last time you took it as: ')}${T(...LG_KIND[x.as])}</p>` : '';
+      return `${last}${q.say ? `<p>${esc(T(...q.say))}</p>` : q.ok ? `<p>${T('雙方都承認：', 'Both sides accept: ')}${esc(T(...q.ok))}</p>` : ''}<p><b>${T('正解是「', 'Answer: “')}${esc(T(...q.o[q.a].t))}${T('」', '”')}</b></p><p>${esc(T(...q.s))}</p><p>${esc(T(...q.p))}</p><button class="more" data-lgone="${x.id}">${T('練這一題', 'Practise this one')}</button>`; } }; });
+  wSegList({ rows, empty, note: T('答錯以後再答對一次，就算改正。', 'Get a missed question right once and it counts as fixed.'),
+    top: n => `${weak ? lgWeakBox(weak) : ''}${n ? `<button class="${weak ? 'more' : 'big'}" id="wredo">${T(`重做待加強的題（${Math.min(n, 10)} 題）`, `Redo the ones to work on (${Math.min(n, 10)})`)}</button>` : ''}` });
+  app.querySelector('[data-weak]')?.addEventListener('click', () => lgRun(weak.ids, 'wrong', 'weak'));
+  app.querySelector('#wredo')?.addEventListener('click', () => lgRun(shuffle(bad.slice(0, 10).map(x => x.id)), 'wrong', 'redo'));
+  app.querySelectorAll('[data-lgone]').forEach(b => b.onclick = () => lgRun([b.dataset.lgone], 'wrong', 'redo'));
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+.wseg{margin:10px 0 16px}.wseg button{font-size:16px}.wseg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lgweak{margin:6px 0 10px;padding:16px 18px 18px;border-radius:16px;background:var(--surface);border-top:3px solid var(--accent)}.lgweak small{font-size:13px;color:var(--muted)}.lgweak h2{margin:2px 0;font:700 21px/1.4 var(--serif);text-wrap:balance}.lgweak p{margin:0 0 12px;font-size:15px;line-height:1.6;color:var(--ink-2)}
+.lgbook{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin:0 0 14px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink-2);font:inherit;font-size:15px;text-align:start;cursor:pointer}.lgbook i{font-style:normal;font-size:20px;color:var(--accent)}.lgbook:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 </style>`);
 
 if (A3) { // 佛菩薩新背景（scene_bs.py 產生）
