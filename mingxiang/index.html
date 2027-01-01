@@ -584,13 +584,7 @@ body.onhero{padding-bottom:0;overflow:hidden;background:#0b0d26}
 .menu button+button{border-top:1px solid var(--line)}.menu button span{flex:1}
 .menu button:hover{background:var(--surface-2)}.menu .chev{width:18px;height:18px;color:var(--muted)}
 .whyp{margin:10px 0;padding:10px 14px;border-radius:12px;background:var(--bad-soft);border-left:3px solid var(--bad,#c0392b)}.whyp small{font-size:12.5px;font-weight:700;color:var(--bad,#c0392b)}.whyp p{margin:3px 0;line-height:1.65}.whyp s{color:var(--ink-2)}
-/* 主題圖（diagram.js）：題目卡往左滑看圖、詞典裡圈出這張卡 */
-.swp{margin:12px 0 16px}.swpi{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;align-items:stretch;scrollbar-width:none;overscroll-behavior-x:contain}.swpi::-webkit-scrollbar{display:none}
-.swpg{flex:0 0 100%;scroll-snap-align:start;min-width:0}.swpg>.qcard,.swpg>.opts{margin:0}.swpg>.qcard{height:100%;box-sizing:border-box}.swpg:first-child{display:flex;flex-direction:column}.dgpg .dgcy{width:min(100%,290px)}.dgpg .dg{padding:10px 10px 8px}
-.dgpg{overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);box-sizing:border-box}
-.swph{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;font-size:12.5px;color:var(--ink-3,#8a8076);cursor:pointer}.swd{width:24px;height:28px;padding:0;margin:0 -4px;border:0;background:none;display:grid;place-items:center}.swd::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line)}.swd.on::before{background:var(--accent)}
-.swp{position:relative}.swa{display:none}.swfine{display:none}
-@media (hover:hover) and (pointer:fine){.swfine{display:inline}.swtouch{display:none}.swa:not([hidden]){display:grid;place-items:center;position:absolute;z-index:3;top:calc(50% - 38px);width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(6px);color:var(--ink);font-size:18px;box-shadow:var(--shadow);transition:background .15s,color .15s}.swa:hover{background:var(--accent);color:var(--accent-ink)}.swa-p{left:-14px}.swa-n{right:-14px}}@media (hover:hover) and (pointer:fine) and (min-width:690px){.swa-p{left:-54px}.swa-n{right:-54px}}.swph span{margin-left:4px}
+/* 本組的圖（diagram.js）：答案卡「概念圖」那一頁和詞典裡，圈出這張卡 */
 .dg{padding:14px 14px 12px;text-align:center}.det .dg{margin:10px 0 4px;border:1px solid var(--line);border-radius:16px;background:var(--bg,transparent)}
 .dgt{margin:0 0 10px;font-weight:700;color:var(--accent);font-size:15px}.dgt small{margin-left:8px;font-weight:400;color:var(--ink-3,#8a8076);font-size:12px}
 .dgw{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
@@ -647,7 +641,7 @@ function mxFail(){if(window.mxFailed)return;window.mxFailed=1;var n=0;try{n=+ses
 setTimeout(function(){if(!window.mxFailed&&!window.MX_DATA)mxSay('載入中…第一次打開要下載約 1 MB，請稍候。 Loading… the first visit downloads about 1 MB.')},5000);
 </script>
 <script src="data-10cdfedb6e.js" onerror="mxFail()"></script>
-<script src="app-04ce1be01c.js" onerror="mxFail()"></script>
+<script src="app-757dd59c8e.js" onerror="mxFail()"></script>
 <script>try{if(!window.mxFailed)sessionStorage.removeItem("mx-retry")}catch(e){}</script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取未啟用',e)));</script>
 </body>

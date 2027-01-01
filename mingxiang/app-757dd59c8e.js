@@ -1687,6 +1687,42 @@ dialog.gdl p{margin:0 0 16px;font-size:14.5px;line-height:1.7;text-align:left}
    2. 答題、學習、翻閱畫面裡，解釋中的名相可以點開看一句小解釋，不離開題目。 */
 const plainBox = c => `<div class="pbox"><small>${T('白話', 'In plain words')}</small><p>${esc(T(c.p, c.p_en))}</p></div>`;
 const plainWrap = (c, quiz, inner) => (c.p ? `<details class="deep"${quiz ? ' data-deep' : ''}${!quiz || S.deepAll ? ' open' : ''}><summary>${T('原文和詳解', 'Source text and details')}</summary>${quiz ? `<label class="deepall"><input type="checkbox" data-deepall${S.deepAll ? ' checked' : ''}>${T('每張都展開', 'Always open')}</label>` : ''}${inner}</details>` : inner);
+// 譬喻圖解（2027-01-01）：中文版答案卡第二頁放一張圖和一句譬喻；圖在 piyu/，看到才下載。還沒翻英文，英文版不顯示。
+// 圖下載失敗就只留文字；k：經＝經論原有、師＝法師開示、擬＝自擬，一定標明
+const PIYU_BY = { 經: '經論裡的譬喻', 師: '法師開示裡的譬喻', 擬: '自擬的譬喻，幫助理解' };
+const piyuBox = (c, now) => {
+  const y = c.y, by = `${PIYU_BY[y.k]}${y.s ? `・${esc(y.s)}` : ''}`;
+  return `<figure class="piyu">${y.i ? `<img src="piyu/${y.i}.webp" alt="${esc(y.a)}" width="720" height="540"${now ? '' : ' loading="lazy"'} decoding="async" onerror="this.remove()">` : ''}
+    <figcaption><small>${esc(y.t)}${y.t.endsWith('喻') ? '' : '・譬喻'}</small><b>${esc(y.l)}</b><p>${esc(y.x)}</p>${y.q ? `<details><summary>${by}</summary><blockquote>${esc(y.q)}</blockquote></details>` : `<span class="pyby">${by}</span>`}</figcaption></figure>`;
+};
+// 答案卡分頁（2027-01-01 使用者意見：接在下面太長；概念圖要和詞典同一版）：解釋｜圖解｜概念圖，點或左右滑。
+// 沒在看的頁（inert）高度收成 0，卡片才不會被撐長；滑動途中（data-p 空白）全部撐開。詞典裡概念圖已經在上面，不再放一頁
+function cardPages(c, verdict) {
+  const ps = [];
+  if (c.y && !isEn()) ps.push([c.y.i ? '圖解' : '譬喻', piyuBox(c, ['ok', 'bad', 'learn'].includes(verdict))]);
+  const map = verdict ? conceptPage(c) : '';
+  if (map) ps.push([T('概念圖', 'Concept map'), map]);
+  return ps;
+}
+const pyOpen = (c, verdict) => {
+  const ps = cardPages(c, verdict); if (!ps.length) return '';
+  return `<div class="pyw"><div class="pyt" role="group" aria-label="${T('答案卡分頁', 'Answer card pages')}">${[[T('解釋', 'Explanation')], ...ps].map(([n], i) => `<button type="button" data-py="${i}" aria-pressed="${!i}">${n}</button>`).join('')}</div><div class="pys" data-p="0"><div class="pyg">`;
+};
+const pyClose = (c, verdict) => { const ps = cardPages(c, verdict); return ps.length ? `</div>${ps.map(([, h]) => `<div class="pyg" inert>${h}</div>`).join('')}</div></div>` : ''; };
+function pyMark(s) {
+  const f = s.scrollLeft / (s.children[1].offsetLeft - s.children[0].offsetLeft), k = Math.round(f), p = Math.abs(f - k) < .02 ? String(k) : '';
+  if (s.dataset.p === p) return;
+  s.dataset.p = p;
+  if (!p) return;
+  [...s.children].forEach((g, i) => { g.inert = i !== k; });
+  s.parentNode.querySelectorAll('[data-py]').forEach((b, i) => b.setAttribute('aria-pressed', i === k));
+}
+document.addEventListener('scroll', e => { if (e.target.classList?.contains('pys')) pyMark(e.target); }, { capture: true, passive: true });
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-py]'); if (!b) return;
+  const s = b.closest('.pyw').querySelector('.pys');
+  s.scrollTo({ left: s.children[b.dataset.py].offsetLeft - s.children[0].offsetLeft, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+});
 // 考題選項用的就是這一句，所以不收起來
 const plainKey = (c, quiz) => (c.p ? `<p class="plain pkey"><b>${T('重點：', 'Key point: ')}</b>${linkTxt(c, isEn() ? 'm_en' : 'm', quiz)}</p>` : '');
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-deepall]')) { S.deepAll = e.target.checked ? 1 : 0; save(); } });
@@ -1713,6 +1749,24 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .pbox small{display:block;font-size:12.5px;font-weight:700;color:var(--accent);margin-bottom:3px}
 .pbox p{margin:0;font-size:16.5px;line-height:1.75;color:var(--ink)}
 .pkey{margin:10px 0}
+.pyt{display:flex;gap:4px;margin:14px 0 2px;padding:4px;border-radius:14px;background:var(--surface-2)}
+.pyt button{flex:1;min-height:44px;border:0;border-radius:11px;background:none;color:var(--muted);font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
+.pyt button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgb(0 0 0/.14)}
+.pyt button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pys{display:flex;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.pys::-webkit-scrollbar{display:none}
+.pyg{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.pys:not([data-p=""])>.pyg[inert]{height:0;overflow:hidden}
+figure.piyu{max-width:560px;margin:10px auto 4px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface-2)}
+.piyu img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--line)}
+.piyu figcaption{padding:12px 14px 10px}
+.piyu small{display:block;font-size:12.5px;font-weight:700;color:var(--accent);margin-bottom:2px}
+.piyu b{display:block;font:700 18px/1.5 var(--serif);color:var(--ink)}
+.piyu p{margin:3px 0 0;font-size:15.5px;line-height:1.75;color:var(--ink)}
+.pyby,.piyu summary{font-size:13px;color:var(--muted)}
+.pyby{display:block;padding:8px 0 4px}
+.piyu summary{min-height:44px;display:flex;align-items:center;cursor:pointer;list-style:none;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.piyu summary::-webkit-details-marker{display:none}
+.piyu blockquote{margin:0 0 8px;padding-left:12px;border-left:2px solid var(--accent);font:15px/1.8 var(--serif);color:var(--ink-2)}
 .deep{border-top:1px solid var(--line);margin-top:12px}
 .deep>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink-2);list-style:none}
 .deep>summary::-webkit-details-marker{display:none}
@@ -1730,7 +1784,7 @@ dialog.tpop::backdrop{background:rgb(0 0 0/.38)}
 </style>`);
 
 /* 主題圖（12-10）：同一組名相畫成一張圖，目前這張卡圈起來。
-   題目卡往左滑看圖（答題前不圈，免得洩題）；答完、詞典裡圈出這張卡。
+   詞典裡、答完後答案卡的「概念圖」那一頁（plain.js 的 cardPages）圈出這張卡；答題前不給看，免得洩題。
    沒有特別設定的組：3–24 張就排成方塊圖；有設定的用下面的版型。 */
 const DIAG = {
   'jc|十二因緣': { k: 'cycle', seg: [[2, '過去二因', 'Two past causes'], [5, '現在五果', 'Five present results'], [3, '現在三因', 'Three present causes'], [2, '未來二果', 'Two future results']], note: ['三世兩重因果（俱舍分位說）', 'Two layers of cause and result over three lives (Kośa phase reading)'] },
@@ -1850,20 +1904,6 @@ const CONCEPT = [
 ];
 // 某張卡出現在哪幾張概念圖
 const conceptsOf = c => CONCEPT.filter(K => (K.also || []).includes(c.id) || K.rows.some(r => r.it.some(x => x === c.id || (Array.isArray(x) && x[0] === 'g' && x[1] === `${c.d}|${c.g}`))));
-function conceptHTML(K, c, hl) {
-  const item = x => {
-    if (x === '→') return '<span class="dgar">→</span>';
-    if (Array.isArray(x)) return `<span class="dgc dgx${hl && x[0] === 'g' && x[1] === `${c.d}|${c.g}` ? ' on' : ''}">${esc(T(x[x.length - 2], x[x.length - 1]))}</span>`;
-    const o = byId[x]; return o ? dgChip(o, c, hl) : '';
-  };
-  const rows = K.rows.map(r => `<div class="dgr">${r.l[0] ? `<b>${esc(T(r.l[0], r.l[1]))}</b>` : ''}<div class="dgw">${r.it.map(item).join('')}</div></div>`).join('');
-  return `<div class="dg"><p class="dgt">${esc(T(K.t[0], K.t[1]))}</p>${rows}${K.note ? `<p class="dgn">${esc(T(K.note[0], K.note[1]))}</p>` : ''}</div>`;
-}
-// 這張卡的所有圖：先本組，再概念圖
-function diagramsOf(c, hl) {
-  if (!c) return [];
-  return [diagramHTML(c, hl), ...conceptsOf(c).map(K => conceptHTML(K, c, hl))].filter(Boolean);
-}
 // 詞典裡的概念圖（目錄、大圖）在 concept_view.js
 /* 有次第的組（12-10）：k:'steps' 依序編號加箭頭；rows 分段 [起, 迄, 中, 英]，段與段之間 ↓；head 是開頭幾張總名，不編號 */
 Object.assign(DIAG, {
@@ -1902,7 +1942,9 @@ function hasDiagram(c) {
 }
 function diagramHTML(c, hl) {
   if (!hasDiagram(c)) return '';
-  const cf = DIAG[`${c.d}|${c.g}`] || { k: 'grid' };
+  let cf = DIAG[`${c.d}|${c.g}`] || { k: 'grid' };
+  // 英文詞長，排成圓圈會疊在一起：照原來的分段改成編號的次第
+  if (cf.k === 'cycle' && isEn()) { let n = 0; cf = { ...cf, k: 'steps', rows: cf.seg.map(([len, zh, en]) => [n, n += len, zh, en]) }; }
   const ms = dgMembers(c.d, c.g);
   const title = T(c.g, c.g_en || c.g);
   const note = cf.note ? `<p class="dgn">${esc(T(cf.note[0], cf.note[1]))}</p>` : '';
@@ -1937,35 +1979,6 @@ function diagramHTML(c, hl) {
     body = `<div class="dgw">${ms.map(x => dgChip(x, c, hl)).join('')}</div>`;
   }
   return `<div class="dg"><p class="dgt">${esc(title)}<small>${ms.length > 1 ? T(`${ms.length} 個名相`, `${ms.length} terms`) : ''}</small></p>${body}${note}</div>`;
-}
-// 左右滑：第一頁原本的內容，第二頁主題圖
-function swipeWrap(main, c, hl) {
-  const ds = diagramsOf(c, hl);
-  if (!ds.length) return main;
-  return `<div class="swp"><div class="swpi"><div class="swpg">${main}</div>${ds.map(d => `<div class="swpg dgpg">${d}</div>`).join('')}</div>
-    <button class="swa swa-p" hidden aria-label="${T('上一頁', 'Previous')}">${gl('prev')}</button><button class="swa swa-n" aria-label="${T('看主題圖', 'See the topic map')}">${gl('next')}</button>
-    <p class="swph">${[0, ...ds].map((_, i) => `<button class="swd${i ? '' : ' on'}" data-k="${i}" aria-label="${T(i ? `第 ${i} 張圖` : '題目', i ? `Map ${i}` : 'Question')}"></button>`).join('')}<span class="swfine">${T(`點箭頭看${ds.length > 1 ? ` ${ds.length} 張圖` : '主題圖'}`, ds.length > 1 ? `Use the arrows for ${ds.length} maps` : 'Use the arrow for the topic map')}</span><span class="swtouch">${T(ds.length > 1 ? `往左滑看 ${ds.length} 張圖` : '往左滑看主題圖', ds.length > 1 ? `Swipe left for ${ds.length} maps` : 'Swipe left for the topic map')}</span></p></div>`;
-}
-// 換頁時更新圓點；圖那頁的高度不超過第一頁（不把下面的選項往下推）
-function swipeInit(root) {
-  root.querySelectorAll('.swp').forEach(w => {
-    const sc = w.querySelector('.swpi'), [p1, ...ps] = sc.children, dots = w.querySelectorAll('.swd'), prev = w.querySelector('.swa-p'), nxt = w.querySelector('.swa-n');
-    let cur = 0, hs = []; sc.style.transition = 'height .2s';
-    const to = k => sc.scrollTo({ left: k * sc.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-    const mark = k => { cur = k; dots.forEach((d, i) => d.classList.toggle('on', i === k)); prev.hidden = k === 0; nxt.hidden = k === ps.length; if (hs[k]) sc.style.height = hs[k] + 'px'; };
-    // 每一頁照自己的高度（圖最多 380px）：翻到哪頁，框就多高，短的那頁下面不留白
-    const fit = () => {
-      ps.forEach(p => { p.style.display = 'none'; }); const h1 = p1.offsetHeight; ps.forEach(p => { p.style.display = ''; }); // 先量第一頁原本多高
-      sc.style.height = ''; sc.style.alignItems = 'flex-start'; // 先不拉齊，才量得到每頁原本多高
-      hs = [h1, ...ps.map(p => Math.max(h1, Math.min(p.scrollHeight, DG_PAGE_MAX)))]; sc.style.alignItems = '';
-      ps.forEach((p, i) => { p.style.maxHeight = hs[i + 1] + 'px'; }); sc.style.height = hs[cur] + 'px';
-    };
-    fit();
-    sc.addEventListener('scroll', () => mark(Math.round(sc.scrollLeft / sc.clientWidth)), { passive: true });
-    prev.onclick = () => to(cur - 1); nxt.onclick = () => to(cur + 1);
-    dots.forEach(d => d.onclick = () => to(+d.dataset.k));
-    w.querySelector('.swtouch').onclick = () => to(cur >= ps.length ? 0 : cur + 1);
-  });
 }
 
 /* ---------- 祖師冊：讀完祖師在 app 裡的一本書（獎章銅級以上）得一片碎片，集滿合成這位祖師 ----------
@@ -5930,14 +5943,13 @@ function studyView() {
       <button class="idk" id="idk">${idkLabel(card, isNew)}</button>`;
   } else {
     const ok = choice === q.answer;
-    body = `${swipeWrap(`<div class="opts">${q.opts.map(o => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''} ${o === q.answer ? 'ok' : (o === choice ? 'bad' : '')}" disabled>${esc(o)}</button>`).join('')}</div>`, card, true)}
+    body = `<div class="opts">${q.opts.map(o => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''} ${o === q.answer ? 'ok' : (o === choice ? 'bad' : '')}" disabled>${esc(o)}</button>`).join('')}</div>
       ${detail(card, ok ? 'ok' : 'bad', ok ? null : choice)}
       <div class="next"><button class="big" id="next">${T('下一個', 'Next')}${KEYCAP('Enter')}</button></div>`;
   }
   syncTabs();
   app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="${T('結束這回合', 'End round')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     ${histBtn()}<div class="prog"><i class="seen" style="width:${sess.total ? Math.min(100, new Set([...sess.learned, ...sess.wrong].filter(id => sess.queue.includes(id))).size / sess.total * 100 + pct) : 0}%"></i><i style="width:${pct}%"></i></div><span class="cnt">${sess.done}/${sess.total}</span><button class="langbtn" id="slang" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${body}`;
-  swipeInit(app);
   app.querySelector('#quit').onclick = () => go(sessFrom);
   app.querySelector('#prev')?.addEventListener('click', peekCards);
   // 未翻開、未答完：照舊重出同一張卡的題；已翻開或已答完：不重出題、不重洗選項，只把文字換成另一語言
@@ -6046,24 +6058,24 @@ function detail(c, verdict, choice) {
     const zh = `<div class="verse${c.lines.some(l => l.length > 5) ? ' one' : ''}${en ? ' sm' : ''}" style="margin:6px 0 10px">${c.lines.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
     const tr = `<div class="tr">${c.en.split(' / ').map(l => `<span>${esc(l)}</span>`).join('')}</div><p class="trby">${esc(c.en_by)}</p>`;
     return `<section class="det">${favBtn(c)}${head}<div class="vno">${esc(verseLabel(c))}</div>${en ? tr + (quiz ? zh : '') : zh}
-    <span class="chip">${esc(gx(c))}</span>${c.p ? plainBox(c) : ''}${plainWrap(c, quiz, `<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${cite}`)}</section>`;
+    <span class="chip">${esc(gx(c))}</span>${pyOpen(c, verdict)}${c.p ? plainBox(c) : ''}${plainWrap(c, quiz, `<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${cite}`)}${pyClose(c, verdict)}</section>`;
   }
-  if (c.type === 'qa') { const ans = en ? c.ans_en : c.ans; return `<section class="det">${favBtn(c)}${head}<div class="qa"><small>${T('問', 'Question')}</small><p class="qaq">${esc(en ? c.ask_en : c.ask)}</p><small>${T('答', 'Answer')}</small><p class="qaa">${esc(ans)}</p></div>${c.p ? plainBox(c) : ''}${whyPicked(c, choice)}
-    ${plainWrap(c, quiz, `${(!en || c.ry) && c.q ? `<blockquote class="quote">${esc(c.q)}</blockquote>` : ''}${btq(c)}${ryq(c)}<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${en ? `<p class="cite" style="margin-left:0">Source: ${esc(c.src_en)}</p>` : `<p class="cite" style="margin-left:0">出處：${esc(c.src)}</p>`}`)}</section>`; }
+  if (c.type === 'qa') { const ans = en ? c.ans_en : c.ans; return `<section class="det">${favBtn(c)}${head}<div class="qa"><small>${T('問', 'Question')}</small><p class="qaq">${esc(en ? c.ask_en : c.ask)}</p><small>${T('答', 'Answer')}</small><p class="qaa">${esc(ans)}</p></div>${pyOpen(c, verdict)}${c.p ? plainBox(c) : ''}${whyPicked(c, choice)}
+    ${plainWrap(c, quiz, `${(!en || c.ry) && c.q ? `<blockquote class="quote">${esc(c.q)}</blockquote>` : ''}${btq(c)}${ryq(c)}<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${en ? `<p class="cite" style="margin-left:0">Source: ${esc(c.src_en)}</p>` : `<p class="cite" style="margin-left:0">出處：${esc(c.src)}</p>`}`)}${pyClose(c, verdict)}</section>`; }
   const enq = c.d === 'pali', pl = enq || c.d === 'vsm';
   // 和上面已列的梵文／巴利文相同的就不重複
   const fold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const alx = (c.al || []).map((a, i) => [a, i]).filter(([a]) => fold(a) !== fold(c.s));
   const also = alx.length ? `<p class="also"><i>${T('英文也譯作：', 'Also translated: ')}</i>${alx.map(([a, i]) => `${esc(a)}${T(`（${esc(alsoSrc(c.als[i]))}）`, ` (${esc(alsoSrc(c.als[i]))})`)}`).join(T('；', '; '))}</p>` : '';
   if (en) return `<section class="det">${favBtn(c)}${head}<div class="dt en">${esc(c.e || c.t)}</div>
-    <div class="tri">${c.s ? `<span><i>${pl ? 'Pāli' : 'Skt'}</i> ${esc(c.s)}</span>` : ''}<span><i>Ch.</i> ${esc(c.t)}</span><span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
+    <div class="tri">${c.s ? `<span><i>${pl ? 'Pāli' : 'Skt'}</i> ${esc(c.s)}</span>` : ''}<span><i>Ch.</i> ${esc(c.t)}</span><span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${pyOpen(c, verdict)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
     ${plainWrap(c, quiz, `${also}${enq ? `<blockquote class="quote en">${esc(c.q)}</blockquote>` : ''}${btq(c)}${cite}
-    ${c.p ? '' : `<p class="plain"><b>Meaning:</b> ${esc(c.m_en)}</p>`}<p class="plain">${lx('b_en')}</p>${whyList(c)}`)}</section>`;
+    ${c.p ? '' : `<p class="plain"><b>Meaning:</b> ${esc(c.m_en)}</p>`}<p class="plain">${lx('b_en')}</p>${whyList(c)}`)}${pyClose(c, verdict)}</section>`;
   return `<section class="det">${favBtn(c)}${head}<div class="dt">${esc(c.t)}</div>
-    <div class="tri">${c.s ? `<span><i>${pl ? T('巴', 'Pā') : T('梵', 'Skt')}</i> ${esc(c.s)}</span>` : ''}${c.e ? `<span><i>${T('英', 'En')}</i> ${esc(c.e)}</span>` : ''}<span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
+    <div class="tri">${c.s ? `<span><i>${pl ? T('巴', 'Pā') : T('梵', 'Skt')}</i> ${esc(c.s)}</span>` : ''}${c.e ? `<span><i>${T('英', 'En')}</i> ${esc(c.e)}</span>` : ''}<span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${pyOpen(c, verdict)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
     ${plainWrap(c, quiz, `${also}<blockquote class="quote ${enq ? 'en' : ''}">${esc(c.q)}</blockquote>${btq(c)}${cite}
     ${enq ? `<p class="plain"><b>中文：</b>${esc(c.m)}</p>` : ''}<p class="plain">${lx('b')}</p>
-    ${c.n ? `<p class="mn">${lx('n')}</p>` : ''}${whyList(c)}`)}</section>`;
+    ${c.n ? `<p class="mn">${lx('n')}</p>` : ''}${whyList(c)}`)}${pyClose(c, verdict)}</section>`;
 }
 function finish() {
   roundClear(sess.mode);
@@ -9721,7 +9733,7 @@ function arnReview(ids, o) {
 }
 
 /* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
-const ROAD_SRC = "art/road-6b9c8e3894.js", roadStage = arnStage;
+const ROAD_SRC = "art/road-cae79b072d.js", roadStage = arnStage;
 let roadTo = 'play', roadJob;
 const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
@@ -10136,7 +10148,14 @@ function cmBody(K, c) {
 const cmTitle = K => esc(T(K.t[0], K.t[1]));
 const conceptIndex = () => `<div class="cmidx">${CONCEPT.map((K, i) => `<button data-cmap="${i}"><b>${cmTitle(K)}</b><i aria-hidden="true">›</i></button>`).join('')}</div>`;
 // 單一名相頁：出現在哪幾張概念圖，打開時標出這個名相
-const conceptLinks = c => conceptsOf(c).map(K => `<button class="cmlk" data-cmap="${CONCEPT.indexOf(K)}" data-cmc="${c.id}">${gl('grid')}<span><small>${T('概念圖', 'Concept map')}</small>${cmTitle(K)}</span><i aria-hidden="true">›</i></button>`).join('');
+const conceptLinks = (c, from = 0) => conceptsOf(c).slice(from).map(K => `<button class="cmlk" data-cmap="${CONCEPT.indexOf(K)}" data-cmc="${c.id}">${gl('grid')}<span><small>${T('概念圖', 'Concept map')}</small>${cmTitle(K)}</span><i aria-hidden="true">›</i></button>`).join('');
+// 答案卡的「概念圖」：和詞典同一版。有本組的圖就先放本組，概念圖點開看大圖；沒有本組的圖就直接畫第一張
+function conceptPage(c) {
+  const own = diagramHTML(c, true), links = conceptLinks(c);
+  if (own || !links) return own + links;
+  const K = conceptsOf(c)[0];
+  return `<div class="cmin"><p class="cmint">${cmTitle(K)}</p>${cmBody(K, c)}</div>${conceptLinks(c, 1)}`;
+}
 function conceptOpen(i, c) {
   document.querySelector('dialog.cmap')?.remove();
   const from = document.activeElement, d = document.createElement('dialog'), n = CONCEPT.length; let at = i;
@@ -10201,9 +10220,10 @@ dialog.cmap[open]{display:flex}dialog.cmap::backdrop{background:rgba(8,6,4,.5)}
 .cmseq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}.cmseq li{flex-direction:column;gap:8px;padding:0}.cmseq li+li::after{left:calc(-50% - 10px);bottom:auto;top:13px;width:calc(100% + 10px);height:2px}.cmseq .cmw{justify-content:center}
 .cmth,.cmtr{display:grid;grid-template-columns:34px repeat(var(--c),minmax(0,1fr));gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.cmth b{font-size:14px;color:var(--accent);text-align:center}.cmtd small{display:none}.cmno,.cmno+.cmtd{grid-area:auto;margin:0}.cmtd>:last-child,.cmno+.cmtd>:last-child{justify-content:center}}
 @media (min-width:700px){dialog.cmap{width:min(92vw,920px);height:auto;max-height:min(88vh,860px);margin:auto;border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.45)}.cmap header{padding:16px 14px 14px 30px}.cmap h2{font-size:26px}.cmb{padding:6px 30px 32px}.cmap footer{padding:10px 20px}}
-.det>.dg{margin:14px -8px 6px;padding:16px 14px}.det>.dg .dgw{gap:9px 8px}.det>.dg .dgc{padding:7px 12px;font-size:15px}.det>.dg .dgp .dgc{padding:4px 8px;font-size:14px}.det>.dg .dgcy{width:min(100%,380px)}.det>.dg .dgr{margin:10px 0}.det>.dg .dgc{white-space:normal}.det>.dg .dgw:has(.dgno){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}.det>.dg .dgw:has(.dgno) .dgar{display:none}.det>.dg .dgw:has(.dgno) .dgc{display:flex;align-items:center;gap:4px;border-radius:12px;text-align:start}
-.det>.dg .dgn{font-size:14px;line-height:1.7;text-align:start}
-@media (max-width:480px){.det>.dg .dgr{display:block}.det>.dg .dgr>b{display:block;margin-bottom:6px;text-align:start;font-size:13px;color:var(--accent)}}
+.cmin{container-type:inline-size;margin:10px 0 4px}.cmint{margin:0;font:700 19px/1.4 var(--serif)}
+.pyg>.dg{margin:10px 0 6px!important}:is(.det,.pyg)>.dg{margin:14px -8px 6px;padding:16px 14px}:is(.det,.pyg)>.dg .dgw{gap:9px 8px}:is(.det,.pyg)>.dg .dgc{padding:7px 12px;font-size:15px}:is(.det,.pyg)>.dg .dgp .dgc{padding:4px 8px;font-size:14px}:is(.det,.pyg)>.dg .dgcy{width:min(100%,380px)}:is(.det,.pyg)>.dg .dgr{margin:10px 0}:is(.det,.pyg)>.dg .dgc{white-space:normal}:is(.det,.pyg)>.dg .dgp .dgc{white-space:nowrap}:is(.det,.pyg)>.dg .dgw:has(.dgno){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}:is(.det,.pyg)>.dg .dgw:has(.dgno) .dgar{display:none}:is(.det,.pyg)>.dg .dgw:has(.dgno) .dgc{display:flex;align-items:center;gap:4px;border-radius:12px;text-align:start}
+:is(.det,.pyg)>.dg .dgn{font-size:14px;line-height:1.7;text-align:start}
+@media (max-width:480px){:is(.det,.pyg)>.dg .dgr{display:block}:is(.det,.pyg)>.dg .dgr>b{display:block;margin-bottom:6px;text-align:start;font-size:13px;color:var(--accent)}}
 @media (prefers-reduced-motion:reduce){.cmt{transition:none}}
 </style>`);
 
