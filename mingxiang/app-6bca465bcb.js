@@ -1687,6 +1687,19 @@ dialog.gdl p{margin:0 0 16px;font-size:14.5px;line-height:1.7;text-align:left}
    2. 答題、學習、翻閱畫面裡，解釋中的名相可以點開看一句小解釋，不離開題目。 */
 const plainBox = c => `<div class="pbox"><small>${T('白話', 'In plain words')}</small><p>${esc(T(c.p, c.p_en))}</p></div>`;
 const plainWrap = (c, quiz, inner) => (c.p ? `<details class="deep"${quiz ? ' data-deep' : ''}${!quiz || S.deepAll ? ' open' : ''}><summary>${T('原文和詳解', 'Source text and details')}</summary>${quiz ? `<label class="deepall"><input type="checkbox" data-deepall${S.deepAll ? ' checked' : ''}>${T('每張都展開', 'Always open')}</label>` : ''}${inner}</details>` : inner);
+// 譬喻圖解（2027-01-01）：中文版答案卡放一張圖和一句譬喻；圖在 piyu/，看到才下載。還沒翻英文，英文版不顯示。
+// 圖下載失敗就只留文字；k：經＝經論原有、師＝法師開示、擬＝自擬，一定標明
+const PIYU_BY = { 經: '經論裡的譬喻', 師: '法師開示裡的譬喻', 擬: '自擬的譬喻，幫助理解', 理: '依原文整理' }; // 理＝關係圖（figure.js）
+const piyuBox = c => {
+  const y = c.y, by = `${PIYU_BY[y.k]}${y.f && JSON.stringify(y.f).includes('"i":') ? '，畫面自擬' : ''}${y.s ? `・${esc(y.s)}` : ''}`;
+  return `<figure class="piyu">${y.f ? relFig(y.f, y.a) : y.i ? `<img src="piyu/${y.i}.webp" alt="${esc(y.a)}" width="720" height="540" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
+    <figcaption><small>${esc(y.t)}${y.f || y.t.endsWith('喻') ? '' : '・譬喻'}</small><b>${esc(y.l)}</b><p>${esc(y.x)}</p>${y.q ? `<details><summary>${by}</summary><blockquote>${esc(y.q)}</blockquote></details>` : `<span class="pyby">${by}</span>`}</figcaption></figure>`;
+};
+// 圖直接接在解釋下面（2027-01-01 使用者試過分頁後決定：分頁大家會看不到圖）；概念圖和詞典同一版，收成一行，點開才看
+const cardExtra = (c, verdict) => {
+  const map = verdict ? conceptPage(c) : '';
+  return `${c.y && !isEn() ? piyuBox(c) : ''}${map ? `<details class="deep cmdet"><summary>${T('概念圖', 'Concept map')}</summary>${map}</details>` : ''}`;
+};
 // 考題選項用的就是這一句，所以不收起來
 const plainKey = (c, quiz) => (c.p ? `<p class="plain pkey"><b>${T('重點：', 'Key point: ')}</b>${linkTxt(c, isEn() ? 'm_en' : 'm', quiz)}</p>` : '');
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-deepall]')) { S.deepAll = e.target.checked ? 1 : 0; save(); } });
@@ -1713,6 +1726,17 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .pbox small{display:block;font-size:12.5px;font-weight:700;color:var(--accent);margin-bottom:3px}
 .pbox p{margin:0;font-size:16.5px;line-height:1.75;color:var(--ink)}
 .pkey{margin:10px 0}
+figure.piyu{max-width:560px;margin:14px auto 12px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface-2)}
+.piyu img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--line)}
+.piyu figcaption{padding:12px 14px 10px}
+.piyu small{display:block;font-size:12.5px;font-weight:700;color:var(--accent);margin-bottom:2px}
+.piyu b{display:block;font:700 18px/1.5 var(--serif);color:var(--ink)}
+.piyu p{margin:3px 0 0;font-size:15.5px;line-height:1.75;color:var(--ink)}
+.pyby,.piyu summary{font-size:13px;color:var(--muted)}
+.pyby{display:block;padding:8px 0 4px}
+.piyu summary{min-height:44px;display:flex;align-items:center;cursor:pointer;list-style:none;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.piyu summary::-webkit-details-marker{display:none}
+.piyu blockquote{margin:0 0 8px;padding-left:12px;border-left:2px solid var(--accent);font:15px/1.8 var(--serif);color:var(--ink-2)}
 .deep{border-top:1px solid var(--line);margin-top:12px}
 .deep>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink-2);list-style:none}
 .deep>summary::-webkit-details-marker{display:none}
@@ -1729,8 +1753,53 @@ dialog.tpop::backdrop{background:rgb(0 0 0/.38)}
 @media (prefers-reduced-motion:reduce){.deep>summary::before{transition:none}}
 </style>`);
 
+// 問答題關係圖（2027-01-02）：難懂的問答題用一張小圖講關係。底圖是譬喻圖裁出來的小檔（piyu/），標籤、箭頭、版面在這裡排。
+// 資料在 relfig.json（工作檔的「關係圖/出圖.py」產生），版型：scene 場景標籤｜rows 幾個譬喻｜pair 配對｜flow 次第｜two 兩邊對照｜fork 岔路｜sum 幾樣合成一樣｜set 一組共用
+const rfImg = (r, w, h) => (r.i ? `<img src="piyu/${r.i}.webp" alt="" width="${w}" height="${h}" loading="lazy" decoding="async" onerror="this.remove()">` : '');
+const RF_AR = '<svg class="rfar" viewBox="0 0 40 12" aria-hidden="true"><path d="M1 6H37M31 1.5L37.5 6L31 10.5"/></svg>';
+const rfOn = r => (r.on ? ' class="on"' : '');
+const RF = {
+  scene: f => `<div class="rfs">${rfImg(f, 720, 540)}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${(f.g || []).filter(t => t.to).map(t => `<path d="M${t.x} ${t.y}L${t.to[0]} ${t.to[1]}"/>`).join('')}</svg>${(f.g || []).map(t => `${t.to ? `<i style="left:${t.to[0]}%;top:${t.to[1]}%"></i>` : ''}<span${rfOn(t)} style="left:${t.x}%;top:${t.y}%"><strong>${esc(t.b)}</strong>${t.p ? `<em>${esc(t.p)}</em>` : ''}</span>`).join('')}</div>`,
+  rows: f => `<ul class="rfr">${f.r.map(r => `<li${rfOn(r)}>${rfImg(r, 396, 318)}<div>${r.s ? `<em>${esc(r.s)}</em>` : ''}<strong>${esc(r.b)}</strong>${r.p ? `<span>${esc(r.p)}</span>` : ''}</div></li>`).join('')}</ul>`,
+  pair: f => `<ul class="rfp${f.r.some(r => r.i) ? '' : ' no'}">${f.r.map(r => `<li${rfOn(r)}>${rfImg(r, 276, 264)}<strong>${esc(r.a)}</strong><span>${r.m ? `<em>${esc(r.m)}</em>` : ''}${RF_AR}</span><strong>${esc(r.z)}</strong></li>`).join('')}</ul>`,
+  flow: f => `<ol class="rff">${f.r.map(r => `<li${rfOn(r)}><div><strong>${esc(r.b)}</strong>${r.p ? `<span>${esc(r.p)}</span>` : ''}</div></li>`).join('')}</ol>`,
+  two: f => `<div class="rft">${[f.a, f.z].map(r => `<div${rfOn(r)}>${rfImg(r, 420, 340)}${r.s ? `<em>${esc(r.s)}</em>` : ''}<strong>${esc(r.b)}</strong>${r.p ? `<span>${esc(r.p)}</span>` : ''}</div>`).join(`<div class="rfm">${f.m ? `<em>${esc(f.m)}</em>` : ''}${f.op === '≠' ? '<b class="rfne" aria-label="不同">≠</b>' : f.op === '＝' ? '<b class="rfne" aria-label="相同">＝</b>' : RF_AR}</div>`)}</div>`,
+  fork: f => `<div class="rfk" style="--n:${f.r.length}">${f.r.map(r => `<div${rfOn(r)}>${rfImg(r, 330, 310)}<em>${esc(r.s)}</em><strong>${esc(r.b)}</strong></div>`).join('')}</div>`,
+  sum: f => `<div class="rfu"><div>${f.r.map(r => `<span${rfOn(r)}><strong>${esc(r.b)}</strong>${r.p ? `<em>${esc(r.p)}</em>` : ''}</span>`).join('<b aria-hidden="true">＋</b>')}</div>${RF_AR}<p><strong>${esc(f.z.b)}</strong>${f.z.p ? `<em>${esc(f.z.p)}</em>` : ''}</p></div>`,
+  set: f => `<div class="rfe">${f.n ? `<em>${esc(f.n)}</em>` : ''}<ol style="--n:${f.r.length > 8 ? 5 : f.r.length > 4 ? Math.ceil(f.r.length / 2) : f.r.length}">${f.r.map((r, i) => `<li${rfOn(r)}>${rfImg(r, 168, 168)}${f.no ? '' : `<b>${i + 1}</b>`}<span>${esc(r.b)}</span></li>`).join('')}</ol></div>`,
+};
+const relFig = (fs, alt) => `<div class="rf" role="group" aria-label="${esc(alt)}">${fs.map(f => RF[f.k](f)).join('')}</div>`;
+document.head.insertAdjacentHTML('beforeend', `<style>
+.rf>*+*{border-top:3px solid var(--surface)}.rf ul,.rf ol{list-style:none;margin:0;padding:0}
+.rf strong{display:block;font:700 17px/1.4 var(--serif);color:var(--ink)}.rf em{display:block;font-style:normal;font-size:13px;line-height:1.45;color:var(--ink-2)}.rf span{color:var(--ink-2)}
+.rf .on>strong,.rf .on>div>strong{color:var(--accent)}
+.rfar{display:block;width:44px;height:14px;margin:2px auto}.rfar path{fill:none;stroke:color-mix(in srgb,var(--accent) 55%,var(--muted));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rfs{position:relative}.rfs svg{position:absolute;inset:0;width:100%;height:100%}.rfs path{stroke:#fffdf8;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.rfs i{position:absolute;width:8px;height:8px;border-radius:50%;background:#fffdf8;box-shadow:0 0 0 1.5px #8f2d1f;transform:translate(-50%,-50%)}
+.rfs span{position:absolute;transform:translate(-50%,-50%);padding:4px 10px 5px;border-radius:9px;background:#fffdf8f2;text-align:center;white-space:nowrap;box-shadow:0 2px 8px #1b2b3a33}.rfs strong{color:#28231e}.rfs em{color:#5b5348}
+.rfs .on{background:#8f2d1f}.rfs .on strong{color:#fff}.rfs .on em{color:#f9e4dc}
+.rfr li{display:grid;grid-template-columns:128px 1fr;align-items:center;min-height:84px}.rfr li+li,.rfp li+li{border-top:3px solid var(--surface)}.rfr li:not(:has(img)){grid-template-columns:1fr}
+.rf .rfr img{height:100%;min-height:102px;aspect-ratio:auto}.rfr div{padding:10px 12px}.rfr em{color:var(--accent);font-weight:600}.rfr span{font-size:14px;line-height:1.5}
+.rfp li{display:grid;grid-template-columns:80px minmax(0,1fr) 62px minmax(0,1.25fr);gap:6px;align-items:center;padding-right:10px}.rf .rfp img{height:80px;aspect-ratio:auto}
+.rfp.no li,.rfp li:not(:has(img)){grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr);padding:11px 14px}.rfp li>strong:last-child{color:var(--accent)}.rfp span{text-align:center}
+.rff{counter-reset:n;padding:6px 14px 6px 12px!important}.rff li{counter-increment:n;position:relative;padding:8px 0 8px 40px}
+.rff li::before{content:counter(n);position:absolute;left:0;top:9px;z-index:1;width:26px;height:26px;border-radius:50%;background:var(--surface);color:var(--ink-2);font:600 13.5px/26px inherit;line-height:26px;text-align:center}
+.rff li:not(:last-child)::after{content:'';position:absolute;left:12.2px;top:34px;bottom:-10px;width:1.6px;background:color-mix(in srgb,var(--accent) 40%,transparent)}
+.rff .on::before{background:var(--accent);color:var(--accent-ink)}.rff span{display:block;font-size:14px;line-height:1.5}
+.rft{display:grid;grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr);align-items:start;text-align:center;padding-bottom:12px}.rf .rft img{aspect-ratio:21/17;margin-bottom:8px}.rft>div:not(:has(img)):not(.rfm){padding:14px 6px 2px}.rft em{color:var(--accent)}.rft strong,.rft div>span{padding:0 6px}.rft div>span{display:block;font-size:13.5px;line-height:1.5}
+.rfm{align-self:start;padding-top:38px}.rft:not(:has(img)) .rfm{padding-top:20px}.rft .rfm em{color:var(--ink-2)}.rfne{font:600 26px/1 var(--serif)!important;color:color-mix(in srgb,var(--accent) 65%,var(--muted))!important}
+.rfk{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;text-align:center}.rfk>div{padding-bottom:10px}.rf .rfk img{aspect-ratio:33/31;margin-bottom:7px}.rfk:not(:has(img))>div{padding-top:10px}.rfk em,.rfk strong{padding:0 3px}.rfk strong{font-size:15.5px}
+.rfk>.on{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}.rfk>div:not(.on) img{filter:saturate(.5)}
+.rfu{padding:14px 10px 12px;text-align:center}.rfu>div{display:flex;align-items:stretch;justify-content:center;gap:5px}.rfu span{flex:1 1 0;min-width:0;padding:8px 4px;border-radius:10px;background:var(--surface)}.rf .rfu div>b{align-self:center;font:600 16px/1 inherit;font-size:16px;color:var(--muted)}.rfu .rfar{transform:rotate(90deg);margin:16px auto}.rf .rfu p{margin:0;padding:8px;border-radius:10px;background:color-mix(in srgb,var(--accent) 14%,var(--surface-2))}.rfu p strong{color:var(--accent)}
+.rfe{padding:12px 6px 12px}.rfe>em{text-align:center;margin-bottom:10px;font-size:14px}.rfe ol{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px 2px}
+.rfe li{position:relative;text-align:center}.rf .rfe img{width:48px;height:48px;border-radius:50%;margin:0 auto 4px}.rfe ol:has(.on) li:not(.on) img{filter:saturate(.55) opacity(.78)}.rfe li>span{display:block;font-size:13.5px;line-height:1.35}
+.rf .rfe b{position:absolute;left:calc(50% - 29px);top:-4px;width:19px;height:19px;border-radius:50%;background:var(--surface);color:var(--ink-2);font:600 12px/19px inherit;line-height:19px;font-size:12px}.rf .rfe li:not(:has(img)) b{position:static;margin:0 auto 4px}
+.rfe .on span{color:var(--accent);font-weight:700}.rf .rfe .on img{filter:none;box-shadow:0 0 0 2.5px var(--surface-2),0 0 0 4.5px var(--accent)}.rf .rfe .on b{background:var(--accent);color:var(--accent-ink)}
+@media(max-width:375px){.rfr li{grid-template-columns:108px 1fr}.rfp li{grid-template-columns:68px minmax(0,1fr) 54px minmax(0,1.25fr)}.rf strong{font-size:16px}.rfs em{font-size:12px}}
+</style>`);
+
 /* 主題圖（12-10）：同一組名相畫成一張圖，目前這張卡圈起來。
-   題目卡往左滑看圖（答題前不圈，免得洩題）；答完、詞典裡圈出這張卡。
+   詞典裡、答完後答案卡點開「概念圖」（plain.js 的 cardExtra）圈出這張卡；答題前不給看，免得洩題。
    沒有特別設定的組：3–24 張就排成方塊圖；有設定的用下面的版型。 */
 const DIAG = {
   'jc|十二因緣': { k: 'cycle', seg: [[2, '過去二因', 'Two past causes'], [5, '現在五果', 'Five present results'], [3, '現在三因', 'Three present causes'], [2, '未來二果', 'Two future results']], note: ['三世兩重因果（俱舍分位說）', 'Two layers of cause and result over three lives (Kośa phase reading)'] },
@@ -1850,20 +1919,6 @@ const CONCEPT = [
 ];
 // 某張卡出現在哪幾張概念圖
 const conceptsOf = c => CONCEPT.filter(K => (K.also || []).includes(c.id) || K.rows.some(r => r.it.some(x => x === c.id || (Array.isArray(x) && x[0] === 'g' && x[1] === `${c.d}|${c.g}`))));
-function conceptHTML(K, c, hl) {
-  const item = x => {
-    if (x === '→') return '<span class="dgar">→</span>';
-    if (Array.isArray(x)) return `<span class="dgc dgx${hl && x[0] === 'g' && x[1] === `${c.d}|${c.g}` ? ' on' : ''}">${esc(T(x[x.length - 2], x[x.length - 1]))}</span>`;
-    const o = byId[x]; return o ? dgChip(o, c, hl) : '';
-  };
-  const rows = K.rows.map(r => `<div class="dgr">${r.l[0] ? `<b>${esc(T(r.l[0], r.l[1]))}</b>` : ''}<div class="dgw">${r.it.map(item).join('')}</div></div>`).join('');
-  return `<div class="dg"><p class="dgt">${esc(T(K.t[0], K.t[1]))}</p>${rows}${K.note ? `<p class="dgn">${esc(T(K.note[0], K.note[1]))}</p>` : ''}</div>`;
-}
-// 這張卡的所有圖：先本組，再概念圖
-function diagramsOf(c, hl) {
-  if (!c) return [];
-  return [diagramHTML(c, hl), ...conceptsOf(c).map(K => conceptHTML(K, c, hl))].filter(Boolean);
-}
 // 詞典裡的概念圖（目錄、大圖）在 concept_view.js
 /* 有次第的組（12-10）：k:'steps' 依序編號加箭頭；rows 分段 [起, 迄, 中, 英]，段與段之間 ↓；head 是開頭幾張總名，不編號 */
 Object.assign(DIAG, {
@@ -1902,7 +1957,9 @@ function hasDiagram(c) {
 }
 function diagramHTML(c, hl) {
   if (!hasDiagram(c)) return '';
-  const cf = DIAG[`${c.d}|${c.g}`] || { k: 'grid' };
+  let cf = DIAG[`${c.d}|${c.g}`] || { k: 'grid' };
+  // 英文詞長，排成圓圈會疊在一起：照原來的分段改成編號的次第
+  if (cf.k === 'cycle' && isEn()) { let n = 0; cf = { ...cf, k: 'steps', rows: cf.seg.map(([len, zh, en]) => [n, n += len, zh, en]) }; }
   const ms = dgMembers(c.d, c.g);
   const title = T(c.g, c.g_en || c.g);
   const note = cf.note ? `<p class="dgn">${esc(T(cf.note[0], cf.note[1]))}</p>` : '';
@@ -1937,35 +1994,6 @@ function diagramHTML(c, hl) {
     body = `<div class="dgw">${ms.map(x => dgChip(x, c, hl)).join('')}</div>`;
   }
   return `<div class="dg"><p class="dgt">${esc(title)}<small>${ms.length > 1 ? T(`${ms.length} 個名相`, `${ms.length} terms`) : ''}</small></p>${body}${note}</div>`;
-}
-// 左右滑：第一頁原本的內容，第二頁主題圖
-function swipeWrap(main, c, hl) {
-  const ds = diagramsOf(c, hl);
-  if (!ds.length) return main;
-  return `<div class="swp"><div class="swpi"><div class="swpg">${main}</div>${ds.map(d => `<div class="swpg dgpg">${d}</div>`).join('')}</div>
-    <button class="swa swa-p" hidden aria-label="${T('上一頁', 'Previous')}">${gl('prev')}</button><button class="swa swa-n" aria-label="${T('看主題圖', 'See the topic map')}">${gl('next')}</button>
-    <p class="swph">${[0, ...ds].map((_, i) => `<button class="swd${i ? '' : ' on'}" data-k="${i}" aria-label="${T(i ? `第 ${i} 張圖` : '題目', i ? `Map ${i}` : 'Question')}"></button>`).join('')}<span class="swfine">${T(`點箭頭看${ds.length > 1 ? ` ${ds.length} 張圖` : '主題圖'}`, ds.length > 1 ? `Use the arrows for ${ds.length} maps` : 'Use the arrow for the topic map')}</span><span class="swtouch">${T(ds.length > 1 ? `往左滑看 ${ds.length} 張圖` : '往左滑看主題圖', ds.length > 1 ? `Swipe left for ${ds.length} maps` : 'Swipe left for the topic map')}</span></p></div>`;
-}
-// 換頁時更新圓點；圖那頁的高度不超過第一頁（不把下面的選項往下推）
-function swipeInit(root) {
-  root.querySelectorAll('.swp').forEach(w => {
-    const sc = w.querySelector('.swpi'), [p1, ...ps] = sc.children, dots = w.querySelectorAll('.swd'), prev = w.querySelector('.swa-p'), nxt = w.querySelector('.swa-n');
-    let cur = 0, hs = []; sc.style.transition = 'height .2s';
-    const to = k => sc.scrollTo({ left: k * sc.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-    const mark = k => { cur = k; dots.forEach((d, i) => d.classList.toggle('on', i === k)); prev.hidden = k === 0; nxt.hidden = k === ps.length; if (hs[k]) sc.style.height = hs[k] + 'px'; };
-    // 每一頁照自己的高度（圖最多 380px）：翻到哪頁，框就多高，短的那頁下面不留白
-    const fit = () => {
-      ps.forEach(p => { p.style.display = 'none'; }); const h1 = p1.offsetHeight; ps.forEach(p => { p.style.display = ''; }); // 先量第一頁原本多高
-      sc.style.height = ''; sc.style.alignItems = 'flex-start'; // 先不拉齊，才量得到每頁原本多高
-      hs = [h1, ...ps.map(p => Math.max(h1, Math.min(p.scrollHeight, DG_PAGE_MAX)))]; sc.style.alignItems = '';
-      ps.forEach((p, i) => { p.style.maxHeight = hs[i + 1] + 'px'; }); sc.style.height = hs[cur] + 'px';
-    };
-    fit();
-    sc.addEventListener('scroll', () => mark(Math.round(sc.scrollLeft / sc.clientWidth)), { passive: true });
-    prev.onclick = () => to(cur - 1); nxt.onclick = () => to(cur + 1);
-    dots.forEach(d => d.onclick = () => to(+d.dataset.k));
-    w.querySelector('.swtouch').onclick = () => to(cur >= ps.length ? 0 : cur + 1);
-  });
 }
 
 /* ---------- 祖師冊：讀完祖師在 app 裡的一本書（獎章銅級以上）得一片碎片，集滿合成這位祖師 ----------
@@ -5930,14 +5958,13 @@ function studyView() {
       <button class="idk" id="idk">${idkLabel(card, isNew)}</button>`;
   } else {
     const ok = choice === q.answer;
-    body = `${swipeWrap(`<div class="opts">${q.opts.map(o => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''} ${o === q.answer ? 'ok' : (o === choice ? 'bad' : '')}" disabled>${esc(o)}</button>`).join('')}</div>`, card, true)}
+    body = `<div class="opts">${q.opts.map(o => `<button class="opt ${q.vopt ? (q.en ? 'ven' : 'v') : ''} ${o === q.answer ? 'ok' : (o === choice ? 'bad' : '')}" disabled>${esc(o)}</button>`).join('')}</div>
       ${detail(card, ok ? 'ok' : 'bad', ok ? null : choice)}
       <div class="next"><button class="big" id="next">${T('下一個', 'Next')}${KEYCAP('Enter')}</button></div>`;
   }
   syncTabs();
   app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="${T('結束這回合', 'End round')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     ${histBtn()}<div class="prog"><i class="seen" style="width:${sess.total ? Math.min(100, new Set([...sess.learned, ...sess.wrong].filter(id => sess.queue.includes(id))).size / sess.total * 100 + pct) : 0}%"></i><i style="width:${pct}%"></i></div><span class="cnt">${sess.done}/${sess.total}</span><button class="langbtn" id="slang" aria-label="切換語言 Switch language">${T('EN', '中')}</button></div>${body}`;
-  swipeInit(app);
   app.querySelector('#quit').onclick = () => go(sessFrom);
   app.querySelector('#prev')?.addEventListener('click', peekCards);
   // 未翻開、未答完：照舊重出同一張卡的題；已翻開或已答完：不重出題、不重洗選項，只把文字換成另一語言
@@ -6046,10 +6073,10 @@ function detail(c, verdict, choice) {
     const zh = `<div class="verse${c.lines.some(l => l.length > 5) ? ' one' : ''}${en ? ' sm' : ''}" style="margin:6px 0 10px">${c.lines.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
     const tr = `<div class="tr">${c.en.split(' / ').map(l => `<span>${esc(l)}</span>`).join('')}</div><p class="trby">${esc(c.en_by)}</p>`;
     return `<section class="det">${favBtn(c)}${head}<div class="vno">${esc(verseLabel(c))}</div>${en ? tr + (quiz ? zh : '') : zh}
-    <span class="chip">${esc(gx(c))}</span>${c.p ? plainBox(c) : ''}${plainWrap(c, quiz, `<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${cite}`)}</section>`;
+    <span class="chip">${esc(gx(c))}</span>${c.p ? plainBox(c) : ''}${cardExtra(c, verdict)}${plainWrap(c, quiz, `<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${cite}`)}</section>`;
   }
   if (c.type === 'qa') { const ans = en ? c.ans_en : c.ans; return `<section class="det">${favBtn(c)}${head}<div class="qa"><small>${T('問', 'Question')}</small><p class="qaq">${esc(en ? c.ask_en : c.ask)}</p><small>${T('答', 'Answer')}</small><p class="qaa">${esc(ans)}</p></div>${c.p ? plainBox(c) : ''}${whyPicked(c, choice)}
-    ${plainWrap(c, quiz, `${(!en || c.ry) && c.q ? `<blockquote class="quote">${esc(c.q)}</blockquote>` : ''}${btq(c)}${ryq(c)}<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${en ? `<p class="cite" style="margin-left:0">Source: ${esc(c.src_en)}</p>` : `<p class="cite" style="margin-left:0">出處：${esc(c.src)}</p>`}`)}</section>`; }
+    ${cardExtra(c, verdict)}${plainWrap(c, quiz, `${(!en || c.ry) && c.q ? `<blockquote class="quote">${esc(c.q)}</blockquote>` : ''}${btq(c)}${ryq(c)}<p class="plain">${lx(en ? 'b_en' : 'b')}</p>${whyList(c)}${en ? `<p class="cite" style="margin-left:0">Source: ${esc(c.src_en)}</p>` : `<p class="cite" style="margin-left:0">出處：${esc(c.src)}</p>`}`)}</section>`; }
   const enq = c.d === 'pali', pl = enq || c.d === 'vsm';
   // 和上面已列的梵文／巴利文相同的就不重複
   const fold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -6057,11 +6084,11 @@ function detail(c, verdict, choice) {
   const also = alx.length ? `<p class="also"><i>${T('英文也譯作：', 'Also translated: ')}</i>${alx.map(([a, i]) => `${esc(a)}${T(`（${esc(alsoSrc(c.als[i]))}）`, ` (${esc(alsoSrc(c.als[i]))})`)}`).join(T('；', '; '))}</p>` : '';
   if (en) return `<section class="det">${favBtn(c)}${head}<div class="dt en">${esc(c.e || c.t)}</div>
     <div class="tri">${c.s ? `<span><i>${pl ? 'Pāli' : 'Skt'}</i> ${esc(c.s)}</span>` : ''}<span><i>Ch.</i> ${esc(c.t)}</span><span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
-    ${plainWrap(c, quiz, `${also}${enq ? `<blockquote class="quote en">${esc(c.q)}</blockquote>` : ''}${btq(c)}${cite}
+    ${cardExtra(c, verdict)}${plainWrap(c, quiz, `${also}${enq ? `<blockquote class="quote en">${esc(c.q)}</blockquote>` : ''}${btq(c)}${cite}
     ${c.p ? '' : `<p class="plain"><b>Meaning:</b> ${esc(c.m_en)}</p>`}<p class="plain">${lx('b_en')}</p>${whyList(c)}`)}</section>`;
   return `<section class="det">${favBtn(c)}${head}<div class="dt">${esc(c.t)}</div>
     <div class="tri">${c.s ? `<span><i>${pl ? T('巴', 'Pā') : T('梵', 'Skt')}</i> ${esc(c.s)}</span>` : ''}${c.e ? `<span><i>${T('英', 'En')}</i> ${esc(c.e)}</span>` : ''}<span class="chip">${esc(gx(c))}</span></div>${quiz ? '' : diagramHTML(c, true) + conceptLinks(c)}${c.p ? plainBox(c) + plainKey(c, quiz) : ''}${whyPicked(c, choice)}
-    ${plainWrap(c, quiz, `${also}<blockquote class="quote ${enq ? 'en' : ''}">${esc(c.q)}</blockquote>${btq(c)}${cite}
+    ${cardExtra(c, verdict)}${plainWrap(c, quiz, `${also}<blockquote class="quote ${enq ? 'en' : ''}">${esc(c.q)}</blockquote>${btq(c)}${cite}
     ${enq ? `<p class="plain"><b>中文：</b>${esc(c.m)}</p>` : ''}<p class="plain">${lx('b')}</p>
     ${c.n ? `<p class="mn">${lx('n')}</p>` : ''}${whyList(c)}`)}</section>`;
 }
@@ -9721,7 +9748,7 @@ function arnReview(ids, o) {
 }
 
 /* 辯論闖關入口：清單、規則、畫面都在 art/road-*.js，進辯論頁才下載。ROAD_SRC 由 build 填。放在 arena_stage.js 後面 */
-const ROAD_SRC = "art/road-50ca216cf7.js", roadStage = arnStage;
+const ROAD_SRC = "art/road-cae79b072d.js", roadStage = arnStage;
 let roadTo = 'play', roadJob;
 const roadLoad = () => (roadJob ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = ROAD_SRC; s.onload = ok; s.onerror = () => { s.remove(); roadJob = null; no(); }; document.head.append(s);
@@ -10136,7 +10163,14 @@ function cmBody(K, c) {
 const cmTitle = K => esc(T(K.t[0], K.t[1]));
 const conceptIndex = () => `<div class="cmidx">${CONCEPT.map((K, i) => `<button data-cmap="${i}"><b>${cmTitle(K)}</b><i aria-hidden="true">›</i></button>`).join('')}</div>`;
 // 單一名相頁：出現在哪幾張概念圖，打開時標出這個名相
-const conceptLinks = c => conceptsOf(c).map(K => `<button class="cmlk" data-cmap="${CONCEPT.indexOf(K)}" data-cmc="${c.id}">${gl('grid')}<span><small>${T('概念圖', 'Concept map')}</small>${cmTitle(K)}</span><i aria-hidden="true">›</i></button>`).join('');
+const conceptLinks = (c, from = 0) => conceptsOf(c).slice(from).map(K => `<button class="cmlk" data-cmap="${CONCEPT.indexOf(K)}" data-cmc="${c.id}">${gl('grid')}<span><small>${T('概念圖', 'Concept map')}</small>${cmTitle(K)}</span><i aria-hidden="true">›</i></button>`).join('');
+// 答案卡的「概念圖」：和詞典同一版。有本組的圖就先放本組，概念圖點開看大圖；沒有本組的圖就直接畫第一張
+function conceptPage(c) {
+  const own = diagramHTML(c, true), links = conceptLinks(c);
+  if (own || !links) return own + links;
+  const K = conceptsOf(c)[0];
+  return `<div class="cmin"><p class="cmint">${cmTitle(K)}</p>${cmBody(K, c)}</div>${conceptLinks(c, 1)}`;
+}
 function conceptOpen(i, c) {
   document.querySelector('dialog.cmap')?.remove();
   const from = document.activeElement, d = document.createElement('dialog'), n = CONCEPT.length; let at = i;
@@ -10201,9 +10235,10 @@ dialog.cmap[open]{display:flex}dialog.cmap::backdrop{background:rgba(8,6,4,.5)}
 .cmseq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}.cmseq li{flex-direction:column;gap:8px;padding:0}.cmseq li+li::after{left:calc(-50% - 10px);bottom:auto;top:13px;width:calc(100% + 10px);height:2px}.cmseq .cmw{justify-content:center}
 .cmth,.cmtr{display:grid;grid-template-columns:34px repeat(var(--c),minmax(0,1fr));gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.cmth b{font-size:14px;color:var(--accent);text-align:center}.cmtd small{display:none}.cmno,.cmno+.cmtd{grid-area:auto;margin:0}.cmtd>:last-child,.cmno+.cmtd>:last-child{justify-content:center}}
 @media (min-width:700px){dialog.cmap{width:min(92vw,920px);height:auto;max-height:min(88vh,860px);margin:auto;border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.45)}.cmap header{padding:16px 14px 14px 30px}.cmap h2{font-size:26px}.cmb{padding:6px 30px 32px}.cmap footer{padding:10px 20px}}
-.det>.dg{margin:14px -8px 6px;padding:16px 14px}.det>.dg .dgw{gap:9px 8px}.det>.dg .dgc{padding:7px 12px;font-size:15px}.det>.dg .dgp .dgc{padding:4px 8px;font-size:14px}.det>.dg .dgcy{width:min(100%,380px)}.det>.dg .dgr{margin:10px 0}.det>.dg .dgc{white-space:normal}.det>.dg .dgw:has(.dgno){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}.det>.dg .dgw:has(.dgno) .dgar{display:none}.det>.dg .dgw:has(.dgno) .dgc{display:flex;align-items:center;gap:4px;border-radius:12px;text-align:start}
-.det>.dg .dgn{font-size:14px;line-height:1.7;text-align:start}
-@media (max-width:480px){.det>.dg .dgr{display:block}.det>.dg .dgr>b{display:block;margin-bottom:6px;text-align:start;font-size:13px;color:var(--accent)}}
+.cmin{container-type:inline-size;margin:10px 0 4px}.cmint{margin:0;font:700 19px/1.4 var(--serif)}
+.cmdet>.dg{margin:10px 0 6px!important}:is(.det,.cmdet)>.dg{margin:14px -8px 6px;padding:16px 14px}:is(.det,.cmdet)>.dg .dgw{gap:9px 8px}:is(.det,.cmdet)>.dg .dgc{padding:7px 12px;font-size:15px}:is(.det,.cmdet)>.dg .dgp .dgc{padding:4px 8px;font-size:14px}:is(.det,.cmdet)>.dg .dgcy{width:min(100%,380px)}:is(.det,.cmdet)>.dg .dgr{margin:10px 0}:is(.det,.cmdet)>.dg .dgc{white-space:normal}:is(.det,.cmdet)>.dg .dgp .dgc{white-space:nowrap}:is(.det,.cmdet)>.dg .dgw:has(.dgno){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}:is(.det,.cmdet)>.dg .dgw:has(.dgno) .dgar{display:none}:is(.det,.cmdet)>.dg .dgw:has(.dgno) .dgc{display:flex;align-items:center;gap:4px;border-radius:12px;text-align:start}
+:is(.det,.cmdet)>.dg .dgn{font-size:14px;line-height:1.7;text-align:start}
+@media (max-width:480px){:is(.det,.cmdet)>.dg .dgr{display:block}:is(.det,.cmdet)>.dg .dgr>b{display:block;margin-bottom:6px;text-align:start;font-size:13px;color:var(--accent)}}
 @media (prefers-reduced-motion:reduce){.cmt{transition:none}}
 </style>`);
 
